@@ -1,1 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Intervals + Gemini Coach</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 48px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    h1 { font-size: 18px; margin: 0; font-weight: 700; }
+    .sub { font-size: 12px; color: var(--muted); }
+    button {
+      background: var(--accent); color: #0f172a; border: none; border-radius: 10px;
+      padding: 10px 14px; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    button.success { background: var(--green); color: #052e16; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 16px; }
+    .grid .card { margin-bottom: 0; }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+    .kpi-val { font-size: 24px; font-weight: 800; margin: 4px 0; }
+    .kpi-tag { font-size: 11px; font-weight: 600; }
+    .ride-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .ride-row:last-child { border-bottom: none; }
+    .coach-box { line-height: 1.55; font-size: 14px; color: #e2e8f0; white-space: pre-wrap; }
+    .settings-panel { display: none; }
+    .settings-panel.open { display: block; }
+    input, select, textarea {
+      width: 100%; padding: 10px; margin: 6px 0 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 14px;
+    }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.45; }
+    label { font-size: 12px; color: var(--muted); font-weight: 600; display: block; }
+    .error { color: var(--red); font-size: 13px; margin-bottom: 12px; }
+    .status-ok { color: var(--green); font-size: 13px; font-weight: 600; margin-top: 8px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .prompt-row { display: flex; gap: 8px; margin-top: 12px; }
+    .prompt-row input { margin: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ICU + Gemini Coach</h1>
+      <div class="sub" id="statusText">Athlete i304327 &bull; Ready</div>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="secondary" onclick="toggleSettings()">Keys</button>
+      <button id="syncBtn" onclick="syncAll()">Sync</button>
+    </div>
+  </header>
 
+  <div id="errorBox" class="error"></div>
+
+  <!-- Settings Drawer -->
+  <div id="settingsPanel" class="card settings-panel">
+    <label>Intervals.icu Athlete ID</label>
+    <input id="athleteIdInput" value="i304327" />
+    <label>Regenerated Intervals.icu API Key</label>
+    <input id="icuKeyInput" type="password" placeholder="Paste Intervals.icu key" />
+    <label>Google AI Studio Gemini Key (starts with AIza...)</label>
+    <input id="geminiKeyInput" type="password" placeholder="Paste AIza... key" />
+    <button style="width:100%;" onclick="saveKeys()">Save Credentials on Device</button>
+  </div>
+
+  <!-- CTL / ATL / TSB Cards -->
+  <div class="grid">
+    <div class="card">
+      <div class="kpi-label">Fitness (CTL)</div>
+      <div class="kpi-val" id="ctlVal" style="color:var(--accent);">--</div>
+      <div class="kpi-tag" style="color:var(--muted);">42-Day</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Fatigue (ATL)</div>
+      <div class="kpi-val" id="atlVal" style="color:#a78bfa;">--</div>
+      <div class="kpi-tag" style="color:var(--muted);">7-Day</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Form (TSB)</div>
+      <div class="kpi-val" id="tsbVal">--</div>
+      <div class="kpi-tag" id="tsbTag" style="color:var(--muted);">--</div>
+    </div>
+  </div>
+
+  <!-- Gemini Analysis Card -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="kpi-label">Gemini Performance Briefing</div>
+      <button id="analyzeBtn" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="runGemini()">Analyze Now</button>
+    </div>
+    <div id="coachOutput" class="coach-box">Tap Sync to pull your latest Intervals.icu telemetry and generate a coaching briefing.</div>
+    <div class="prompt-row">
+      <input id="customQuestion" placeholder="Ask coach (e.g., 4-min climb readiness?)" />
+      <button onclick="runGemini()">Ask</button>
+    </div>
+  </div>
+
+  <!-- Structured Workout Generator & Calendar Push -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div class="kpi-label">Build & Push Structured Workout</div>
+      <button id="genWorkoutBtn" style="padding:6px 10px; font-size:12px;" onclick="generateWorkout()">Generate Session</button>
+    </div>
+
+    <label>Session Focus (Optional)</label>
+    <input id="workoutGoal" placeholder="e.g., 4x4m VO2 climbing intervals, 60m total" />
+
+    <div id="workoutEditor" style="display:none; margin-top:8px;">
+      <label>Workout Title</label>
+      <input id="workoutName" />
+
+      <div class="row-2">
+        <div>
+          <label>Calendar Date</label>
+          <input id="workoutDate" type="date" />
+        </div>
+        <div>
+          <label>Sport Type</label>
+          <select id="workoutType">
+            <option value="Ride">Outdoor Ride</option>
+            <option value="VirtualRide">Indoor / Trainer</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Intervals.icu Structured Steps (Editable)</label>
+      <textarea id="workoutSteps" rows="8"></textarea>
+
+      <button id="pushWorkoutBtn" class="success" style="width:100%;" onclick="pushWorkoutToIcu()">Push to Intervals.icu Calendar</button>
+      <div id="pushStatus" class="status-ok"></div>
+    </div>
+  </div>
+
+  <!-- Recent Activities -->
+  <div class="card">
+    <div class="kpi-label" style="margin-bottom:6px;">Last 7 Days Activities</div>
+    <div id="ridesList" class="sub">No activities loaded yet.</div>
+  </div>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    let cachedWellness = [];
+    let cachedRides = [];
+
+    function loadKeys() {
+      document.getElementById("athleteIdInput").value = localStorage.getItem("icu_athlete") || "i304327";
+      document.getElementById("icuKeyInput").value = localStorage.getItem("icu_key") || "";
+      document.getElementById("geminiKeyInput").value = localStorage.getItem("gemini_key") || "";
+      document.getElementById("workoutDate").value = new Date().toISOString().slice(0, 10);
+      if (!localStorage.getItem("icu_key") || !localStorage.getItem("gemini_key")) {
+        document.getElementById("settingsPanel").classList.add("open");
+      }
+    }
+
+    function toggleSettings() {
+      document.getElementById("settingsPanel").classList.toggle("open");
+    }
+
+    function saveKeys() {
+      localStorage.setItem("icu_athlete", document.getElementById("athleteIdInput").value.trim());
+      localStorage.setItem("icu_key", document.getElementById("icuKeyInput").value.trim());
+      localStorage.setItem("gemini_key", document.getElementById("geminiKeyInput").value.trim());
+      document.getElementById("settingsPanel").classList.remove("open");
+      syncAll();
+    }
+
+    function showError(msg) {
+      document.getElementById("errorBox").textContent = msg || "";
+    }
+
+    async function callGemini(promptText) {
+      const geminiKey = localStorage.getItem("gemini_key");
+      if (!geminiKey || !geminiKey.startsWith("AIza")) {
+        throw new Error("Enter a valid AIza... Gemini API key in Keys.");
+      }
+
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${geminiKey}`);
+      if (!listRes.ok) throw new Error("Gemini key rejected: HTTP " + listRes.status);
+      const listData = await listRes.json();
+      const models = (listData.models || [])
+        .filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini") && !m.name.includes("embedding"))
+        .map(m => m.name);
+
+      for (const modelPath of models) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent?key=${geminiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return data.candidates[0].content.parts[0].text;
+        }
+      }
+      throw new Error("All Gemini models temporarily busy (503). Try again in a moment.");
+    }
+
+    async function syncAll() {
+      const athleteId = localStorage.getItem("icu_athlete") || "i304327";
+      const icuKey = localStorage.getItem("icu_key");
+      if (!icuKey) {
+        showError("Tap Keys to enter your Intervals.icu and Gemini API keys.");
+        return;
+      }
+
+      showError("");
+      document.getElementById("syncBtn").disabled = true;
+      document.getElementById("statusText").textContent = "Syncing Intervals.icu...";
+
+      const today = new Date();
+      const oldest = new Date(today.getTime() - 7 * 86400000);
+      const newestStr = today.toISOString().slice(0, 10);
+      const oldestStr = oldest.toISOString().slice(0, 10);
+      const headers = { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) };
+
+      try {
+        const [wRes, aRes] = await Promise.all([
+          fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldestStr}&newest=${newestStr}`, { headers }),
+          fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldestStr}&newest=${newestStr}`, { headers })
+        ]);
+
+        if (!wRes.ok) throw new Error("Intervals.icu Wellness error: HTTP " + wRes.status);
+        if (!aRes.ok) throw new Error("Intervals.icu Activities error: HTTP " + aRes.status);
+
+        const wellnessRaw = await wRes.json();
+        const activitiesRaw = await aRes.json();
+
+        cachedWellness = wellnessRaw.slice(-3).map(w => ({
+          date: w.id,
+          ctl: w.ctl,
+          atl: w.atl,
+          tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
+          restingHR: w.restingHR,
+          hrv: w.hrv,
+          weight: w.weight
+        }));
+
+        cachedRides = activitiesRaw.map(a => ({
+          date: a.start_date_local?.slice(0, 10),
+          name: a.name || a.type,
+          min: a.moving_time ? Math.round(a.moving_time / 60) : 0,
+          km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
+          elevM: a.total_elevation_gain || 0,
+          np: a.icu_weighted_avg_watts || null,
+          load: a.icu_training_load || null
+        }));
+
+        renderDashboard();
+        document.getElementById("statusText").textContent = `Synced ${newestStr}`;
+        await runGemini();
+      } catch (err) {
+        showError(err.message);
+        document.getElementById("statusText").textContent = "Sync failed";
+      } finally {
+        document.getElementById("syncBtn").disabled = false;
+      }
+    }
+
+    function renderDashboard() {
+      const latest = cachedWellness[cachedWellness.length - 1] || {};
+      document.getElementById("ctlVal").textContent = latest.ctl != null ? Math.round(latest.ctl) : "--";
+      document.getElementById("atlVal").textContent = latest.atl != null ? Math.round(latest.atl) : "--";
+
+      const tsbEl = document.getElementById("tsbVal");
+      const tagEl = document.getElementById("tsbTag");
+      if (latest.tsb != null) {
+        tsbEl.textContent = latest.tsb > 0 ? `+${latest.tsb}` : latest.tsb;
+        if (latest.tsb > 5) {
+          tsbEl.style.color = tagEl.style.color = "var(--green)";
+          tagEl.textContent = "Fresh";
+        } else if (latest.tsb < -20) {
+          tsbEl.style.color = tagEl.style.color = "var(--red)";
+          tagEl.textContent = "High Fatigue";
+        } else {
+          tsbEl.style.color = tagEl.style.color = "var(--amber)";
+          tagEl.textContent = "Productive";
+        }
+      }
+
+      const listEl = document.getElementById("ridesList");
+      if (!cachedRides.length) {
+        listEl.textContent = "No rides recorded in the last 7 days.";
+        return;
+      }
+      listEl.innerHTML = cachedRides.slice().reverse().map(r => `
+        <div class="ride-row">
+          <div>
+            <div style="font-weight:600; color:var(--text);">${r.name}</div>
+            <div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div>
+            <div class="sub">${r.load ? "Load " + r.load : ""}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function runGemini() {
+      const outEl = document.getElementById("coachOutput");
+      const btn = document.getElementById("analyzeBtn");
+      const question = document.getElementById("customQuestion").value.trim();
+      btn.disabled = true;
+      outEl.textContent = "Analyzing telemetry with Gemini...";
+
+      const prompt = `You are an expert endurance cycling coach analyzing Intervals.icu data.
+${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB/HRV), 2) Recent Ride & 4-min Climbing Readiness, 3) Today's Recommended Session."}
+Keep formatting plain and concise for a phone screen (no markdown asterisks).
+
+Wellness (last 3 days): ${JSON.stringify(cachedWellness)}
+Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
+
+      try {
+        const reply = await callGemini(prompt);
+        outEl.textContent = reply;
+        document.getElementById("customQuestion").value = "";
+      } catch (err) {
+        outEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function generateWorkout() {
+      const btn = document.getElementById("genWorkoutBtn");
+      const goal = document.getElementById("workoutGoal").value.trim();
+      btn.disabled = true;
+      btn.textContent = "Building...";
+      document.getElementById("pushStatus").textContent = "";
+      showError("");
+
+      const prompt = `Create a structured cycling workout in valid Intervals.icu workout builder text syntax based on the athlete's current form and goal.
+Athlete Form (CTL/ATL/TSB): ${JSON.stringify(cachedWellness)}
+Recent Rides: ${JSON.stringify(cachedRides)}
+Requested Focus: ${goal || "Prescribe the optimal session for today's TSB and 4-minute climbing power development"}
+
+Return ONLY valid JSON with two keys: "name" and "description". No markdown fences.
+CRITICAL RULES FOR "description" (Intervals.icu native syntax):
+- Use section headers like Warmup, Main Set, Cooldown
+- Each step starts with "- " followed by duration and % of FTP (e.g., "- 10m 60%", "- 4m 112%", "- 3m 55%")
+- For repeats, put "4x" on its own line followed by the work and recovery steps, separated by blank lines.
+Example description:
+Warmup
+- 12m ramp 50-70%
+
+Main Set
+4x
+- 4m 112%
+- 4m 55%
+
+Cooldown
+- 10m 55%`;
+
+      try {
+        let raw = await callGemini(prompt);
+        raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+        const parsed = JSON.parse(raw);
+
+        document.getElementById("workoutName").value = parsed.name || "Gemini Structured Ride";
+        document.getElementById("workoutSteps").value = parsed.description || "";
+        document.getElementById("workoutEditor").style.display = "block";
+      } catch (err) {
+        showError("Workout generation failed: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Generate Session";
+      }
+    }
+
+    async function pushWorkoutToIcu() {
+      const athleteId = localStorage.getItem("icu_athlete") || "i304327";
+      const icuKey = localStorage.getItem("icu_key");
+      const name = document.getElementById("workoutName").value.trim();
+      const dateStr = document.getElementById("workoutDate").value;
+      const type = document.getElementById("workoutType").value;
+      const description = document.getElementById("workoutSteps").value.trim();
+
+      if (!icuKey || !name || !dateStr || !description) {
+        showError("Ensure API key, title, date, and workout steps are filled in.");
+        return;
+      }
+
+      const btn = document.getElementById("pushWorkoutBtn");
+      const statusEl = document.getElementById("pushStatus");
+      btn.disabled = true;
+      statusEl.textContent = "";
+      showError("");
+
+      try {
+        const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
+          method: "POST",
+          headers: {
+            "Authorization": "Basic " + btoa("API_KEY:" + icuKey),
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            category: "WORKOUT",
+            start_date_local: dateStr + "T00:00:00",
+            type: type,
+            name: name,
+            description: description
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error("Intervals.icu push failed (" + res.status + "): " + errText);
+        }
+
+        statusEl.textContent = `✓ Pushed "${name}" to ${dateStr} on Intervals.icu!`;
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    loadKeys();
+  </script>
+</body>
+</html>
