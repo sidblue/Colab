@@ -54,6 +54,22 @@
 
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <div class="kpi-label">Power Duration Curve (Peak Efforts)</div>
+      <div class="tab-bar" style="margin:0; width:auto;">
+        <button id="pdcUnitW" class="tab-btn active" style="padding:3px 9px; font-size:11px;" onclick="setPdcUnit('w')">Watts</button>
+        <button id="pdcUnitWkg" class="tab-btn" style="padding:3px 9px; font-size:11px;" onclick="setPdcUnit('wkg')">W/kg</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--accent);"></i>Last 42 Days</span>
+      <span><i class="dot" style="background:#64748b;"></i>All-Time Best</span>
+    </div>
+    <div class="canvas-wrap" style="height:150px;"><canvas id="pdcCanvas"></canvas></div>
+    <div class="grid-4" id="pdcPills" style="margin-top:8px; margin-bottom:0;"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
       <div class="kpi-label">Gemini AI Coach</div>
       <button id="refreshCoachBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="refreshActiveCoach()">Refresh</button>
     </div>
