@@ -1,4 +1,4 @@
-let simPreset = "local4m", simWeightKg = null, simWatts = null;
+let simPreset = "sacalobra", simWeightKg = null, simWatts = null;
 
 function parsePowerCurves(raw) {
   const list = Array.isArray(raw) ? raw : (raw?.list || []);
@@ -48,15 +48,14 @@ async function fetchPowerCurves(athleteId, headers) {
 }
 
 function solveClimbSeconds(distM, gradePct, riderKg, watts) {
-  const totalKg = riderKg + 8.5; // bike + kit + bottles
+  const totalKg = riderKg + 8.5;
   const g = 9.80665, slope = gradePct / 100, crr = 0.004, cda = 0.34, rho = 1.2;
   const fGrav = totalKg * g * Math.sin(Math.atan(slope));
   const fRoll = totalKg * g * Math.cos(Math.atan(slope)) * crr;
   let v = 4.0;
   for (let i = 0; i < 30; i++) {
     const fAero = 0.5 * rho * cda * v * v;
-    const fTot = fGrav + fRoll + fAero;
-    const pEst = (fTot * v) / 0.975; // ~2.5% drivetrain loss
+    const pEst = ((fGrav + fRoll + fAero) * v) / 0.975;
     const dPdV = (fGrav + fRoll + 3 * fAero) / 0.975;
     v = Math.max(1.0, v - (pEst - watts) / dPdV);
   }
@@ -93,9 +92,9 @@ function renderClimbSimulator() {
   if (simWeightKg == null) simWeightKg = liveKg;
   if (simWatts == null) simWatts = simPreset === "local4m" ? p4 : Math.round(p20 * 0.96);
 
-  const cfg = simPreset === "local4m"
-    ? { title: "Local 4-Min Benchmark", sub: "1.41 km • 7.4% avg (104m gain)", dist: 1410, grade: 7.4, baseW: p4, goalSec: 240, goalLabel: "Sub-4:00 Target" }
-    : { title: "Sa Calobra (Coll dels Reis)", sub: "9.50 km • 7.0% avg (668m gain)", dist: 9500, grade: 7.0, baseW: Math.round(p20 * 0.96), goalSec: 2100, goalLabel: "Sub-35:00 Target" };
+  const cfg = simPreset === "sacalobra"
+    ? { title: "Sa Calobra (Coll dels Reis)", sub: "9.50 km • 7.0% avg (668m gain)", dist: 9500, grade: 7.0, baseW: Math.round(p20 * 0.96), goalSec: 2100, goalLabel: "Sub-35:00 Target" }
+    : { title: "Local 4-Min Benchmark", sub: "1.41 km • 7.4% avg (104m gain)", dist: 1410, grade: 7.4, baseW: p4, goalSec: 240, goalLabel: "Sub-4:00 Target" };
 
   const baselineSec = solveClimbSeconds(cfg.dist, cfg.grade, liveKg, cfg.baseW);
   const simSec = solveClimbSeconds(cfg.dist, cfg.grade, simWeightKg, simWatts);
@@ -109,8 +108,8 @@ function renderClimbSimulator() {
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
       <div class="kpi-label">Climb Time Simulator</div>
       <div class="tab-bar" style="margin:0; width:auto;">
-        <button class="tab-btn ${simPreset === "local4m" ? "active" : ""}" style="padding:3px 9px; font-size:11px;" onclick="setSimPreset('local4m')">4-Min Hill</button>
         <button class="tab-btn ${simPreset === "sacalobra" ? "active" : ""}" style="padding:3px 9px; font-size:11px;" onclick="setSimPreset('sacalobra')">Sa Calobra</button>
+        <button class="tab-btn ${simPreset === "local4m" ? "active" : ""}" style="padding:3px 9px; font-size:11px;" onclick="setSimPreset('local4m')">4-Min Hill</button>
       </div>
     </div>
     <div style="display:flex; justify-content:space-between; align-items:baseline; margin:4px 0 10px;">
