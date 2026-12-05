@@ -8,26 +8,16 @@
   <link rel="manifest" href="manifest.json" />
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --purple: #a78bfa;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc;
+      --muted: #94a3b8; --accent: #38bdf8; --purple: #a78bfa; --green: #22c55e;
+      --amber: #f59e0b; --red: #ef4444;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 48px; }
     header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
     h1 { font-size: 18px; margin: 0; font-weight: 700; }
     .sub { font-size: 12px; color: var(--muted); }
-    button {
-      background: var(--accent); color: #0f172a; border: none; border-radius: 10px;
-      padding: 10px 14px; font-weight: 700; font-size: 14px; cursor: pointer;
-    }
+    button { background: var(--accent); color: #0f172a; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; font-size: 14px; cursor: pointer; }
     button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
     button.success { background: var(--green); color: #052e16; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -41,15 +31,12 @@
     .grid-4 .kpi-val { font-size: 18px; }
     .kpi-tag { font-size: 11px; font-weight: 600; }
     .grid-4 .kpi-tag { font-size: 10px; color: var(--muted); }
-    .ride-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .ride-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; cursor: pointer; }
     .ride-row:last-child { border-bottom: none; }
     .coach-box { line-height: 1.55; font-size: 14px; color: #e2e8f0; white-space: pre-wrap; }
     .settings-panel { display: none; }
     .settings-panel.open { display: block; }
-    input, select, textarea {
-      width: 100%; padding: 10px; margin: 6px 0 12px; border-radius: 8px;
-      border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 14px;
-    }
+    input, select, textarea { width: 100%; padding: 10px; margin: 6px 0 12px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 14px; }
     textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.45; }
     label { font-size: 12px; color: var(--muted); font-weight: 600; display: block; }
     .error { color: var(--red); font-size: 13px; margin-bottom: 12px; }
@@ -66,6 +53,7 @@
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
     .canvas-wrap { position: relative; width: 100%; height: 185px; }
     canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
+    .climb-pill { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -88,49 +76,21 @@
     <label>Intervals.icu API Key</label>
     <input id="icuKeyInput" type="password" placeholder="Paste Intervals.icu key" />
     <label>Google AI Studio Gemini API Key</label>
-    <input id="geminiKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Gemini key from AI Studio" />
+    <input id="geminiKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Gemini key" />
     <button style="width:100%;" onclick="saveKeys()">Save Credentials on Device</button>
   </div>
 
   <div class="grid-3">
-    <div class="card">
-      <div class="kpi-label">Fitness (CTL)</div>
-      <div class="kpi-val" id="ctlVal" style="color:var(--accent);">--</div>
-      <div class="kpi-tag" style="color:var(--muted);">42-Day</div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">Fatigue (ATL)</div>
-      <div class="kpi-val" id="atlVal" style="color:var(--purple);">--</div>
-      <div class="kpi-tag" style="color:var(--muted);">7-Day</div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">Form (TSB)</div>
-      <div class="kpi-val" id="tsbVal">--</div>
-      <div class="kpi-tag" id="tsbTag" style="color:var(--muted);">--</div>
-    </div>
+    <div class="card"><div class="kpi-label">Fitness (CTL)</div><div class="kpi-val" id="ctlVal" style="color:var(--accent);">--</div><div class="kpi-tag" style="color:var(--muted);">42-Day</div></div>
+    <div class="card"><div class="kpi-label">Fatigue (ATL)</div><div class="kpi-val" id="atlVal" style="color:var(--purple);">--</div><div class="kpi-tag" style="color:var(--muted);">7-Day</div></div>
+    <div class="card"><div class="kpi-label">Form (TSB)</div><div class="kpi-val" id="tsbVal">--</div><div class="kpi-tag" id="tsbTag" style="color:var(--muted);">--</div></div>
   </div>
 
   <div class="grid-4">
-    <div class="card">
-      <div class="kpi-label">Sleep</div>
-      <div class="kpi-val" id="sleepVal" style="color:#60a5fa;">--</div>
-      <div class="kpi-tag" id="sleepTag">hrs</div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">HRV</div>
-      <div class="kpi-val" id="hrvVal" style="color:var(--green);">--</div>
-      <div class="kpi-tag" id="hrvTag">ms</div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">Rest HR</div>
-      <div class="kpi-val" id="rhrVal" style="color:#f472b6;">--</div>
-      <div class="kpi-tag" id="rhrTag">bpm</div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">Weight</div>
-      <div class="kpi-val" id="weightVal" style="color:var(--amber);">--</div>
-      <div class="kpi-tag" id="weightTag">kg</div>
-    </div>
+    <div class="card"><div class="kpi-label">Sleep</div><div class="kpi-val" id="sleepVal" style="color:#60a5fa;">--</div><div class="kpi-tag" id="sleepTag">hrs</div></div>
+    <div class="card"><div class="kpi-label">HRV</div><div class="kpi-val" id="hrvVal" style="color:var(--green);">--</div><div class="kpi-tag" id="hrvTag">ms</div></div>
+    <div class="card"><div class="kpi-label">Rest HR</div><div class="kpi-val" id="rhrVal" style="color:#f472b6;">--</div><div class="kpi-tag" id="rhrTag">bpm</div></div>
+    <div class="card"><div class="kpi-label">Weight</div><div class="kpi-val" id="weightVal" style="color:var(--amber);">--</div><div class="kpi-tag" id="weightTag">kg</div></div>
   </div>
 
   <div class="card">
@@ -149,19 +109,21 @@
       <span><i class="dot" style="background:var(--purple);"></i>ATL</span>
       <span><i class="dot" style="background:var(--green);"></i>TSB</span>
     </div>
-    <div class="canvas-wrap">
-      <canvas id="trendCanvas"></canvas>
-    </div>
+    <div class="canvas-wrap"><canvas id="trendCanvas"></canvas></div>
   </div>
 
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <div class="kpi-label">Gemini Performance Briefing</div>
-      <button id="analyzeBtn" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="runGemini()">Analyze Now</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+      <div class="kpi-label">Gemini Coaching &amp; Climb Pacing</div>
+      <div style="display:flex; gap:6px;">
+        <button id="climbBtn" style="padding:6px 10px; font-size:12px;" onclick="analyzeLatestClimb()">Climb Pacing</button>
+        <button id="analyzeBtn" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="runGemini()">Daily Brief</button>
+      </div>
     </div>
+    <div id="climbSummaryBox"></div>
     <div id="coachOutput" class="coach-box">Loading telemetry...</div>
     <div class="prompt-row">
-      <input id="customQuestion" placeholder="Ask coach (e.g., 4-min climb readiness?)" />
+      <input id="customQuestion" placeholder="Ask coach (e.g., Did I fade on the 4-min climb?)" />
       <button onclick="runGemini()">Ask</button>
     </div>
   </div>
@@ -177,17 +139,8 @@
       <label>Workout Title</label>
       <input id="workoutName" />
       <div class="row-2">
-        <div>
-          <label>Calendar Date</label>
-          <input id="workoutDate" type="date" />
-        </div>
-        <div>
-          <label>Sport Type</label>
-          <select id="workoutType">
-            <option value="Ride">Outdoor Ride</option>
-            <option value="VirtualRide">Indoor / Trainer</option>
-          </select>
-        </div>
+        <div><label>Calendar Date</label><input id="workoutDate" type="date" /></div>
+        <div><label>Sport Type</label><select id="workoutType"><option value="Ride">Outdoor Ride</option><option value="VirtualRide">Indoor / Trainer</option></select></div>
       </div>
       <label>Intervals.icu Structured Steps (Editable)</label>
       <textarea id="workoutSteps" rows="8"></textarea>
@@ -197,38 +150,27 @@
   </div>
 
   <div class="card">
-    <div class="kpi-label" style="margin-bottom:6px;">Last 7 Days Activities</div>
+    <div class="kpi-label" style="margin-bottom:6px;">Last 7 Days Activities (Tap Ride for Climb Streams)</div>
     <div id="ridesList" class="sub">No activities loaded yet.</div>
   </div>
 
   <script>
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
-    }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-    let cachedWellness = [];
-    let cachedRides = [];
-    let chartMode = "load";
-    let selectedIndex = null;
+    let cachedWellness = [], cachedRides = [], latestClimbReport = null;
+    let chartMode = "load", selectedIndex = null;
 
     function hydrateCachedData() {
       try {
         const w = localStorage.getItem("icu_cached_wellness");
         const r = localStorage.getItem("icu_cached_rides");
-        const briefing = localStorage.getItem("icu_cached_briefing");
-        const lastSync = localStorage.getItem("icu_last_sync");
+        const b = localStorage.getItem("icu_cached_briefing");
+        const s = localStorage.getItem("icu_last_sync");
         if (w) cachedWellness = JSON.parse(w);
         if (r) cachedRides = JSON.parse(r);
-        if (cachedWellness.length) {
-          selectedIndex = cachedWellness.length - 1;
-          renderDashboard();
-        }
-        if (briefing) {
-          document.getElementById("coachOutput").textContent = briefing;
-        }
-        if (lastSync) {
-          document.getElementById("statusText").textContent = `Cached ${lastSync} • Refreshing...`;
-        }
+        if (cachedWellness.length) { selectedIndex = cachedWellness.length - 1; renderDashboard(); }
+        if (b) document.getElementById("coachOutput").textContent = b;
+        if (s) document.getElementById("statusText").textContent = `Cached ${s} • Refreshing...`;
       } catch (e) {}
     }
 
@@ -237,22 +179,14 @@
       document.getElementById("icuKeyInput").value = localStorage.getItem("icu_key") || "";
       document.getElementById("geminiKeyInput").value = localStorage.getItem("gemini_key") || "";
       document.getElementById("workoutDate").value = new Date().toISOString().slice(0, 10);
-
-      hydrateCachedData();
-      drawTrendChart();
-
+      hydrateCachedData(); drawTrendChart();
       if (!localStorage.getItem("icu_key") || !localStorage.getItem("gemini_key")) {
         document.getElementById("settingsPanel").classList.add("open");
         document.getElementById("coachOutput").textContent = "Tap Keys above to enter your Intervals.icu and Gemini API keys.";
-      } else {
-        syncAll();
-      }
+      } else syncAll();
     }
 
-    function toggleSettings() {
-      document.getElementById("settingsPanel").classList.toggle("open");
-    }
-
+    function toggleSettings() { document.getElementById("settingsPanel").classList.toggle("open"); }
     function saveKeys() {
       localStorage.setItem("icu_athlete", document.getElementById("athleteIdInput").value.trim());
       localStorage.setItem("icu_key", document.getElementById("icuKeyInput").value.trim());
@@ -260,59 +194,32 @@
       document.getElementById("settingsPanel").classList.remove("open");
       syncAll();
     }
-
-    function showError(msg) {
-      document.getElementById("errorBox").textContent = msg || "";
-    }
-
-    function latestMetric(arr, field) {
-      for (let i = arr.length - 1; i >= 0; i--) {
-        if (arr[i][field] != null) return { val: arr[i][field], date: arr[i].date };
-      }
-      return null;
-    }
-
-    function formatSleep(secs) {
-      if (secs == null) return "--";
-      const h = Math.floor(secs / 3600);
-      const m = Math.round((secs % 3600) / 60);
-      return `${h}h${String(m).padStart(2, "0")}`;
-    }
+    function showError(msg) { document.getElementById("errorBox").textContent = msg || ""; }
+    function latestMetric(arr, f) { for (let i = arr.length - 1; i >= 0; i--) if (arr[i][f] != null) return { val: arr[i][f], date: arr[i].date }; return null; }
+    function formatSleep(secs) { if (secs == null) return "--"; const h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60); return `${h}h${String(m).padStart(2, "0")}`; }
 
     function setChartMode(mode) {
-      chartMode = mode;
-      selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+      chartMode = mode; selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
       document.getElementById("tabLoad").classList.toggle("active", mode === "load");
       document.getElementById("tabWeight").classList.toggle("active", mode === "weight");
-      const legendEl = document.getElementById("chartLegend");
-      legendEl.innerHTML = mode === "load"
+      document.getElementById("chartLegend").innerHTML = mode === "load"
         ? `<span><i class="dot" style="background:var(--accent);"></i>CTL</span><span><i class="dot" style="background:var(--purple);"></i>ATL</span><span><i class="dot" style="background:var(--green);"></i>TSB</span>`
         : `<span><i class="dot" style="background:var(--amber);"></i>Morning Weight (kg)</span>`;
       drawTrendChart();
     }
 
     function drawTrendChart() {
-      const canvas = document.getElementById("trendCanvas");
-      const readout = document.getElementById("chartReadout");
+      const canvas = document.getElementById("trendCanvas"), readout = document.getElementById("chartReadout");
       if (!canvas) return;
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      const ctx = canvas.getContext("2d");
-      ctx.scale(dpr, dpr);
-      const W = rect.width, H = rect.height;
-      ctx.clearRect(0, 0, W, H);
-
+      canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+      const W = rect.width, H = rect.height; ctx.clearRect(0, 0, W, H);
       if (!cachedWellness.length) {
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "12px -apple-system, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("Syncing 14-day telemetry...", W / 2, H / 2);
-        return;
+        ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system, sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("Syncing 14-day telemetry...", W / 2, H / 2); return;
       }
-
       const data = cachedWellness, n = data.length;
       if (selectedIndex == null || selectedIndex >= n) selectedIndex = n - 1;
       const pad = { top: 12, right: 12, bottom: 22, left: 32 };
@@ -320,125 +227,44 @@
       const xFor = (i) => pad.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
 
       if (chartMode === "load") {
-        const vals = [];
-        data.forEach(d => {
-          if (d.ctl != null) vals.push(d.ctl);
-          if (d.atl != null) vals.push(d.atl);
-          if (d.tsb != null) vals.push(d.tsb);
-        });
-        let minV = vals.length ? Math.min(...vals, -10) : -20;
-        let maxV = vals.length ? Math.max(...vals, 30) : 60;
-        const margin = (maxV - minV) * 0.12 || 10;
-        minV = Math.floor(minV - margin);
-        maxV = Math.ceil(maxV + margin);
+        const vals = []; data.forEach(d => { if (d.ctl != null) vals.push(d.ctl); if (d.atl != null) vals.push(d.atl); if (d.tsb != null) vals.push(d.tsb); });
+        let minV = vals.length ? Math.min(...vals, -10) : -20, maxV = vals.length ? Math.max(...vals, 30) : 60;
+        const margin = (maxV - minV) * 0.12 || 10; minV = Math.floor(minV - margin); maxV = Math.ceil(maxV + margin);
         const yFor = (v) => pad.top + ((maxV - v) / (maxV - minV)) * plotH;
-
-        ctx.strokeStyle = "#334155";
-        ctx.lineWidth = 1;
-        ctx.font = "10px -apple-system, sans-serif";
-        ctx.fillStyle = "#94a3b8";
-        ctx.textAlign = "right";
-        [maxV, Math.round((maxV + minV) / 2), minV].forEach(tick => {
-          const y = yFor(tick);
-          ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
-          ctx.fillText(tick, pad.left - 5, y + 3);
-        });
-
-        if (minV < 0 && maxV > 0) {
-          const yZero = yFor(0);
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath(); ctx.moveTo(pad.left, yZero); ctx.lineTo(W - pad.right, yZero); ctx.stroke();
-          ctx.setLineDash([]);
-        }
-
-        const plotLine = (key, color, width) => {
-          ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round";
-          ctx.beginPath();
-          let started = false;
-          data.forEach((d, i) => {
-            if (d[key] == null) return;
-            const x = xFor(i), y = yFor(d[key]);
-            if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
-          });
-          ctx.stroke();
-        };
-
-        plotLine("tsb", "#22c55e", 1.75);
-        plotLine("atl", "#a78bfa", 2);
-        plotLine("ctl", "#38bdf8", 2.5);
-
+        ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.font = "10px -apple-system, sans-serif"; ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
+        [maxV, Math.round((maxV + minV) / 2), minV].forEach(t => { const y = yFor(t); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillText(t, pad.left - 5, y + 3); });
+        if (minV < 0 && maxV > 0) { const y0 = yFor(0); ctx.strokeStyle = "rgba(148,163,184,0.45)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, y0); ctx.lineTo(W - pad.right, y0); ctx.stroke(); ctx.setLineDash([]); }
+        const plotLine = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = "round"; ctx.beginPath(); let s = false; data.forEach((d, i) => { if (d[k] == null) return; const x = xFor(i), y = yFor(d[k]); if (!s) { ctx.moveTo(x, y); s = true; } else ctx.lineTo(x, y); }); ctx.stroke(); };
+        plotLine("tsb", "#22c55e", 1.75); plotLine("atl", "#a78bfa", 2); plotLine("ctl", "#38bdf8", 2.5);
         const sel = data[selectedIndex], sx = xFor(selectedIndex);
-        ctx.strokeStyle = "rgba(248, 250, 252, 0.35)"; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(sx, pad.top); ctx.lineTo(sx, pad.top + plotH); ctx.stroke();
-
-        [{ v: sel.ctl, c: "#38bdf8" }, { v: sel.atl, c: "#a78bfa" }, { v: sel.tsb, c: "#22c55e" }].forEach(pt => {
-          if (pt.v == null) return;
-          ctx.fillStyle = pt.c; ctx.beginPath(); ctx.arc(sx, yFor(pt.v), 3.5, 0, Math.PI * 2); ctx.fill();
-        });
-
-        const ctlTxt = sel.ctl != null ? Math.round(sel.ctl) : "--";
-        const atlTxt = sel.atl != null ? Math.round(sel.atl) : "--";
-        const tsbTxt = sel.tsb != null ? (sel.tsb > 0 ? `+${sel.tsb}` : sel.tsb) : "--";
-        readout.textContent = `${sel.date.slice(5)} • CTL ${ctlTxt} | ATL ${atlTxt} | TSB ${tsbTxt}`;
+        ctx.strokeStyle = "rgba(248,250,252,0.35)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx, pad.top); ctx.lineTo(sx, pad.top + plotH); ctx.stroke();
+        [{ v: sel.ctl, c: "#38bdf8" }, { v: sel.atl, c: "#a78bfa" }, { v: sel.tsb, c: "#22c55e" }].forEach(pt => { if (pt.v == null) return; ctx.fillStyle = pt.c; ctx.beginPath(); ctx.arc(sx, yFor(pt.v), 3.5, 0, Math.PI * 2); ctx.fill(); });
+        readout.textContent = `${sel.date.slice(5)} • CTL ${sel.ctl != null ? Math.round(sel.ctl) : "--"} | ATL ${sel.atl != null ? Math.round(sel.atl) : "--"} | TSB ${sel.tsb != null ? (sel.tsb > 0 ? "+" + sel.tsb : sel.tsb) : "--"}`;
       } else {
         const wPts = data.map((d, i) => ({ i, date: d.date, w: d.weight })).filter(p => p.w != null);
-        if (!wPts.length) {
-          ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system, sans-serif"; ctx.textAlign = "center";
-          ctx.fillText("No weight entries in the last 14 days", W / 2, H / 2);
-          readout.textContent = "No weight logged";
-          return;
-        }
-        const rawVals = wPts.map(p => p.w);
-        const minW = Math.floor((Math.min(...rawVals) - 0.5) * 2) / 2;
-        const maxW = Math.ceil((Math.max(...rawVals) + 0.5) * 2) / 2;
-        const span = maxW - minW || 1;
-        const yFor = (v) => pad.top + ((maxW - v) / span) * plotH;
-
-        ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.font = "10px -apple-system, sans-serif";
-        ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
-        [maxW, (maxW + minW) / 2, minW].forEach(tick => {
-          const y = yFor(tick);
-          ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
-          ctx.fillText(tick.toFixed(1), pad.left - 5, y + 3);
-        });
-
-        ctx.beginPath();
-        wPts.forEach((p, idx) => {
-          const x = xFor(p.i), y = yFor(p.w);
-          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        });
+        if (!wPts.length) { ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.fillText("No weight entries in the last 14 days", W / 2, H / 2); readout.textContent = "No weight logged"; return; }
+        const rawVals = wPts.map(p => p.w), minW = Math.floor((Math.min(...rawVals) - 0.5) * 2) / 2, maxW = Math.ceil((Math.max(...rawVals) + 0.5) * 2) / 2;
+        const yFor = (v) => pad.top + ((maxW - v) / (maxW - minW || 1)) * plotH;
+        ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.font = "10px -apple-system, sans-serif"; ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
+        [maxW, (maxW + minW) / 2, minW].forEach(t => { const y = yFor(t); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillText(t.toFixed(1), pad.left - 5, y + 3); });
+        ctx.beginPath(); wPts.forEach((p, idx) => { const x = xFor(p.i), y = yFor(p.w); if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
         ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.stroke();
-        ctx.lineTo(xFor(wPts[wPts.length - 1].i), pad.top + plotH);
-        ctx.lineTo(xFor(wPts[0].i), pad.top + plotH);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(245, 158, 11, 0.12)"; ctx.fill();
-
-        wPts.forEach(p => {
-          ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : "#f59e0b";
-          ctx.beginPath(); ctx.arc(xFor(p.i), yFor(p.w), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2); ctx.fill();
-        });
-
-        const delta = (wPts[wPts.length - 1].w - wPts[0].w).toFixed(1);
-        const deltaStr = Number(delta) > 0 ? `+${delta} kg` : `${delta} kg`;
-        const sel = data[selectedIndex];
-        const selW = sel.weight != null ? `${Number(sel.weight).toFixed(1)} kg` : "no log";
-        readout.textContent = `${sel.date.slice(5)}: ${selW} (14d change: ${deltaStr})`;
+        ctx.lineTo(xFor(wPts[wPts.length - 1].i), pad.top + plotH); ctx.lineTo(xFor(wPts[0].i), pad.top + plotH); ctx.closePath(); ctx.fillStyle = "rgba(245,158,11,0.12)"; ctx.fill();
+        wPts.forEach(p => { ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : "#f59e0b"; ctx.beginPath(); ctx.arc(xFor(p.i), yFor(p.w), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2); ctx.fill(); });
+        const delta = (wPts[wPts.length - 1].w - wPts[0].w).toFixed(1), sel = data[selectedIndex];
+        readout.textContent = `${sel.date.slice(5)}: ${sel.weight != null ? Number(sel.weight).toFixed(1) + " kg" : "no log"} (14d: ${Number(delta) > 0 ? "+" + delta : delta} kg)`;
       }
-
       ctx.fillStyle = "#94a3b8"; ctx.font = "10px -apple-system, sans-serif"; ctx.textAlign = "center";
-      const labelIndices = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, n - 1];
-      [...new Set(labelIndices)].forEach(idx => ctx.fillText(data[idx].date.slice(5), xFor(idx), H - 5));
+      [...new Set(n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, n - 1])].forEach(idx => ctx.fillText(data[idx].date.slice(5), xFor(idx), H - 5));
     }
 
-    function handleCanvasTouch(clientX) {
+    function handleCanvasTouch(cx) {
       if (!cachedWellness.length) return;
       const rect = document.getElementById("trendCanvas").getBoundingClientRect();
-      const relX = Math.max(0, Math.min(rect.width - 44, clientX - rect.left - 32));
+      const relX = Math.max(0, Math.min(rect.width - 44, cx - rect.left - 32));
       selectedIndex = Math.round((relX / Math.max(1, rect.width - 44)) * (cachedWellness.length - 1));
       drawTrendChart();
     }
-
     const trendCanvas = document.getElementById("trendCanvas");
     trendCanvas.addEventListener("click", (e) => handleCanvasTouch(e.clientX));
     trendCanvas.addEventListener("touchmove", (e) => { if (e.touches.length) handleCanvasTouch(e.touches[0].clientX); }, { passive: true });
@@ -447,41 +273,127 @@
     async function callGemini(promptText) {
       const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
       if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
-
       const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${geminiKey}`);
-      if (!listRes.ok) {
-        const errData = await listRes.json().catch(() => ({}));
-        throw new Error(`Gemini HTTP ${listRes.status}: ${errData.error?.message || listRes.statusText}`);
-      }
+      if (!listRes.ok) { const e = await listRes.json().catch(() => ({})); throw new Error(`Gemini HTTP ${listRes.status}: ${e.error?.message || listRes.statusText}`); }
       const listData = await listRes.json();
-      const models = (listData.models || [])
-        .filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini") && !m.name.includes("embedding"))
-        .map(m => m.name);
-
-      for (const modelPath of models) {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent?key=${geminiKey}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+      const models = (listData.models || []).filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini") && !m.name.includes("embedding")).map(m => m.name);
+      for (const m of models) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${geminiKey}`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
         });
-        if (res.ok) {
-          const data = await res.json();
-          return data.candidates[0].content.parts[0].text;
+        if (res.ok) { const d = await res.json(); return d.candidates[0].content.parts[0].text; }
+      }
+      throw new Error("All Gemini models busy (503). Try again shortly.");
+    }
+
+    function extractClimbsFromStreams(streamsArr, rideMeta) {
+      const byType = {};
+      (streamsArr || []).forEach(s => { if (s.type && Array.isArray(s.data)) byType[s.type] = s.data; });
+      const time = byType.time || [], watts = byType.watts || byType.fixed_watts || [], hr = byType.heartrate || byType.fixed_heartrate || [], alt = byType.altitude || [], dist = byType.distance || [];
+      const n = Math.min(time.length, watts.length || time.length);
+      if (n < 30) return { note: "No second-by-second power stream recorded for this ride." };
+
+      // Detect sustained climbing segments (>90s at >=3.5% avg grade)
+      const segments = [];
+      if (alt.length >= n && dist.length >= n) {
+        let start = null;
+        for (let i = 15; i < n; i += 15) {
+          const dDist = dist[i] - dist[i - 15], dAlt = alt[i] - alt[i - 15];
+          const grade = dDist > 5 ? (dAlt / dDist) * 100 : 0;
+          if (grade >= 3.2 && start === null) start = i - 15;
+          else if ((grade < 2.0 || i + 15 >= n) && start !== null) {
+            const end = i;
+            if (time[end] - time[start] >= 90 && (alt[end] - alt[start]) >= 25) segments.push([start, end]);
+            start = null;
+          }
         }
       }
-      throw new Error("All Gemini models temporarily busy (503). Try again in a moment.");
+      // Fallback: analyze peak 4-minute power window if flat/indoor
+      if (!segments.length && watts.length >= 240) {
+        let bestAvg = 0, bestIdx = 0;
+        for (let i = 0; i <= watts.length - 240; i += 5) {
+          let sum = 0; for (let j = i; j < i + 240; j++) sum += (watts[j] || 0);
+          if (sum / 240 > bestAvg) { bestAvg = sum / 240; bestIdx = i; }
+        }
+        segments.push([bestIdx, bestIdx + 240]);
+      }
+
+      const avgSlice = (arr, a, b) => {
+        let s = 0, c = 0;
+        for (let k = a; k < b && k < arr.length; k++) if (arr[k] != null && arr[k] > 0) { s += arr[k]; c++; }
+        return c ? Math.round(s / c) : null;
+      };
+
+      const climbs = segments.slice(0, 4).map(([a, b], idx) => {
+        const mid = Math.floor((a + b) / 2);
+        const durSec = Math.round(time[b] - time[a]);
+        const elevGain = alt.length > b ? Math.round(alt[b] - alt[a]) : 0;
+        const distM = dist.length > b ? Math.round(dist[b] - dist[a]) : 0;
+        const gradePct = distM > 0 ? Number(((elevGain / distM) * 100).toFixed(1)) : 0;
+        const avgW = avgSlice(watts, a, b), w1 = avgSlice(watts, a, mid), w2 = avgSlice(watts, mid, b);
+        const hr1 = avgSlice(hr, a, mid), hr2 = avgSlice(hr, mid, b);
+
+        // Build 15-second split trace for Gemini pacing critique
+        const trace = [];
+        for (let k = a; k < b; k += 15) {
+          const endK = Math.min(b, k + 15);
+          trace.push({ t: Math.round(time[k] - time[a]), w: avgSlice(watts, k, endK), hr: avgSlice(hr, k, endK) });
+        }
+        return {
+          climbNum: idx + 1, durationSec: durSec, distanceM: distM, elevGainM: elevGain, avgGradePct: gradePct,
+          avgWatts: avgW, firstHalfWatts: w1, secondHalfWatts: w2,
+          pacingSplitPct: (w1 && w2) ? Number((((w2 - w1) / w1) * 100).toFixed(1)) : null,
+          firstHalfHR: hr1, secondHalfHR: hr2, splits15s: trace
+        };
+      });
+
+      return { ride: rideMeta.name, date: rideMeta.date, climbs };
+    }
+
+    async function analyzeLatestClimb(rideIdx) {
+      if (!cachedRides.length) { showError("Sync rides first to inspect climb streams."); return; }
+      const target = rideIdx != null ? cachedRides[rideIdx] : cachedRides[cachedRides.length - 1];
+      const icuKey = localStorage.getItem("icu_key");
+      const outEl = document.getElementById("coachOutput"), btn = document.getElementById("climbBtn");
+      btn.disabled = true; outEl.textContent = `Fetching 1Hz power & HR streams for "${target.name}"...`;
+
+      try {
+        const res = await fetch(`https://intervals.icu/api/v1/activity/${target.id}/streams.json?types=time,watts,heartrate,altitude,distance`, {
+          headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) }
+        });
+        if (!res.ok) throw new Error("Streams fetch failed: HTTP " + res.status);
+        const streams = await res.json();
+        latestClimbReport = extractClimbsFromStreams(streams, target);
+
+        const summaryBox = document.getElementById("climbSummaryBox");
+        if (latestClimbReport.climbs?.length) {
+          summaryBox.innerHTML = latestClimbReport.climbs.map(c => `
+            <div class="climb-pill">
+              <strong style="color:var(--accent);">Effort #${c.climbNum} (${Math.floor(c.durationSec/60)}m${c.durationSec%60}s &bull; ${c.elevGainM}m @ ${c.avgGradePct}%)</strong><br/>
+              Avg ${c.avgWatts}W &bull; 1st Half: ${c.firstHalfWatts}W (${c.firstHalfHR || "--"} bpm) &rarr; 2nd Half: ${c.secondHalfWatts}W (${c.secondHalfHR || "--"} bpm)
+            </div>`).join("");
+        } else {
+          summaryBox.innerHTML = `<div class="climb-pill">${latestClimbReport.note || "No climbs detected."}</div>`;
+        }
+
+        const prompt = `You are an expert cycling coach critiquing second-by-second climb pacing from 1Hz power and heart rate streams.
+Analyze the 1st-half vs 2nd-half power split, surging vs steady torque, and heart rate decoupling on each effort below. Give 3 crisp, actionable pacing takeaways for a mobile screen (no markdown asterisks).
+Stream Summary: ${JSON.stringify(latestClimbReport)}`;
+
+        outEl.textContent = await callGemini(prompt);
+      } catch (err) {
+        outEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function syncAll() {
-      const athleteId = localStorage.getItem("icu_athlete") || "i304327";
-      const icuKey = localStorage.getItem("icu_key");
+      const athleteId = localStorage.getItem("icu_athlete") || "i304327", icuKey = localStorage.getItem("icu_key");
       if (!icuKey) { showError("Tap Keys to enter your Intervals.icu and Gemini API keys."); return; }
-      showError("");
-      document.getElementById("syncBtn").disabled = true;
-      document.getElementById("statusText").textContent = "Syncing 14-day telemetry...";
+      showError(""); document.getElementById("syncBtn").disabled = true; document.getElementById("statusText").textContent = "Syncing 14-day telemetry...";
 
-      const today = new Date();
-      const newestStr = today.toISOString().slice(0, 10);
+      const today = new Date(), newestStr = today.toISOString().slice(0, 10);
       const oldest14Str = new Date(today.getTime() - 13 * 86400000).toISOString().slice(0, 10);
       const oldest7Str = new Date(today.getTime() - 7 * 86400000).toISOString().slice(0, 10);
       const headers = { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) };
@@ -491,33 +403,23 @@
           fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
           fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers })
         ]);
-        if (!wRes.ok) throw new Error("Intervals.icu Wellness error: HTTP " + wRes.status);
-        if (!aRes.ok) throw new Error("Intervals.icu Activities error: HTTP " + aRes.status);
+        if (!wRes.ok) throw new Error("Wellness HTTP " + wRes.status);
+        if (!aRes.ok) throw new Error("Activities HTTP " + aRes.status);
 
-        const wellnessRaw = await wRes.json();
-        const activitiesRaw = await aRes.json();
-
+        const wellnessRaw = await wRes.json(), activitiesRaw = await aRes.json();
         cachedWellness = wellnessRaw.map(w => ({
-          date: w.id,
-          ctl: w.ctl,
-          atl: w.atl,
+          date: w.id, ctl: w.ctl, atl: w.atl,
           tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
-          restingHR: w.restingHR,
-          hrv: w.hrv,
-          sleepSecs: w.sleepSecs,
-          sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null,
-          weight: w.weight
+          restingHR: w.restingHR, hrv: w.hrv, sleepSecs: w.sleepSecs,
+          sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null, weight: w.weight
         }));
         selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
 
         cachedRides = activitiesRaw.map(a => ({
-          date: a.start_date_local?.slice(0, 10),
-          name: a.name || a.type,
+          id: a.id, date: a.start_date_local?.slice(0, 10), name: a.name || a.type,
           min: a.moving_time ? Math.round(a.moving_time / 60) : 0,
           km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
-          elevM: a.total_elevation_gain || 0,
-          np: a.icu_weighted_avg_watts || null,
-          load: a.icu_training_load || null
+          elevM: a.total_elevation_gain || 0, np: a.icu_weighted_avg_watts || null, load: a.icu_training_load || null
         }));
 
         localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
@@ -528,20 +430,14 @@
         document.getElementById("statusText").textContent = `Synced ${newestStr}`;
         await runGemini();
       } catch (err) {
-        showError(err.message);
-        document.getElementById("statusText").textContent = "Sync failed";
-      } finally {
-        document.getElementById("syncBtn").disabled = false;
-      }
+        showError(err.message); document.getElementById("statusText").textContent = "Sync failed";
+      } finally { document.getElementById("syncBtn").disabled = false; }
     }
 
     function renderDashboard() {
-      const latest = cachedWellness[cachedWellness.length - 1] || {};
-      const todayStr = latest.date || new Date().toISOString().slice(0, 10);
-
+      const latest = cachedWellness[cachedWellness.length - 1] || {}, todayStr = latest.date || new Date().toISOString().slice(0, 10);
       document.getElementById("ctlVal").textContent = latest.ctl != null ? Math.round(latest.ctl) : "--";
       document.getElementById("atlVal").textContent = latest.atl != null ? Math.round(latest.atl) : "--";
-
       const tsbEl = document.getElementById("tsbVal"), tagEl = document.getElementById("tsbTag");
       if (latest.tsb != null) {
         tsbEl.textContent = latest.tsb > 0 ? `+${latest.tsb}` : latest.tsb;
@@ -549,48 +445,36 @@
         else if (latest.tsb < -20) { tsbEl.style.color = tagEl.style.color = "var(--red)"; tagEl.textContent = "High Fatigue"; }
         else { tsbEl.style.color = tagEl.style.color = "var(--amber)"; tagEl.textContent = "Productive"; }
       }
-
       const sleep = latestMetric(cachedWellness, "sleepSecs");
       document.getElementById("sleepVal").textContent = sleep ? formatSleep(sleep.val) : "--";
       document.getElementById("sleepTag").textContent = sleep && sleep.date !== todayStr ? sleep.date.slice(5) : "last night";
-
       const hrv = latestMetric(cachedWellness, "hrv");
       document.getElementById("hrvVal").textContent = hrv ? Math.round(hrv.val) : "--";
       document.getElementById("hrvTag").textContent = hrv && hrv.date !== todayStr ? `ms (${hrv.date.slice(5)})` : "ms";
-
       const rhr = latestMetric(cachedWellness, "restingHR");
       document.getElementById("rhrVal").textContent = rhr ? Math.round(rhr.val) : "--";
       document.getElementById("rhrTag").textContent = rhr && rhr.date !== todayStr ? `bpm (${rhr.date.slice(5)})` : "bpm";
-
       const weight = latestMetric(cachedWellness, "weight");
       document.getElementById("weightVal").textContent = weight ? Number(weight.val).toFixed(1) : "--";
       document.getElementById("weightTag").textContent = weight && weight.date !== todayStr ? `kg (${weight.date.slice(5)})` : "kg";
-
       drawTrendChart();
 
       const listEl = document.getElementById("ridesList");
       if (!cachedRides.length) { listEl.textContent = "No rides recorded in the last 7 days."; return; }
-      listEl.innerHTML = cachedRides.slice().reverse().map(r => `
-        <div class="ride-row">
-          <div>
-            <div style="font-weight:600; color:var(--text);">${r.name}</div>
-            <div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div>
-            <div class="sub">${r.load ? "Load " + r.load : ""}</div>
-          </div>
-        </div>
-      `).join("");
+      listEl.innerHTML = cachedRides.slice().reverse().map((r, revIdx) => {
+        const origIdx = cachedRides.length - 1 - revIdx;
+        return `<div class="ride-row" onclick="analyzeLatestClimb(${origIdx})">
+          <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m</div></div>
+          <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
+        </div>`;
+      }).join("");
     }
 
     async function runGemini() {
       const outEl = document.getElementById("coachOutput"), btn = document.getElementById("analyzeBtn");
       const question = document.getElementById("customQuestion").value.trim();
       btn.disabled = true;
-      if (!outEl.textContent || outEl.textContent === "Loading telemetry...") {
-        outEl.textContent = "Analyzing telemetry with Gemini...";
-      }
+      if (!outEl.textContent || outEl.textContent === "Loading telemetry...") outEl.textContent = "Analyzing telemetry with Gemini...";
       const prompt = `You are an expert endurance cycling coach analyzing 14-day Intervals.icu and Health Connect data.
 ${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory, 3) Today's Recommended Session."}
 Keep formatting plain and concise for a phone screen (no markdown asterisks).
@@ -613,10 +497,7 @@ Athlete Wellness & Form: ${JSON.stringify(cachedWellness.slice(-5))}
 Recent Rides: ${JSON.stringify(cachedRides)}
 Requested Focus: ${goal || "Prescribe the optimal session for today's TSB, HRV/sleep recovery, and 4-minute climbing power development"}
 Return ONLY valid JSON with two keys: "name" and "description". No markdown fences.
-CRITICAL RULES FOR "description" (Intervals.icu native syntax):
-- Use section headers like Warmup, Main Set, Cooldown
-- Each step starts with "- " followed by duration and % of FTP (e.g., "- 10m 60%", "- 4m 112%", "- 3m 55%")
-- For repeats, put "4x" on its own line followed by the work and recovery steps, separated by blank lines.`;
+CRITICAL RULES FOR "description": Use section headers (Warmup, Main Set, Cooldown), each step starting with "- " followed by duration and % FTP, and "4x" on its own line for repeats.`;
       try {
         let raw = await callGemini(prompt);
         raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
@@ -629,22 +510,18 @@ CRITICAL RULES FOR "description" (Intervals.icu native syntax):
     }
 
     async function pushWorkoutToIcu() {
-      const athleteId = localStorage.getItem("icu_athlete") || "i304327";
-      const icuKey = localStorage.getItem("icu_key");
-      const name = document.getElementById("workoutName").value.trim();
-      const dateStr = document.getElementById("workoutDate").value;
-      const type = document.getElementById("workoutType").value;
-      const description = document.getElementById("workoutSteps").value.trim();
+      const athleteId = localStorage.getItem("icu_athlete") || "i304327", icuKey = localStorage.getItem("icu_key");
+      const name = document.getElementById("workoutName").value.trim(), dateStr = document.getElementById("workoutDate").value;
+      const type = document.getElementById("workoutType").value, description = document.getElementById("workoutSteps").value.trim();
       if (!icuKey || !name || !dateStr || !description) { showError("Ensure API key, title, date, and workout steps are filled in."); return; }
       const btn = document.getElementById("pushWorkoutBtn"), statusEl = document.getElementById("pushStatus");
       btn.disabled = true; statusEl.textContent = ""; showError("");
       try {
         const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
-          method: "POST",
-          headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey), "Content-Type": "application/json" },
+          method: "POST", headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey), "Content-Type": "application/json" },
           body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
         });
-        if (!res.ok) throw new Error("Intervals.icu push failed (" + res.status + "): " + (await res.text()));
+        if (!res.ok) throw new Error("Push failed (" + res.status + "): " + (await res.text()));
         statusEl.textContent = `✓ Pushed "${name}" to ${dateStr} on Intervals.icu!`;
       } catch (err) { showError(err.message); }
       finally { btn.disabled = false; }
