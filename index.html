@@ -85,10 +85,10 @@
   <div id="settingsPanel" class="card settings-panel">
     <label>Intervals.icu Athlete ID</label>
     <input id="athleteIdInput" value="i304327" />
-    <label>Regenerated Intervals.icu API Key</label>
+    <label>Intervals.icu API Key</label>
     <input id="icuKeyInput" type="password" placeholder="Paste Intervals.icu key" />
-    <label>Google AI Studio Gemini Key (starts with AIza...)</label>
-    <input id="geminiKeyInput" type="password" placeholder="Paste AIza... key" />
+    <label>Google AI Studio Gemini API Key</label>
+    <input id="geminiKeyInput" type="password" placeholder="Paste Gemini key (AQ... or AIza...)" />
     <button style="width:100%;" onclick="saveKeys()">Save Credentials on Device</button>
   </div>
 
@@ -445,18 +445,25 @@
     window.addEventListener("resize", drawTrendChart);
 
     async function callGemini(promptText) {
-      const geminiKey = localStorage.getItem("gemini_key");
-      if (!geminiKey || !geminiKey.startsWith("AIza")) throw new Error("Enter a valid AIza... Gemini API key in Keys.");
-      const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${geminiKey}`);
+      const geminiKey = (localStorage.getItem("gemini_key") || "").trim();
+      if (!geminiKey) throw new Error("Enter your Gemini API key in Keys.");
+
+      const listRes = await fetch("https://generativelanguage.googleapis.com/v1beta/models", {
+        headers: { "x-goog-api-key": geminiKey }
+      });
       if (!listRes.ok) throw new Error("Gemini key rejected: HTTP " + listRes.status);
       const listData = await listRes.json();
       const models = (listData.models || [])
         .filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini") && !m.name.includes("embedding"))
         .map(m => m.name);
+
       for (const modelPath of models) {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent?key=${geminiKey}`, {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${modelPath}:generateContent`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey
+          },
           body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
         });
         if (res.ok) {
