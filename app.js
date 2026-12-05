@@ -1,7 +1,7 @@
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-let cachedWellness = [], cachedRides = [], activeClimbPlot = null, activeClimbRideIdx = null;
-let chartMode = "load", selectedIndex = null, activeCoachTab = "brief";
+let cachedWellness = [], cachedRides = [], cachedPdc = null, activeClimbPlot = null, activeClimbRideIdx = null;
+let chartMode = "load", pdcUnit = "w", selectedIndex = null, activeCoachTab = "brief";
 
 function switchCoachTab(tab) {
   activeCoachTab = tab;
@@ -20,12 +20,21 @@ function refreshActiveCoach() {
   else analyzeLatestClimb(activeClimbRideIdx);
 }
 
+function setPdcUnit(unit) {
+  pdcUnit = unit;
+  document.getElementById("pdcUnitW").classList.toggle("active", unit === "w");
+  document.getElementById("pdcUnitWkg").classList.toggle("active", unit === "wkg");
+  drawPdcChart();
+}
+
 function hydrateCachedData() {
   try {
     const w = localStorage.getItem("icu_cached_wellness"), r = localStorage.getItem("icu_cached_rides");
-    const b = localStorage.getItem("icu_cached_briefing"), c = localStorage.getItem("icu_cached_climb"), s = localStorage.getItem("icu_last_sync");
+    const p = localStorage.getItem("icu_cached_pdc"), b = localStorage.getItem("icu_cached_briefing");
+    const c = localStorage.getItem("icu_cached_climb"), s = localStorage.getItem("icu_last_sync");
     if (w) cachedWellness = JSON.parse(w);
     if (r) cachedRides = JSON.parse(r);
+    if (p) cachedPdc = JSON.parse(p);
     if (cachedWellness.length) { selectedIndex = cachedWellness.length - 1; renderDashboard(); }
     if (b) document.getElementById("coachOutput").textContent = b;
     if (c) {
@@ -61,6 +70,95 @@ function saveKeys() {
 function showError(msg) { document.getElementById("errorBox").textContent = msg || ""; }
 function latestMetric(arr, f) { for (let i = arr.length - 1; i >= 0; i--) if (arr[i][f] != null) return { val: arr[i][f], date: arr[i].date }; return null; }
 function formatSleep(secs) { if (secs == null) return "--"; const h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60); return `${h}h${String(m).padStart(2, "0")}`; }
+
+function parsePowerCurves(raw) {
+  const list = Array.isArray(raw) ? raw : (raw?.list || []);
+  const targets = [
+    { sec: 5, label: "5s", tag: "Sprint" },
+    { sec: 60, label: "1m", tag: "Punch" },
+    { sec: 240, label: "4m", tag: "Climb" },
+    { sec: 1200, label: "20m", tag: "Threshold" }
+  ];
+  const extractCurve = (curveObj) => {
+    if (!curveObj) return {};
+    const secs = curveObj.secs || [], watts = curveObj.watts || curveObj.values || [];
+    const out = {};
+    targets.forEach(t => {
+      const idx = secs.indexOf(t.sec);
+      if (idx !== -1 && watts[idx] != null) out[t.sec] = Math.round(watts[idx]);
+      else if (watts.length > t.sec) out[t.sec] = Math.round(watts[t.sec]);
+    });
+    return out;
+  };
+  const c42 = extractCurve(list[0]);
+  const cAll = extractCurve(list[1] || list[0]);
+  return targets.map(t => ({ ...t, w42: c42[t.sec] || null, wAll: cAll[t.sec] || null }));
+}
+
+function drawPdcChart() {
+  const canvas = document.getElementById("pdcCanvas"), pillsEl = document.getElementById("pdcPills");
+  if (!canvas || !pillsEl) return;
+  const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height; ctx.clearRect(0, 0, W, H);
+
+  if (!cachedPdc || !cachedPdc.some(d => d.w42 || d.wAll)) {
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Tap Sync to load power duration curve...", W / 2, H / 2);
+    pillsEl.innerHTML = ""; return;
+  }
+
+  const wObj = latestMetric(cachedWellness, "weight");
+  const kg = wObj ? Number(wObj.val) : 86.0;
+  const isWkg = pdcUnit === "wkg";
+  const fmt = w => w == null ? "--" : (isWkg ? (w / kg).toFixed(2) : Math.round(w) + "W");
+  const valOf = w => w == null ? 0 : (isWkg ? w / kg : w);
+
+  const vals = [];
+  cachedPdc.forEach(d => { if (d.w42) vals.push(valOf(d.w42)); if (d.wAll) vals.push(valOf(d.wAll)); });
+  const maxV = Math.max(...vals, isWkg ? 10 : 800) * 1.1;
+
+  const pad = { top: 14, right: 12, bottom: 20, left: 34 };
+  const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+  const yFor = v => pad.top + ((maxV - v) / maxV) * plotH;
+
+  ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.font = "10px -apple-system,sans-serif"; ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
+  [maxV, maxV / 2, 0].forEach(t => {
+    const y = yFor(t);
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    ctx.fillText(isWkg ? t.toFixed(1) : Math.round(t), pad.left - 5, y + 3);
+  });
+
+  const groupW = plotW / cachedPdc.length, barW = Math.min(22, groupW * 0.28);
+  cachedPdc.forEach((d, i) => {
+    const cx = pad.left + groupW * (i + 0.5);
+    if (d.wAll) {
+      const yA = yFor(valOf(d.wAll));
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(cx + 2, yA, barW, pad.top + plotH - yA);
+    }
+    if (d.w42) {
+      const y4 = yFor(valOf(d.w42));
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(cx - barW - 2, y4, barW, pad.top + plotH - y4);
+      ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.font = "bold 10px -apple-system,sans-serif";
+      ctx.fillText(isWkg ? (d.w42 / kg).toFixed(1) : d.w42, cx - barW / 2 - 2, Math.max(10, y4 - 3));
+    }
+    ctx.fillStyle = "#94a3b8"; ctx.font = "11px -apple-system,sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(d.label, cx, H - 4);
+  });
+
+  pillsEl.innerHTML = cachedPdc.map(d => {
+    const pct = (d.w42 && d.wAll) ? Math.round((d.w42 / d.wAll) * 100) : null;
+    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 6px; text-align:center;">
+      <div class="kpi-label">${d.label} &bull; ${d.tag}</div>
+      <div style="font-size:15px; font-weight:800; color:var(--accent); margin:2px 0;">${fmt(d.w42)}</div>
+      <div style="font-size:10px; color:var(--muted);">Best ${fmt(d.wAll)}${pct ? ` (${pct}%)` : ""}</div>
+    </div>`;
+  }).join("");
+}
 
 function drawSparkline(canvasId, values, color, isBars = false) {
   const c = document.getElementById(canvasId); if (!c) return;
@@ -213,7 +311,7 @@ function handleCanvasTouch(cx) {
 const trendCanvas = document.getElementById("trendCanvas");
 trendCanvas.addEventListener("click", e => handleCanvasTouch(e.clientX));
 trendCanvas.addEventListener("touchmove", e => e.touches.length && handleCanvasTouch(e.touches[0].clientX), { passive: true });
-window.addEventListener("resize", () => { drawTrendChart(); if (activeClimbPlot && activeCoachTab === "climb") drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt); });
+window.addEventListener("resize", () => { drawTrendChart(); drawPdcChart(); if (activeClimbPlot && activeCoachTab === "climb") drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt); });
 
 async function callGemini(promptText) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
@@ -320,13 +418,18 @@ async function syncAll() {
   const oldest7Str = new Date(today.getTime() - 7 * 86400000).toISOString().slice(0, 10);
   const headers = { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) };
   try {
-    const [wRes, aRes] = await Promise.all([
+    const [wRes, aRes, pRes] = await Promise.all([
       fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
-      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers })
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers }),
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/power-curves.json?curves=42d,all&type=Ride`, { headers }).catch(() => null)
     ]);
     if (!wRes.ok) throw new Error("Wellness HTTP " + wRes.status);
     if (!aRes.ok) throw new Error("Activities HTTP " + aRes.status);
     const wellnessRaw = await wRes.json(), activitiesRaw = await aRes.json();
+    if (pRes && pRes.ok) {
+      cachedPdc = parsePowerCurves(await pRes.json());
+      localStorage.setItem("icu_cached_pdc", JSON.stringify(cachedPdc));
+    }
     cachedWellness = wellnessRaw.map(w => ({
       date: w.id, ctl: w.ctl, atl: w.atl, tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
       restingHR: w.restingHR, hrv: w.hrv, sleepSecs: w.sleepSecs, sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null, weight: w.weight
@@ -367,6 +470,7 @@ function renderDashboard() {
   drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
   drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
   drawTrendChart();
+  drawPdcChart();
 
   const listEl = document.getElementById("ridesList");
   if (!cachedRides.length) { listEl.textContent = "No rides recorded in the last 7 days."; return; }
@@ -385,9 +489,10 @@ async function runGemini() {
   btn.disabled = true;
   if (!outEl.textContent || outEl.textContent === "Loading telemetry...") outEl.textContent = "Analyzing telemetry with Gemini...";
   const prompt = `You are an expert endurance cycling coach analyzing 14-day Intervals.icu and Health Connect data.
-${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory, 3) Today's Recommended Session."}
+${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve), 3) Today's Recommended Session."}
 Keep formatting plain and concise for a phone screen (no markdown asterisks).
 Wellness (last 14 days): ${JSON.stringify(cachedWellness)}
+Power Curve (42d vs All-Time): ${JSON.stringify(cachedPdc)}
 Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
   try {
     const reply = await callGemini(prompt); outEl.textContent = reply;
@@ -402,6 +507,7 @@ async function generateWorkout() {
   btn.disabled = true; btn.textContent = "Building..."; document.getElementById("pushStatus").textContent = ""; showError("");
   const prompt = `Create a structured cycling workout in valid Intervals.icu workout builder text syntax based on the athlete's current form, recovery, and goal.
 Athlete Wellness & Form: ${JSON.stringify(cachedWellness.slice(-5))}
+Power Curve: ${JSON.stringify(cachedPdc)}
 Recent Rides: ${JSON.stringify(cachedRides)}
 Requested Focus: ${goal || "Prescribe the optimal session for today's TSB, HRV/sleep recovery, and 4-minute climbing power development"}
 Return ONLY valid JSON with two keys: "name" and "description". No markdown fences.
