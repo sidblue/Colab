@@ -21,7 +21,7 @@
     .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:14px; }
     .grid-3 .card, .grid-4 .card { margin-bottom:0; }
-    .grid-4 .card { padding:10px 8px 6px; }
+    .grid-4 .card { padding:10px 8px 6px; cursor:pointer; }
     .kpi-label { font-size:10px; color:var(--muted); text-transform:uppercase; font-weight:600; letter-spacing:0.02em; }
     .kpi-val { font-size:24px; font-weight:800; margin:3px 0; }
     .grid-4 .kpi-val { font-size:17px; }
@@ -42,7 +42,7 @@
     .prompt-row { display:flex; gap:8px; margin-top:12px; }
     .prompt-row input { margin:0; }
     .tab-bar { display:flex; gap:4px; background:#0f172a; border-radius:8px; padding:3px; border:1px solid var(--border); overflow-x:auto; margin:8px 0; }
-    .tab-btn { background:transparent; color:var(--muted); padding:5px 9px; font-size:11px; border-radius:6px; font-weight:700; white-space:nowrap; flex:1; }
+    .tab-btn { background:transparent; color:var(--muted); padding:6px 10px; font-size:12px; border-radius:6px; font-weight:700; white-space:nowrap; flex:1; }
     .tab-btn.active { background:var(--accent); color:#0f172a; }
     .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:11px; color:var(--muted); margin-bottom:6px; }
     .legend span { display:inline-flex; align-items:center; gap:5px; }
@@ -97,26 +97,34 @@
   </div>
 
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px; flex-wrap:wrap;">
-      <div class="kpi-label">Gemini Coaching &amp; Climb Pacing</div>
-      <div style="display:flex; gap:6px;">
-        <button id="climbBtn" style="padding:6px 10px; font-size:12px;" onclick="analyzeLatestClimb()">Climb Pacing</button>
-        <button id="analyzeBtn" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="runGemini()">Daily Brief</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <div class="kpi-label">Gemini AI Coach</div>
+      <button id="refreshCoachBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="refreshActiveCoach()">Refresh</button>
+    </div>
+    <div class="tab-bar">
+      <button id="coachTabBrief" class="tab-btn active" onclick="switchCoachTab('brief')">Daily Brief</button>
+      <button id="coachTabClimb" class="tab-btn" onclick="switchCoachTab('climb')">Climb Pacing</button>
+    </div>
+
+    <div id="briefView">
+      <div id="coachOutput" class="coach-box">Loading telemetry...</div>
+      <div class="prompt-row">
+        <input id="customQuestion" placeholder="Ask coach (e.g., 4-min climb readiness?)" />
+        <button onclick="runGemini()">Ask</button>
       </div>
     </div>
-    <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
-      <div class="legend">
-        <span><i class="dot" style="background:var(--accent);"></i>Power (W)</span>
-        <span><i class="dot" style="background:var(--pink);"></i>Heart Rate (bpm)</span>
-        <span><i class="dot" style="background:#64748b;"></i>Elevation Profile</span>
+
+    <div id="climbView" style="display:none;">
+      <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
+        <div class="legend">
+          <span><i class="dot" style="background:var(--accent);"></i>Power (W)</span>
+          <span><i class="dot" style="background:var(--pink);"></i>Heart Rate (bpm)</span>
+          <span><i class="dot" style="background:#64748b;"></i>Elevation</span>
+        </div>
+        <div class="canvas-wrap" style="height:155px;"><canvas id="climbCanvas"></canvas></div>
       </div>
-      <div class="canvas-wrap" style="height:155px;"><canvas id="climbCanvas"></canvas></div>
-    </div>
-    <div id="climbSummaryBox"></div>
-    <div id="coachOutput" class="coach-box">Loading telemetry...</div>
-    <div class="prompt-row">
-      <input id="customQuestion" placeholder="Ask coach (e.g., 4-min climb readiness?)" />
-      <button onclick="runGemini()">Ask</button>
+      <div id="climbSummaryBox"></div>
+      <div id="climbOutput" class="coach-box">Tap Refresh above or tap any ride below to analyze climb streams.</div>
     </div>
   </div>
 
@@ -146,16 +154,40 @@
 
   <script>
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-    let cachedWellness = [], cachedRides = [], activeClimbPlot = null;
-    let chartMode = "load", selectedIndex = null;
+    let cachedWellness = [], cachedRides = [], activeClimbPlot = null, activeClimbRideIdx = null;
+    let chartMode = "load", selectedIndex = null, activeCoachTab = "brief";
+
+    function switchCoachTab(tab) {
+      activeCoachTab = tab;
+      document.getElementById("coachTabBrief").classList.toggle("active", tab === "brief");
+      document.getElementById("coachTabClimb").classList.toggle("active", tab === "climb");
+      document.getElementById("briefView").style.display = tab === "brief" ? "block" : "none";
+      document.getElementById("climbView").style.display = tab === "climb" ? "block" : "none";
+      if (tab === "climb") {
+        if (activeClimbPlot) drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt);
+        else if (cachedRides.length && document.getElementById("climbOutput").textContent.startsWith("Tap Refresh")) analyzeLatestClimb();
+      }
+    }
+
+    function refreshActiveCoach() {
+      if (activeCoachTab === "brief") runGemini();
+      else analyzeLatestClimb(activeClimbRideIdx);
+    }
 
     function hydrateCachedData() {
       try {
-        const w = localStorage.getItem("icu_cached_wellness"), r = localStorage.getItem("icu_cached_rides"), b = localStorage.getItem("icu_cached_briefing"), s = localStorage.getItem("icu_last_sync");
+        const w = localStorage.getItem("icu_cached_wellness"), r = localStorage.getItem("icu_cached_rides");
+        const b = localStorage.getItem("icu_cached_briefing"), c = localStorage.getItem("icu_cached_climb"), s = localStorage.getItem("icu_last_sync");
         if (w) cachedWellness = JSON.parse(w);
         if (r) cachedRides = JSON.parse(r);
         if (cachedWellness.length) { selectedIndex = cachedWellness.length - 1; renderDashboard(); }
         if (b) document.getElementById("coachOutput").textContent = b;
+        if (c) {
+          const parsedC = JSON.parse(c);
+          document.getElementById("climbSummaryBox").innerHTML = parsedC.pills || "";
+          document.getElementById("climbOutput").textContent = parsedC.text || "";
+          if (parsedC.plot) activeClimbPlot = parsedC.plot;
+        }
         if (s) document.getElementById("statusText").textContent = `Cached ${s} • Refreshing...`;
       } catch (e) {}
     }
@@ -335,7 +367,7 @@
     const trendCanvas = document.getElementById("trendCanvas");
     trendCanvas.addEventListener("click", e => handleCanvasTouch(e.clientX));
     trendCanvas.addEventListener("touchmove", e => e.touches.length && handleCanvasTouch(e.touches[0].clientX), { passive: true });
-    window.addEventListener("resize", () => { drawTrendChart(); if (activeClimbPlot) drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt); });
+    window.addEventListener("resize", () => { drawTrendChart(); if (activeClimbPlot && activeCoachTab === "climb") drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt); });
 
     async function callGemini(promptText) {
       const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
@@ -404,8 +436,10 @@
 
     async function analyzeLatestClimb(rideIdx) {
       if (!cachedRides.length) { showError("Sync rides first to inspect climb streams."); return; }
-      const target = rideIdx != null ? cachedRides[rideIdx] : cachedRides[cachedRides.length - 1];
-      const icuKey = localStorage.getItem("icu_key"), outEl = document.getElementById("coachOutput"), btn = document.getElementById("climbBtn");
+      activeClimbRideIdx = rideIdx != null ? rideIdx : cachedRides.length - 1;
+      switchCoachTab("climb");
+      const target = cachedRides[activeClimbRideIdx];
+      const icuKey = localStorage.getItem("icu_key"), outEl = document.getElementById("climbOutput"), btn = document.getElementById("refreshCoachBtn");
       btn.disabled = true; outEl.textContent = `Fetching 1Hz power & HR streams for "${target.name}"...`;
       try {
         const res = await fetch(`https://intervals.icu/api/v1/activity/${target.id}/streams.json?types=time,watts,heartrate,altitude,distance`, {
@@ -424,7 +458,9 @@
           summaryBox.innerHTML = `<div class="climb-pill">${report.note || "No climbs detected."}</div>`;
         }
         const prompt = `You are an expert cycling coach critiquing second-by-second climb pacing from 1Hz power and heart rate streams. Analyze 1st-half vs 2nd-half power split, surging vs steady torque, and HR decoupling. Give 3 concise takeaways (no markdown asterisks).\nData: ${JSON.stringify(report)}`;
-        outEl.textContent = await callGemini(prompt);
+        const reply = await callGemini(prompt);
+        outEl.textContent = reply;
+        localStorage.setItem("icu_cached_climb", JSON.stringify({ pills: summaryBox.innerHTML, text: reply, plot: activeClimbPlot }));
       } catch (err) { outEl.textContent = err.message; }
       finally { btn.disabled = false; }
     }
@@ -498,7 +534,8 @@
     }
 
     async function runGemini() {
-      const outEl = document.getElementById("coachOutput"), btn = document.getElementById("analyzeBtn"), question = document.getElementById("customQuestion").value.trim();
+      switchCoachTab("brief");
+      const outEl = document.getElementById("coachOutput"), btn = document.getElementById("refreshCoachBtn"), question = document.getElementById("customQuestion").value.trim();
       btn.disabled = true;
       if (!outEl.textContent || outEl.textContent === "Loading telemetry...") outEl.textContent = "Analyzing telemetry with Gemini...";
       const prompt = `You are an expert endurance cycling coach analyzing 14-day Intervals.icu and Health Connect data.
