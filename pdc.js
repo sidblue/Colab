@@ -1,3 +1,5 @@
+let simPreset = "local4m", simWeightKg = null, simWatts = null;
+
 function parsePowerCurves(raw) {
   const list = Array.isArray(raw) ? raw : (raw?.list || []);
   const targets = [
@@ -45,6 +47,97 @@ async function fetchPowerCurves(athleteId, headers) {
   return null;
 }
 
+function solveClimbSeconds(distM, gradePct, riderKg, watts) {
+  const totalKg = riderKg + 8.5; // bike + kit + bottles
+  const g = 9.80665, slope = gradePct / 100, crr = 0.004, cda = 0.34, rho = 1.2;
+  const fGrav = totalKg * g * Math.sin(Math.atan(slope));
+  const fRoll = totalKg * g * Math.cos(Math.atan(slope)) * crr;
+  let v = 4.0;
+  for (let i = 0; i < 30; i++) {
+    const fAero = 0.5 * rho * cda * v * v;
+    const fTot = fGrav + fRoll + fAero;
+    const pEst = (fTot * v) / 0.975; // ~2.5% drivetrain loss
+    const dPdV = (fGrav + fRoll + 3 * fAero) / 0.975;
+    v = Math.max(1.0, v - (pEst - watts) / dPdV);
+  }
+  return Math.round(distM / v);
+}
+
+function fmtClimbClock(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function setSimPreset(preset) {
+  simPreset = preset;
+  const p4 = cachedPdc?.find(d => d.sec === 240)?.w42 || 340;
+  const p20 = cachedPdc?.find(d => d.sec === 1200)?.w42 || 225;
+  simWatts = preset === "local4m" ? p4 : Math.round(p20 * 0.96);
+  renderClimbSimulator();
+}
+
+function updateSimSliders(kgVal, wVal) {
+  if (kgVal != null) simWeightKg = Number(kgVal);
+  if (wVal != null) simWatts = Number(wVal);
+  renderClimbSimulator();
+}
+
+function renderClimbSimulator() {
+  const host = document.getElementById("climbSimCard");
+  if (!host) return;
+  const wObj = latestMetric(cachedWellness, "weight");
+  const liveKg = wObj ? Number(wObj.val) : 86.0;
+  const p4 = cachedPdc?.find(d => d.sec === 240)?.w42 || 340;
+  const p20 = cachedPdc?.find(d => d.sec === 1200)?.w42 || 225;
+
+  if (simWeightKg == null) simWeightKg = liveKg;
+  if (simWatts == null) simWatts = simPreset === "local4m" ? p4 : Math.round(p20 * 0.96);
+
+  const cfg = simPreset === "local4m"
+    ? { title: "Local 4-Min Benchmark", sub: "1.41 km • 7.4% avg (104m gain)", dist: 1410, grade: 7.4, baseW: p4, goalSec: 240, goalLabel: "Sub-4:00 Target" }
+    : { title: "Sa Calobra (Coll dels Reis)", sub: "9.50 km • 7.0% avg (668m gain)", dist: 9500, grade: 7.0, baseW: Math.round(p20 * 0.96), goalSec: 2100, goalLabel: "Sub-35:00 Target" };
+
+  const baselineSec = solveClimbSeconds(cfg.dist, cfg.grade, liveKg, cfg.baseW);
+  const simSec = solveClimbSeconds(cfg.dist, cfg.grade, simWeightKg, simWatts);
+  const diffSec = simSec - baselineSec;
+  const diffStr = diffSec === 0 ? "Baseline" : (diffSec < 0 ? `-${fmtClimbClock(Math.abs(diffSec))} faster` : `+${fmtClimbClock(diffSec)} slower`);
+  const diffColor = diffSec <= 0 ? "var(--green)" : "var(--amber)";
+  const wkg = (simWatts / simWeightKg).toFixed(2);
+  const vam = Math.round(((cfg.dist * (cfg.grade / 100)) / simSec) * 3600);
+
+  host.innerHTML = `<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <div class="kpi-label">Climb Time Simulator</div>
+      <div class="tab-bar" style="margin:0; width:auto;">
+        <button class="tab-btn ${simPreset === "local4m" ? "active" : ""}" style="padding:3px 9px; font-size:11px;" onclick="setSimPreset('local4m')">4-Min Hill</button>
+        <button class="tab-btn ${simPreset === "sacalobra" ? "active" : ""}" style="padding:3px 9px; font-size:11px;" onclick="setSimPreset('sacalobra')">Sa Calobra</button>
+      </div>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:baseline; margin:4px 0 10px;">
+      <div>
+        <div style="font-size:13px; font-weight:700; color:var(--text);">${cfg.title}</div>
+        <div class="sub">${cfg.sub}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:26px; font-weight:800; color:var(--accent); line-height:1.1;">${fmtClimbClock(simSec)}</div>
+        <div style="font-size:11px; font-weight:700; color:${diffColor};">${diffStr} &bull; ${wkg} W/kg &bull; ${vam} VAM</div>
+      </div>
+    </div>
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+        <span>Target Weight: <strong style="color:var(--amber);">${simWeightKg.toFixed(1)} kg</strong> (Live: ${liveKg.toFixed(1)} kg)</span>
+        <span style="cursor:pointer; color:var(--accent);" onclick="simWeightKg=${liveKg}; simWatts=${cfg.baseW}; renderClimbSimulator();">Reset</span>
+      </div>
+      <input type="range" min="68" max="92" step="0.5" value="${simWeightKg}" style="margin:4px 0 8px; padding:0;" oninput="updateSimSliders(this.value, null)" />
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+        <span>Target Power: <strong style="color:var(--accent);">${simWatts} W</strong> (42d Ref: ${cfg.baseW} W)</span>
+        <span>${cfg.goalLabel}: <strong>${fmtClimbClock(cfg.goalSec)}</strong></span>
+      </div>
+      <input type="range" min="180" max="430" step="5" value="${simWatts}" style="margin:4px 0 0; padding:0;" oninput="updateSimSliders(null, this.value)" />
+    </div>
+  </div>`;
+}
+
 function drawPdcChart() {
   const canvas = document.getElementById("pdcCanvas"), pillsEl = document.getElementById("pdcPills");
   if (!canvas || !pillsEl) return;
@@ -57,7 +150,7 @@ function drawPdcChart() {
   if (!cachedPdc || !cachedPdc.some(d => d.w42 || d.wAll)) {
     ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center";
     ctx.fillText(pdcStatusMsg || "Tap Sync to load power duration curve...", W / 2, H / 2);
-    pillsEl.innerHTML = ""; return;
+    pillsEl.innerHTML = ""; renderClimbSimulator(); return;
   }
 
   const wObj = latestMetric(cachedWellness, "weight");
@@ -108,4 +201,6 @@ function drawPdcChart() {
       <div style="font-size:10px; color:var(--muted);">Best ${fmt(d.wAll)}${pct ? ` (${pct}%)` : ""}</div>
     </div>`;
   }).join("");
+
+  renderClimbSimulator();
 }
