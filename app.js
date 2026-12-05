@@ -43,8 +43,68 @@ function hydrateCachedData() {
       document.getElementById("climbOutput").textContent = parsedC.text || "";
       if (parsedC.plot) activeClimbPlot = parsedC.plot;
     }
-    if (s) document.getElementById("statusText").textContent = `Cached ${s} • Refreshing...`; } catch (e) {} }  function initApp() { document.getElementById("athleteIdInput").value = localStorage.getItem("icu_athlete") \vert{}\vert{} "i304327"; document.getElementById("icuKeyInput").value = localStorage.getItem("icu_key") \vert{}\vert{} ""; document.getElementById("geminiKeyInput").value = localStorage.getItem("gemini_key") \vert{}\vert{} ""; document.getElementById("workoutDate").value = new Date().toISOString().slice(0, 10); hydrateCachedData(); setChartMode("load"); if (!localStorage.getItem("icu_key") \vert{}\vert{} !localStorage.getItem("gemini_key")) { document.getElementById("settingsPanel").classList.add("open"); document.getElementById("coachOutput").textContent = "Tap Keys above to enter your Intervals.icu and Gemini API keys."; } else syncAll(); }  function toggleSettings() { document.getElementById("settingsPanel").classList.toggle("open"); } function saveKeys() { localStorage.setItem("icu_athlete", document.getElementById("athleteIdInput").value.trim()); localStorage.setItem("icu_key", document.getElementById("icuKeyInput").value.trim()); localStorage.setItem("gemini_key", document.getElementById("geminiKeyInput").value.trim()); document.getElementById("settingsPanel").classList.remove("open"); syncAll(); } function showError(msg) { document.getElementById("errorBox").textContent = msg \vert{}\vert{} ""; } function latestMetric(arr, f) { for (let i = arr.length - 1; i >= 0; i--) if (arr[i][f] != null) return { val: arr[i][f], date: arr[i].date }; return null; } function formatSleep(secs) { if (secs == null) return "--"; const h = Math.floor(secs / 3600), m = Math.round((secs \% 3600) / 60); return `${h}h${String(m).padStart(2, "0")}`; }  function parsePowerCurves(raw) { const list = Array.isArray(raw) ? raw : (raw?.list \vert{}\vert{} []); const targets = [ { sec: 5, label: "5s", tag: "Sprint" }, { sec: 60, label: "1m", tag: "Punch" }, { sec: 240, label: "4m", tag: "Climb" }, { sec: 1200, label: "20m", tag: "Threshold" } ]; const extractCurve = (curveObj) => { if (!curveObj) return {}; const secs = curveObj.secs \vert{}\vert{} []; const watts = curveObj.watts \vert{}\vert{} curveObj.values \vert{}\vert{} curveObj.bb \vert{}\vert{} []; const out = {}; targets.forEach(t => { if (secs.length) { const idx = secs.indexOf(t.sec); if (idx !== -1 && watts[idx] != null) out[t.sec] = Math.round(watts[idx]); } else if (Array.isArray(watts)) { if (watts.length > t.sec && typeof watts[t.sec] === "number") out[t.sec] = Math.round(watts[t.sec]); else if (watts.length > t.sec - 1 && typeof watts[t.sec - 1] === "number") out[t.sec] = Math.round(watts[t.sec - 1]); } }); return out; }; const c42 = extractCurve(list[0]); const cAll = extractCurve(list[1] \vert{}\vert{} list[0]); return targets.map(t => ({ ...t, w42: c42[t.sec] \vert{}\vert{} null, wAll: cAll[t.sec] \vert{}\vert{} null })); }  async function fetchPowerCurves(athleteId, headers) { const urls = [ `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves.json?curves=r.42d,r.all&type=Ride`,
-    `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves.json?curves=42d,0&type=Ride`, `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves?curves=42d,all&type=Ride`
+    if (s) document.getElementById("statusText").textContent = `Cached ${s} • Refreshing...`;
+  } catch (e) {}
+}
+
+function initApp() {
+  document.getElementById("athleteIdInput").value = localStorage.getItem("icu_athlete") || "i304327";
+  document.getElementById("icuKeyInput").value = localStorage.getItem("icu_key") || "";
+  document.getElementById("geminiKeyInput").value = localStorage.getItem("gemini_key") || "";
+  document.getElementById("workoutDate").value = new Date().toISOString().slice(0, 10);
+  hydrateCachedData(); setChartMode("load");
+  if (!localStorage.getItem("icu_key") || !localStorage.getItem("gemini_key")) {
+    document.getElementById("settingsPanel").classList.add("open");
+    document.getElementById("coachOutput").textContent = "Tap Keys above to enter your Intervals.icu and Gemini API keys.";
+  } else syncAll();
+}
+
+function toggleSettings() { document.getElementById("settingsPanel").classList.toggle("open"); }
+function saveKeys() {
+  localStorage.setItem("icu_athlete", document.getElementById("athleteIdInput").value.trim());
+  localStorage.setItem("icu_key", document.getElementById("icuKeyInput").value.trim());
+  localStorage.setItem("gemini_key", document.getElementById("geminiKeyInput").value.trim());
+  document.getElementById("settingsPanel").classList.remove("open");
+  syncAll();
+}
+function showError(msg) { document.getElementById("errorBox").textContent = msg || ""; }
+function latestMetric(arr, f) { for (let i = arr.length - 1; i >= 0; i--) if (arr[i][f] != null) return { val: arr[i][f], date: arr[i].date }; return null; }
+function formatSleep(secs) { if (secs == null) return "--"; const h = Math.floor(secs / 3600), m = Math.round((secs % 3600) / 60); return `${h}h${String(m).padStart(2, "0")}`; }
+
+function parsePowerCurves(raw) {
+  const list = Array.isArray(raw) ? raw : (raw?.list || []);
+  const targets = [
+    { sec: 5, label: "5s", tag: "Sprint" },
+    { sec: 60, label: "1m", tag: "Punch" },
+    { sec: 240, label: "4m", tag: "Climb" },
+    { sec: 1200, label: "20m", tag: "Threshold" }
+  ];
+  const extractCurve = (curveObj) => {
+    if (!curveObj) return {};
+    const secs = curveObj.secs || [];
+    const watts = curveObj.watts || curveObj.values || curveObj.bb || [];
+    const out = {};
+    targets.forEach(t => {
+      if (secs.length) {
+        const idx = secs.indexOf(t.sec);
+        if (idx !== -1 && watts[idx] != null) out[t.sec] = Math.round(watts[idx]);
+      } else if (Array.isArray(watts)) {
+        if (watts.length > t.sec && typeof watts[t.sec] === "number") out[t.sec] = Math.round(watts[t.sec]);
+        else if (watts.length > t.sec - 1 && typeof watts[t.sec - 1] === "number") out[t.sec] = Math.round(watts[t.sec - 1]);
+      }
+    });
+    return out;
+  };
+  const c42 = extractCurve(list[0]);
+  const cAll = extractCurve(list[1] || list[0]);
+  return targets.map(t => ({ ...t, w42: c42[t.sec] || null, wAll: cAll[t.sec] || null }));
+}
+
+async function fetchPowerCurves(athleteId, headers) {
+  const urls = [
+    `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves.json?curves=r.42d,r.all&type=Ride`,
+    `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves.json?curves=42d,0&type=Ride`,
+    `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves?curves=42d,all&type=Ride`
   ];
   for (const url of urls) {
     try {
@@ -118,4 +178,390 @@ function drawPdcChart() {
     const pct = (d.w42 && d.wAll) ? Math.round((d.w42 / d.wAll) * 100) : null;
     return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 6px; text-align:center;">
       <div class="kpi-label">${d.label} &bull; ${d.tag}</div>
-      <div style="font-size:15px; font-weight:800; color:var(--accent); margin:2px 0
+      <div style="font-size:15px; font-weight:800; color:var(--accent); margin:2px 0;">${fmt(d.w42)}</div>
+      <div style="font-size:10px; color:var(--muted);">Best ${fmt(d.wAll)}${pct ? ` (${pct}%)` : ""}</div>
+    </div>`;
+  }).join("");
+}
+
+function drawSparkline(canvasId, values, color, isBars = false) {
+  const c = document.getElementById(canvasId); if (!c) return;
+  const dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const ctx = c.getContext("2d"); ctx.scale(dpr, dpr);
+  const pts = values.map((v, i) => ({ v, i })).filter(p => p.v != null);
+  if (pts.length < 2) return;
+  const min = Math.min(...pts.map(p => p.v)), max = Math.max(...pts.map(p => p.v)), span = max - min || 1;
+  const xFor = i => (i / Math.max(1, values.length - 1)) * (r.width - 4) + 2;
+  const yFor = v => r.height - 3 - ((v - min) / span) * (r.height - 6);
+  if (isBars) {
+    const bw = Math.max(2, (r.width / values.length) - 2);
+    pts.forEach(p => { ctx.fillStyle = color; const y = yFor(p.v); ctx.fillRect(xFor(p.i) - bw / 2, y, bw, r.height - y); });
+  } else {
+    ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.beginPath();
+    pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
+    ctx.stroke();
+  }
+}
+
+function setChartMode(mode) {
+  chartMode = mode; selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+  ["Load", "Sleep", "Hrv", "Rhr", "Weight"].forEach(k => document.getElementById("tab" + k).classList.toggle("active", k.toLowerCase() === mode));
+  const legends = {
+    load: `<span><i class="dot" style="background:var(--accent);"></i>CTL</span><span><i class="dot" style="background:var(--purple);"></i>ATL</span><span><i class="dot" style="background:var(--green);"></i>TSB</span>`,
+    sleep: `<span><i class="dot" style="background:#60a5fa;"></i>Sleep Duration (hrs)</span><span><i class="dot" style="background:var(--green);"></i>7.5h Target</span>`,
+    hrv: `<span><i class="dot" style="background:var(--green);"></i>Overnight HRV (ms)</span><span><i class="dot" style="background:#94a3b8;"></i>14d Avg</span>`,
+    rhr: `<span><i class="dot" style="background:var(--pink);"></i>Resting HR (bpm)</span><span><i class="dot" style="background:#94a3b8;"></i>14d Avg</span>`,
+    weight: `<span><i class="dot" style="background:var(--amber);"></i>Morning Weight (kg)</span>`
+  };
+  document.getElementById("chartLegend").innerHTML = legends[mode];
+  drawTrendChart();
+}
+
+function drawTrendChart() {
+  const canvas = document.getElementById("trendCanvas"), readout = document.getElementById("chartReadout");
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height; ctx.clearRect(0, 0, W, H);
+  if (!cachedWellness.length) {
+    ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Syncing 14-day telemetry...", W / 2, H / 2); return;
+  }
+  const data = cachedWellness, n = data.length;
+  if (selectedIndex == null || selectedIndex >= n) selectedIndex = n - 1;
+  const pad = { top: 12, right: 12, bottom: 22, left: 32 }, plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+  const xFor = i => pad.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+
+  const drawGrid = (minV, maxV, dec = 0) => {
+    const yFor = v => pad.top + ((maxV - v) / (maxV - minV || 1)) * plotH;
+    ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.font = "10px -apple-system,sans-serif"; ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
+    [maxV, (maxV + minV) / 2, minV].forEach(t => { const y = yFor(t); ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke(); ctx.fillText(t.toFixed(dec), pad.left - 5, y + 3); });
+    return yFor;
+  };
+
+  const sel = data[selectedIndex], sx = xFor(selectedIndex);
+
+  if (chartMode === "load") {
+    const vals = []; data.forEach(d => [d.ctl, d.atl, d.tsb].forEach(v => v != null && vals.push(v)));
+    let minV = Math.floor((vals.length ? Math.min(...vals, -10) : -20) - 5), maxV = Math.ceil((vals.length ? Math.max(...vals, 30) : 60) + 5);
+    const yFor = drawGrid(minV, maxV, 0);
+    if (minV < 0 && maxV > 0) { ctx.strokeStyle = "rgba(148,163,184,0.4)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yFor(0)); ctx.lineTo(W - pad.right, yFor(0)); ctx.stroke(); ctx.setLineDash([]); }
+    const line = (k, c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = "round"; ctx.beginPath(); let s = false; data.forEach((d, i) => { if (d[k] == null) return; const x = xFor(i), y = yFor(d[k]); s ? ctx.lineTo(x, y) : (ctx.moveTo(x, y), s = true); }); ctx.stroke(); };
+    line("tsb", "#22c55e", 1.75); line("atl", "#a78bfa", 2); line("ctl", "#38bdf8", 2.5);
+    ctx.strokeStyle = "rgba(248,250,252,0.35)"; ctx.beginPath(); ctx.moveTo(sx, pad.top); ctx.lineTo(sx, pad.top + plotH); ctx.stroke();
+    readout.textContent = `${sel.date.slice(5)} • CTL ${sel.ctl != null ? Math.round(sel.ctl) : "--"} | ATL ${sel.atl != null ? Math.round(sel.atl) : "--"} | TSB ${sel.tsb != null ? (sel.tsb > 0 ? "+" + sel.tsb : sel.tsb) : "--"}`;
+  } else if (chartMode === "sleep") {
+    const yFor = drawGrid(0, 10, 1);
+    const yTarget = yFor(7.5); ctx.strokeStyle = "rgba(34,197,94,0.55)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yTarget); ctx.lineTo(W - pad.right, yTarget); ctx.stroke(); ctx.setLineDash([]);
+    const bw = Math.max(6, (plotW / n) * 0.58);
+    data.forEach((d, i) => {
+      if (d.sleepHours == null) return;
+      const x = xFor(i), y = yFor(Math.min(10, d.sleepHours));
+      ctx.fillStyle = i === selectedIndex ? "#ffffff" : (d.sleepHours >= 7.2 ? "#60a5fa" : "#f59e0b");
+      ctx.fillRect(x - bw / 2, y, bw, pad.top + plotH - y);
+    });
+    readout.textContent = `${sel.date.slice(5)}: ${sel.sleepSecs != null ? formatSleep(sel.sleepSecs) : "no log"}`;
+  } else {
+    const map = { hrv: { k: "hrv", c: "#22c55e", unit: "ms", dec: 0 }, rhr: { k: "restingHR", c: "#f472b6", unit: "bpm", dec: 0 }, weight: { k: "weight", c: "#f59e0b", unit: "kg", dec: 1 } }[chartMode];
+    const pts = data.map((d, i) => ({ i, v: d[map.k] })).filter(p => p.v != null);
+    if (!pts.length) { ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center"; ctx.fillText(`No ${map.unit} logged in last 14 days`, W / 2, H / 2); readout.textContent = "No data"; return; }
+    const raw = pts.map(p => p.v), padV = map.dec ? 0.5 : 3;
+    const yFor = drawGrid(Math.floor(Math.min(...raw) - padV), Math.ceil(Math.max(...raw) + padV), map.dec);
+    if (map.k !== "weight") {
+      const avg = raw.reduce((a, b) => a + b, 0) / raw.length;
+      ctx.strokeStyle = "rgba(148,163,184,0.45)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yFor(avg)); ctx.lineTo(W - pad.right, yFor(avg)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.beginPath(); pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
+    ctx.strokeStyle = map.c; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.stroke();
+    pts.forEach(p => { ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : map.c; ctx.beginPath(); ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2); ctx.fill(); });
+    readout.textContent = `${sel.date.slice(5)}: ${sel[map.k] != null ? Number(sel[map.k]).toFixed(map.dec) + " " + map.unit : "no log"}`;
+  }
+  ctx.fillStyle = "#94a3b8"; ctx.font = "10px -apple-system,sans-serif"; ctx.textAlign = "center";
+  [...new Set(n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, n - 1])].forEach(idx => ctx.fillText(data[idx].date.slice(5), xFor(idx), H - 5));
+}
+
+function drawClimbCanvas(splits, altSlice) {
+  const wrap = document.getElementById("climbVisualWrap"), canvas = document.getElementById("climbCanvas");
+  if (!splits?.length) { wrap.style.display = "none"; return; }
+  wrap.style.display = "block";
+  const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height, pad = { top: 10, right: 10, bottom: 18, left: 30 };
+  const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+  const xFor = i => pad.left + (i / Math.max(1, splits.length - 1)) * plotW;
+
+  if (altSlice?.length > 1) {
+    const minA = Math.min(...altSlice), maxA = Math.max(...altSlice), spanA = maxA - minA || 1;
+    ctx.beginPath();
+    altSlice.forEach((a, i) => { const x = pad.left + (i / (altSlice.length - 1)) * plotW, y = pad.top + ((maxA - a) / spanA) * plotH; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+    ctx.lineTo(pad.left + plotW, pad.top + plotH); ctx.lineTo(pad.left, pad.top + plotH); ctx.closePath();
+    ctx.fillStyle = "rgba(100,116,139,0.22)"; ctx.fill();
+  }
+  const wVals = splits.map(s => s.w).filter(Boolean);
+  const minW = Math.max(0, Math.min(...wVals) - 30), maxW = Math.max(...wVals) + 30;
+  const yW = v => pad.top + ((maxW - v) / (maxW - minW || 1)) * plotH;
+  ctx.fillStyle = "#94a3b8"; ctx.font = "10px -apple-system,sans-serif"; ctx.textAlign = "right";
+  ctx.fillText(Math.round(maxW) + "W", pad.left - 4, pad.top + 8); ctx.fillText(Math.round(minW) + "W", pad.left - 4, pad.top + plotH);
+
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2; ctx.beginPath();
+  splits.forEach((s, i) => { if (!s.w) return; i === 0 ? ctx.moveTo(xFor(i), yW(s.w)) : ctx.lineTo(xFor(i), yW(s.w)); });
+  ctx.stroke();
+
+  const hrVals = splits.map(s => s.hr).filter(Boolean);
+  if (hrVals.length) {
+    const minH = Math.min(...hrVals) - 5, maxH = Math.max(...hrVals) + 5;
+    const yH = v => pad.top + ((maxH - v) / (maxH - minH || 1)) * plotH;
+    ctx.strokeStyle = "#f472b6"; ctx.lineWidth = 1.8; ctx.beginPath();
+    splits.forEach((s, i) => { if (!s.hr) return; i === 0 ? ctx.moveTo(xFor(i), yH(s.hr)) : ctx.lineTo(xFor(i), yH(s.hr)); });
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center";
+  ctx.fillText("0s", pad.left, H - 4); ctx.fillText(splits[splits.length - 1].t + "s", pad.left + plotW, H - 4);
+}
+
+function handleCanvasTouch(cx) {
+  if (!cachedWellness.length) return;
+  const rect = document.getElementById("trendCanvas").getBoundingClientRect();
+  const relX = Math.max(0, Math.min(rect.width - 44, cx - rect.left - 32));
+  selectedIndex = Math.round((relX / Math.max(1, rect.width - 44)) * (cachedWellness.length - 1));
+  drawTrendChart();
+}
+const trendCanvas = document.getElementById("trendCanvas");
+trendCanvas.addEventListener("click", e => handleCanvasTouch(e.clientX));
+trendCanvas.addEventListener("touchmove", e => e.touches.length && handleCanvasTouch(e.touches[0].clientX), { passive: true });
+window.addEventListener("resize", () => { drawTrendChart(); drawPdcChart(); if (activeClimbPlot && activeCoachTab === "climb") drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt); });
+
+async function callGemini(promptText) {
+  const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
+  if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
+  const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${geminiKey}`);
+  if (!listRes.ok) { const e = await listRes.json().catch(() => ({})); throw new Error(`Gemini HTTP ${listRes.status}: ${e.error?.message || listRes.statusText}`); }
+  const listData = await listRes.json();
+  const models = (listData.models || []).filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini") && !m.name.includes("embedding")).map(m => m.name);
+  for (const m of models) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${geminiKey}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+    });
+    if (res.ok) { const d = await res.json(); return d.candidates[0].content.parts[0].text; }
+  }
+  throw new Error("All Gemini models busy (503). Try again shortly.");
+}
+
+function extractClimbsFromStreams(streamsArr, rideMeta) {
+  const byType = {};
+  (streamsArr || []).forEach(s => { if (s.type && Array.isArray(s.data)) byType[s.type] = s.data; });
+  const time = byType.time || [], watts = byType.watts || byType.fixed_watts || [], hr = byType.heartrate || byType.fixed_heartrate || [], alt = byType.altitude || [], dist = byType.distance || [];
+  const n = Math.min(time.length, watts.length || time.length);
+  if (n < 30) return { note: "No second-by-second power stream recorded for this ride." };
+
+  const segments = [];
+  if (alt.length >= n && dist.length >= n) {
+    let start = null;
+    for (let i = 15; i < n; i += 15) {
+      const dDist = dist[i] - dist[i - 15], dAlt = alt[i] - alt[i - 15];
+      const grade = dDist > 5 ? (dAlt / dDist) * 100 : 0;
+      if (grade >= 3.2 && start === null) start = i - 15;
+      else if ((grade < 2.0 || i + 15 >= n) && start !== null) {
+        if (time[i] - time[start] >= 90 && (alt[i] - alt[start]) >= 25) segments.push([start, i]);
+        start = null;
+      }
+    }
+  }
+  if (!segments.length && watts.length >= 240) {
+    let bestAvg = 0, bestIdx = 0;
+    for (let i = 0; i <= watts.length - 240; i += 5) {
+      let sum = 0; for (let j = i; j < i + 240; j++) sum += (watts[j] || 0);
+      if (sum / 240 > bestAvg) { bestAvg = sum / 240; bestIdx = i; }
+    }
+    segments.push([bestIdx, bestIdx + 240]);
+  }
+
+  const avgSlice = (arr, a, b) => { let s = 0, c = 0; for (let k = a; k < b && k < arr.length; k++) if (arr[k] > 0) { s += arr[k]; c++; } return c ? Math.round(s / c) : null; };
+  const climbs = segments.slice(0, 4).map(([a, b], idx) => {
+    const mid = Math.floor((a + b) / 2), durSec = Math.round(time[b] - time[a]);
+    const elevGain = alt.length > b ? Math.round(alt[b] - alt[a]) : 0, distM = dist.length > b ? Math.round(dist[b] - dist[a]) : 0;
+    const avgW = avgSlice(watts, a, b), w1 = avgSlice(watts, a, mid), w2 = avgSlice(watts, mid, b);
+    const trace = [], altTrace = [];
+    for (let k = a; k < b; k += 10) {
+      const endK = Math.min(b, k + 10);
+      trace.push({ t: Math.round(time[k] - time[a]), w: avgSlice(watts, k, endK), hr: avgSlice(hr, k, endK) });
+      if (alt.length > k) altTrace.push(alt[k]);
+    }
+    return {
+      climbNum: idx + 1, durationSec: durSec, elevGainM: elevGain, avgGradePct: distM > 0 ? Number(((elevGain / distM) * 100).toFixed(1)) : 0,
+      avgWatts: avgW, firstHalfWatts: w1, secondHalfWatts: w2, firstHalfHR: avgSlice(hr, a, mid), secondHalfHR: avgSlice(hr, mid, b),
+      splits10s: trace, altTrace
+    };
+  });
+  return { ride: rideMeta.name, date: rideMeta.date, climbs };
+}
+
+async function analyzeLatestClimb(rideIdx) {
+  if (!cachedRides.length) { showError("Sync rides first to inspect climb streams."); return; }
+  activeClimbRideIdx = rideIdx != null ? rideIdx : cachedRides.length - 1;
+  switchCoachTab("climb");
+  const target = cachedRides[activeClimbRideIdx];
+  const icuKey = localStorage.getItem("icu_key"), outEl = document.getElementById("climbOutput"), btn = document.getElementById("refreshCoachBtn");
+  btn.disabled = true; outEl.textContent = `Fetching 1Hz power & HR streams for "${target.name}"...`;
+  try {
+    const res = await fetch(`https://intervals.icu/api/v1/activity/${target.id}/streams.json?types=time,watts,heartrate,altitude,distance`, {
+      headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) }
+    });
+    if (!res.ok) throw new Error("Streams HTTP " + res.status);
+    const report = extractClimbsFromStreams(await res.json(), target);
+    const summaryBox = document.getElementById("climbSummaryBox");
+    if (report.climbs?.length) {
+      const c0 = report.climbs[0];
+      activeClimbPlot = { splits: c0.splits10s, alt: c0.altTrace };
+      drawClimbCanvas(c0.splits10s, c0.altTrace);
+      summaryBox.innerHTML = report.climbs.map(c => `<div class="climb-pill"><strong style="color:var(--accent);">Effort #${c.climbNum} (${Math.floor(c.durationSec/60)}m${c.durationSec%60}s &bull; ${c.elevGainM}m @ ${c.avgGradePct}%)</strong><br/>Avg ${c.avgWatts}W &bull; 1st Half: ${c.firstHalfWatts}W (${c.firstHalfHR || "--"} bpm) &rarr; 2nd Half: ${c.secondHalfWatts}W (${c.secondHalfHR || "--"} bpm)</div>`).join("");
+    } else {
+      activeClimbPlot = null; drawClimbCanvas([], []);
+      summaryBox.innerHTML = `<div class="climb-pill">${report.note || "No climbs detected."}</div>`;
+    }
+    const prompt = `You are an expert cycling coach critiquing second-by-second climb pacing from 1Hz power and heart rate streams. Analyze 1st-half vs 2nd-half power split, surging vs steady torque, and HR decoupling. Give 3 concise takeaways (no markdown asterisks).\nData: ${JSON.stringify(report)}`;
+    const reply = await callGemini(prompt);
+    outEl.textContent = reply;
+    localStorage.setItem("icu_cached_climb", JSON.stringify({ pills: summaryBox.innerHTML, text: reply, plot: activeClimbPlot }));
+  } catch (err) { outEl.textContent = err.message; }
+  finally { btn.disabled = false; }
+}
+
+async function syncAll() {
+  const athleteId = localStorage.getItem("icu_athlete") || "i304327", icuKey = localStorage.getItem("icu_key");
+  if (!icuKey) { showError("Tap Keys to enter your Intervals.icu and Gemini API keys."); return; }
+  showError(""); document.getElementById("syncBtn").disabled = true; document.getElementById("statusText").textContent = "Syncing 14-day telemetry...";
+  const today = new Date(), newestStr = today.toISOString().slice(0, 10);
+  const oldest14Str = new Date(today.getTime() - 13 * 86400000).toISOString().slice(0, 10);
+  const oldest7Str = new Date(today.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+  const headers = { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) };
+  try {
+    const [wRes, aRes, pdc] = await Promise.all([
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers }),
+      fetchPowerCurves(athleteId, headers)
+    ]);
+    if (!wRes.ok) throw new Error("Wellness HTTP " + wRes.status);
+    if (!aRes.ok) throw new Error("Activities HTTP " + aRes.status);
+    const wellnessRaw = await wRes.json(), activitiesRaw = await aRes.json();
+    if (pdc) {
+      cachedPdc = pdc;
+      localStorage.setItem("icu_cached_pdc", JSON.stringify(cachedPdc));
+    }
+    cachedWellness = wellnessRaw.map(w => ({
+      date: w.id, ctl: w.ctl, atl: w.atl, tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
+      restingHR: w.restingHR, hrv: w.hrv, sleepSecs: w.sleepSecs, sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null, weight: w.weight
+    }));
+    selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+    cachedRides = activitiesRaw.map(a => ({
+      id: a.id, date: a.start_date_local?.slice(0, 10), name: a.name || a.type,
+      min: a.moving_time ? Math.round(a.moving_time / 60) : 0, km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
+      elevM: a.total_elevation_gain || 0, np: a.icu_weighted_avg_watts || null, load: a.icu_training_load || null
+    }));
+    localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
+    localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));
+    localStorage.setItem("icu_last_sync", newestStr);
+    renderDashboard(); document.getElementById("statusText").textContent = `Synced ${newestStr}`;
+    await runGemini();
+  } catch (err) { showError(err.message); document.getElementById("statusText").textContent = "Sync failed"; }
+  finally { document.getElementById("syncBtn").disabled = false; }
+}
+
+function renderDashboard() {
+  const latest = cachedWellness[cachedWellness.length - 1] || {}, todayStr = latest.date || new Date().toISOString().slice(0, 10);
+  document.getElementById("ctlVal").textContent = latest.ctl != null ? Math.round(latest.ctl) : "--";
+  document.getElementById("atlVal").textContent = latest.atl != null ? Math.round(latest.atl) : "--";
+  const tsbEl = document.getElementById("tsbVal"), tagEl = document.getElementById("tsbTag");
+  if (latest.tsb != null) {
+    tsbEl.textContent = latest.tsb > 0 ? `+${latest.tsb}` : latest.tsb;
+    if (latest.tsb > 5) { tsbEl.style.color = tagEl.style.color = "var(--green)"; tagEl.textContent = "Fresh"; }
+    else if (latest.tsb < -20) { tsbEl.style.color = tagEl.style.color = "var(--red)"; tagEl.textContent = "High Fatigue"; }
+    else { tsbEl.style.color = tagEl.style.color = "var(--amber)"; tagEl.textContent = "Productive"; }
+  }
+  const sleep = latestMetric(cachedWellness, "sleepSecs"); document.getElementById("sleepVal").textContent = sleep ? formatSleep(sleep.val) : "--"; document.getElementById("sleepTag").textContent = sleep && sleep.date !== todayStr ? sleep.date.slice(5) : "last night";
+  const hrv = latestMetric(cachedWellness, "hrv"); document.getElementById("hrvVal").textContent = hrv ? Math.round(hrv.val) : "--"; document.getElementById("hrvTag").textContent = hrv && hrv.date !== todayStr ? `ms (${hrv.date.slice(5)})` : "ms";
+  const rhr = latestMetric(cachedWellness, "restingHR"); document.getElementById("rhrVal").textContent = rhr ? Math.round(rhr.val) : "--"; document.getElementById("rhrTag").textContent = rhr && rhr.date !== todayStr ? `bpm (${rhr.date.slice(5)})` : "bpm";
+  const weight = latestMetric(cachedWellness, "weight"); document.getElementById("weightVal").textContent = weight ? Number(weight.val).toFixed(1) : "--"; document.getElementById("weightTag").textContent = weight && weight.date !== todayStr ? `kg (${weight.date.slice(5)})` : "kg";
+
+  drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
+  drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
+  drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
+  drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
+  drawTrendChart();
+  drawPdcChart();
+
+  const listEl = document.getElementById("ridesList");
+  if (!cachedRides.length) { listEl.textContent = "No rides recorded in the last 7 days."; return; }
+  listEl.innerHTML = cachedRides.slice().reverse().map((r, revIdx) => {
+    const origIdx = cachedRides.length - 1 - revIdx;
+    return `<div class="ride-row" onclick="analyzeLatestClimb(${origIdx})">
+      <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m</div></div>
+      <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
+    </div>`;
+  }).join("");
+}
+
+async function runGemini() {
+  switchCoachTab("brief");
+  const outEl = document.getElementById("coachOutput"), btn = document.getElementById("refreshCoachBtn"), question = document.getElementById("customQuestion").value.trim();
+  btn.disabled = true;
+  if (!outEl.textContent || outEl.textContent === "Loading telemetry...") outEl.textContent = "Analyzing telemetry with Gemini...";
+  const prompt = `You are an expert endurance cycling coach analyzing 14-day Intervals.icu and Health Connect data.
+${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve), 3) Today's Recommended Session."}
+Keep formatting plain and concise for a phone screen (no markdown asterisks).
+Wellness (last 14 days): ${JSON.stringify(cachedWellness)}
+Power Curve (42d vs All-Time): ${JSON.stringify(cachedPdc)}
+Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
+  try {
+    const reply = await callGemini(prompt); outEl.textContent = reply;
+    if (!question) localStorage.setItem("icu_cached_briefing", reply);
+    document.getElementById("customQuestion").value = "";
+  } catch (err) { outEl.textContent = err.message; }
+  finally { btn.disabled = false; }
+}
+
+async function generateWorkout() {
+  const btn = document.getElementById("genWorkoutBtn"), goal = document.getElementById("workoutGoal").value.trim();
+  btn.disabled = true; btn.textContent = "Building..."; document.getElementById("pushStatus").textContent = ""; showError("");
+  const prompt = `Create a structured cycling workout in valid Intervals.icu workout builder text syntax based on the athlete's current form, recovery, and goal.
+Athlete Wellness & Form: ${JSON.stringify(cachedWellness.slice(-5))}
+Power Curve: ${JSON.stringify(cachedPdc)}
+Recent Rides: ${JSON.stringify(cachedRides)}
+Requested Focus: ${goal || "Prescribe the optimal session for today's TSB, HRV/sleep recovery, and 4-minute climbing power development"}
+Return ONLY valid JSON with two keys: "name" and "description". No markdown fences.
+CRITICAL RULES FOR "description": Use section headers (Warmup, Main Set, Cooldown), each step starting with "- " followed by duration and % FTP, and "4x" on its own line for repeats.`;
+  try {
+    let raw = await callGemini(prompt); raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+    const parsed = JSON.parse(raw);
+    document.getElementById("workoutName").value = parsed.name || "Gemini Structured Ride";
+    document.getElementById("workoutSteps").value = parsed.description || "";
+    document.getElementById("workoutEditor").style.display = "block";
+  } catch (err) { showError("Workout generation failed: " + err.message); }
+  finally { btn.disabled = false; btn.textContent = "Generate Session"; }
+}
+
+async function pushWorkoutToIcu() {
+  const athleteId = localStorage.getItem("icu_athlete") || "i304327", icuKey = localStorage.getItem("icu_key");
+  const name = document.getElementById("workoutName").value.trim(), dateStr = document.getElementById("workoutDate").value;
+  const type = document.getElementById("workoutType").value, description = document.getElementById("workoutSteps").value.trim();
+  if (!icuKey || !name || !dateStr || !description) { showError("Ensure API key, title, date, and workout steps are filled in."); return; }
+  const btn = document.getElementById("pushWorkoutBtn"), statusEl = document.getElementById("pushStatus");
+  btn.disabled = true; statusEl.textContent = ""; showError("");
+  try {
+    const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
+      method: "POST", headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey), "Content-Type": "application/json" },
+      body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
+    });
+    if (!res.ok) throw new Error("Push failed (" + res.status + "): " + (await res.text()));
+    statusEl.textContent = `✓ Pushed "${name}" to ${dateStr} on Intervals.icu!`;
+  } catch (err) { showError(err.message); }
+  finally { btn.disabled = false; }
+}
+
+initApp();
