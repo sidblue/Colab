@@ -1,9 +1,7 @@
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-let cachedWellness = [], cachedRides = [], cachedPdc = null, activeClimbPlot = null, activeClimbRideIdx = null;
-let chartMode = "load", pdcUnit = "w", selectedIndex = null, activeCoachTab = "brief", pdcStatusMsg = "";
-
-function switchCoachTab(tab) {
+let cachedWellness = [], cachedRides = [], cachedPdc = null, cachedFutureEvents = [], activeClimbPlot = null, activeClimbRideIdx = null;
+let chartMode = "load", pdcUnit = "w", selectedIndex = null, activeCoachTab = "brief", pdcStatusMsg = "";function switchCoachTab(tab) {
   activeCoachTab = tab;
   document.getElementById("coachTabBrief").classList.toggle("active", tab === "brief");
   document.getElementById("coachTabClimb").classList.toggle("active", tab === "climb");
