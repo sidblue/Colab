@@ -148,8 +148,7 @@ function drawPdcChart() {
   const canvas = document.getElementById("pdcCanvas"), pillsEl = document.getElementById("pdcPills");
   if (!canvas || !pillsEl) return;
 
-  // Wire up the "All-Time Best" legend span as a clickable toggle
-  const legendSpan = Array.from(canvas.parentElement.querySelectorAll("span")).find(el => el.textContent.includes("All-Time Best"));
+  const legendSpan = Array.from(document.querySelectorAll("span")).find(el => el.textContent.includes("All-Time Best"));
   if (legendSpan) {
     legendSpan.style.cursor = "pointer";
     legendSpan.style.userSelect = "none";
@@ -226,7 +225,7 @@ function drawPdcChart() {
   }).join("");
 
   renderClimbSimulator();
-}  }
+}}  }
 
   const wObj = latestMetric(cachedWellness, "weight");
   const kg = wObj ? Number(wObj.val) : 86.0;
