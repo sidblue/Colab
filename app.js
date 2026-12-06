@@ -383,16 +383,17 @@ function renderDashboard() {
   drawTrendChart();
   drawPdcChart();
 
-  const listEl = document.getElementById("ridesList");
+ const listEl = document.getElementById("ridesList");
   if (!cachedRides.length) { listEl.textContent = "No rides recorded in the last 7 days."; return; }
   listEl.innerHTML = cachedRides.slice().reverse().map((r, revIdx) => {
     const origIdx = cachedRides.length - 1 - revIdx;
+    const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
+    const stravaBtn = stravaNum ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava ↗</a>` : "";
     return `<div class="ride-row" onclick="analyzeLatestClimb(${origIdx})">
-      <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m</div></div>
-      <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
+      <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m${stravaBtn}</div></div>
+      <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div style="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
     </div>`;
-  }).join("");
-}
+  }).join("");}
 
 async function runGemini() {
   switchCoachTab("brief");
