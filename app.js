@@ -392,7 +392,7 @@ const listEl = document.getElementById("ridesList");
   }).join("");
 }
 
-async function runGemini() {async function runGemini() {
+async function runGemini() {
   switchCoachTab("brief");
   const outEl = document.getElementById("coachOutput"), btn = document.getElementById("refreshCoachBtn"), question = document.getElementById("customQuestion").value.trim();
   btn.disabled = true;
