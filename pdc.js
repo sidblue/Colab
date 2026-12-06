@@ -203,3 +203,11 @@ function drawPdcChart() {
 
   renderClimbSimulator();
 }
+function openStravaRide(ride) {
+  if (!ride) return;
+  const rawId = ride.strava_id || ride.external_id || ride.icu_sync_id || "";
+  const cleanId = String(rawId).replace(/\D/g, "");
+  if (cleanId) {
+    window.open(`https://www.strava.com/activities/${cleanId}`, "_blank", "noopener");
+  }
+}
