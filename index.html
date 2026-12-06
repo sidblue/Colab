@@ -11,7 +11,11 @@
 <body>
   <header>
     <div><h1>ICU + Gemini Coach</h1><div class="sub" id="statusText">Athlete i304327 &bull; Ready</div></div>
-    <div style="display:flex; gap:8px;"><button class="secondary" onclick="toggleSettings()">Keys</button><button id="syncBtn" onclick="syncAll()">Sync</button></div>
+    <div style="display:flex; gap:8px;">
+      <button class="secondary" onclick="const g=document.getElementById('glossaryPanel');g.style.display=g.style.display==='block'?'none':'block';">?</button>
+      <button class="secondary" onclick="toggleSettings()">Keys</button>
+      <button id="syncBtn" onclick="syncAll()">Sync</button>
+    </div>
   </header>
 
   <div id="errorBox" class="error"></div>
@@ -21,6 +25,26 @@
     <label>Intervals.icu API Key</label><input id="icuKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Intervals.icu key" />
     <label>Google AI Studio Gemini API Key</label><input id="geminiKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Gemini key" />
     <button style="width:100%;" onclick="saveKeys()">Save Credentials on Device</button>
+  </div>
+
+  <div id="glossaryPanel" class="card" style="display:none; font-size:12px; line-height:1.45;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="kpi-label">Dashboard Abbreviations Key</div>
+      <button class="secondary" style="padding:3px 8px; font-size:11px;" onclick="document.getElementById('glossaryPanel').style.display='none';">Close</button>
+    </div>
+    <div style="display:grid; gap:6px; color:var(--text);">
+      <div><strong style="color:var(--accent);">CTL</strong> — <em>Chronic Training Load</em> (Fitness: 42-day rolling load average)</div>
+      <div><strong style="color:var(--purple);">ATL</strong> — <em>Acute Training Load</em> (Fatigue: 7-day rolling load average)</div>
+      <div><strong style="color:var(--green);">TSB</strong> — <em>Training Stress Balance</em> (Form = CTL &minus; ATL; +5 to +15 is race-fresh)</div>
+      <div><strong style="color:var(--green);">HRV</strong> — <em>Heart Rate Variability</em> (ms; higher/steady vs. baseline signals good recovery)</div>
+      <div><strong style="color:var(--pink);">RHR</strong> — <em>Resting Heart Rate</em> (bpm; spikes flag fatigue, poor sleep, or illness)</div>
+      <div><strong style="color:var(--accent);">PDC</strong> — <em>Power Duration Curve</em> (Peak 5s, 1m, 4m, 20m power: 42d vs. all-time best)</div>
+      <div><strong style="color:var(--amber);">W/kg</strong> — <em>Watts per Kilogram</em> (Power-to-weight ratio driving climb speed)</div>
+      <div><strong style="color:var(--accent);">NP</strong> — <em>Normalized Power</em> (Weighted watts accounting for surges on a ride)</div>
+      <div><strong style="color:var(--accent);">TSS</strong> — <em>Training Stress Score</em> (Daily workout load combining duration &amp; intensity)</div>
+      <div><strong style="color:var(--accent);">VAM</strong> — <em>Velocit&agrave; Ascensionale Media</em> (Vertical meters climbed per hour)</div>
+      <div><strong style="color:var(--accent);">1Hz / HR</strong> — <em>Second-by-Second Streams / Heart Rate</em> (Used in Climb Pacing analysis)</div>
+    </div>
   </div>
 
   <div class="grid-3">
@@ -113,21 +137,3 @@
     <div id="workoutEditor" style="display:none; margin-top:8px;">
       <label>Workout Title</label><input id="workoutName" />
       <div class="row-2">
-        <div><label>Calendar Date</label><input id="workoutDate" type="date" /></div>
-        <div><label>Sport Type</label><select id="workoutType"><option value="Ride">Outdoor Ride</option><option value="VirtualRide">Indoor / Trainer</option></select></div>
-      </div>
-      <label>Intervals.icu Structured Steps</label><textarea id="workoutSteps" rows="7"></textarea>
-      <button id="pushWorkoutBtn" class="success" style="width:100%;" onclick="pushWorkoutToIcu()">Push to Intervals.icu Calendar</button>
-      <div id="pushStatus" class="status-ok"></div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="kpi-label" style="margin-bottom:6px;">Last 7 Days Activities (Tap Ride for Climb Graph)</div>
-    <div id="ridesList" class="sub">No activities loaded yet.</div>
-  </div>
-
-  <script src="pdc.js"></script>
-  <script src="app.js"></script>
-</body>
-</html>
