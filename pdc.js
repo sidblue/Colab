@@ -140,8 +140,10 @@ function renderClimbSimulator() {
 function saveEventGoalSettings() {
   const dEl = document.getElementById("goalDateInput");
   const wEl = document.getElementById("goalWeightInput");
+  const lEl = document.getElementById("goalWeeklyLoadInput");
   if (dEl?.value) localStorage.setItem("icu_goal_date", dEl.value);
   if (wEl?.value) localStorage.setItem("icu_goal_weight", wEl.value);
+  if (lEl && lEl.value !== "") localStorage.setItem("icu_goal_weekly_load", lEl.value);
   renderEventGoalCard();
 }
 
@@ -163,8 +165,16 @@ function renderEventGoalCard() {
   const reqWeeklyKg = daysLeft > 0 ? (kgToLose / (daysLeft / 7)) : 0;
 
   const latest = cachedWellness[cachedWellness.length - 1] || {};
-  let projCtl = latest.ctl != null ? Number(latest.ctl) : 0;
+  const curCtl = latest.ctl != null ? Number(latest.ctl) : 0;
+  let projCtl = curCtl;
   let projAtl = latest.atl != null ? Number(latest.atl) : 0;
+
+  // Default assumed weekly load matches steady-state CTL (~7x CTL) unless overridden
+  const savedWeeklyLoad = localStorage.getItem("icu_goal_weekly_load");
+  const defaultWeeklyLoad = curCtl > 0 ? Math.round(curCtl * 7) : 350;
+  const assumedWeeklyLoad = savedWeeklyLoad != null && savedWeeklyLoad !== "" ? Number(savedWeeklyLoad) : defaultWeeklyLoad;
+  const dailyFallbackLoad = assumedWeeklyLoad / 7;
+
   const loadByDate = {};
   (cachedFutureEvents || []).forEach(ev => {
     loadByDate[ev.date] = (loadByDate[ev.date] || 0) + ev.load;
@@ -173,12 +183,17 @@ function renderEventGoalCard() {
   const simSteps = Math.min(daysLeft, 365);
   for (let i = 1; i <= simSteps; i++) {
     const dStr = new Date(today.getTime() + i * 86400000).toISOString().slice(0, 10);
-    const tss = loadByDate[dStr] || 0;
+    const daysToGoal = simSteps - i;
+    // Lighten load slightly in the final 6 days before the event
+    const taperFactor = daysToGoal < 6 ? 0.55 : 1.0;
+    const tss = loadByDate[dStr] != null ? loadByDate[dStr] : (dailyFallbackLoad * taperFactor);
     projCtl = projCtl + (tss - projCtl) / 42;
     projAtl = projAtl + (tss - projAtl) / 7;
   }
+
   const projTsb = Number((projCtl - projAtl).toFixed(1));
   const plannedCount = (cachedFutureEvents || []).length;
+  const loadNote = plannedCount > 0 ? `${plannedCount} planned` : `~${assumedWeeklyLoad} TSS/wk`;
   const tsbColor = (projTsb >= 5 && projTsb <= 18) ? "var(--green)" : (projTsb < -10 ? "var(--red)" : "var(--amber)");
 
   host.innerHTML = `<div class="card">
@@ -203,7 +218,7 @@ function renderEventGoalCard() {
       <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
         <div class="kpi-label">Proj. Race CTL</div>
         <div style="font-size:16px; font-weight:800; color:var(--accent); margin:2px 0;">${Math.round(projCtl)}</div>
-        <div style="font-size:10px; color:var(--muted);">Now ${latest.ctl != null ? Math.round(latest.ctl) : "--"} (${plannedCount} planned)</div>
+        <div style="font-size:10px; color:var(--muted);">Now ${latest.ctl != null ? Math.round(latest.ctl) : "--"} (${loadNote})</div>
       </div>
 
       <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
@@ -212,9 +227,13 @@ function renderEventGoalCard() {
         <div style="font-size:10px; color:var(--muted);">Target +5 to +15</div>
       </div>
     </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:6px; border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
+      <span>Fallback Weekly Load (unscheduled days):</span>
+      <input id="goalWeeklyLoadInput" type="number" step="25" min="0" max="1500" value="${assumedWeeklyLoad}" onchange="saveEventGoalSettings()" style="padding:2px 6px; font-size:11px; width:68px; text-align:right;" title="Assumed weekly TSS on days without a planned workout" />
+    </div>
   </div>`;
 }
-
 function toggleAllTimePdc() {
   showAllTimePdc = !showAllTimePdc;
   drawPdcChart();
