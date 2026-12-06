@@ -137,3 +137,21 @@
     <div id="workoutEditor" style="display:none; margin-top:8px;">
       <label>Workout Title</label><input id="workoutName" />
       <div class="row-2">
+        <div><label>Calendar Date</label><input id="workoutDate" type="date" /></div>
+        <div><label>Sport Type</label><select id="workoutType"><option value="Ride">Outdoor Ride</option><option value="VirtualRide">Indoor / Trainer</option></select></div>
+      </div>
+      <label>Intervals.icu Structured Steps</label><textarea id="workoutSteps" rows="7"></textarea>
+      <button id="pushWorkoutBtn" class="success" style="width:100%;" onclick="pushWorkoutToIcu()">Push to Intervals.icu Calendar</button>
+      <div id="pushStatus" class="status-ok"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="kpi-label" style="margin-bottom:6px;">Last 7 Days Activities (Tap Ride for Climb Graph)</div>
+    <div id="ridesList" class="sub">No activities loaded yet.</div>
+  </div>
+
+  <script src="pdc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
