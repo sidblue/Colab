@@ -340,18 +340,13 @@ async function syncAll() {
       date: w.id, ctl: w.ctl, atl: w.atl, tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
       restingHR: w.restingHR, hrv: w.hrv, sleepSecs: w.sleepSecs, sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null, weight: w.weight
     }));
-    selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+   selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
     cachedRides = activitiesRaw.map(a => ({
-      id: a.id, date:cachedRides = activitiesRaw.map(a => ({
       id: a.id, stravaId: a.strava_id || a.external_id || null,
       date: a.start_date_local?.slice(0, 10), name: a.name || a.type,
       min: a.moving_time ? Math.round(a.moving_time / 60) : 0, km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
       elevM: a.total_elevation_gain || 0, np: a.icu_weighted_avg_watts || null, load: a.icu_training_load || null
-    }));a.start_date_local?.slice(0, 10), name: a.name || a.type,
-      min: a.moving_time ? Math.round(a.moving_time / 60) : 0, km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
-      elevM: a.total_elevation_gain || 0, np: a.icu_weighted_avg_watts || null, load: a.icu_training_load || null
-    }));
-    localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
+    }));    localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
     localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));
     localStorage.setItem("icu_last_sync", newestStr);
     renderDashboard(); document.getElementById("statusText").textContent = `Synced ${newestStr}`;
