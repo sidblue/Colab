@@ -348,9 +348,9 @@ async function syncAll() {
         date: a.start_date_local?.slice(0, 10), name: a.name || a.type,
         min: a.moving_time ? Math.round(a.moving_time / 60) : 0, km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
         elevM: a.total_elevation_gain || 0, np: a.icu_weighted_avg_watts || null, load: a.icu_training_load || null
-      }));    }));    localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
-    localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));
-    localStorage.setItem("icu_last_sync", newestStr);
+      }));
+    localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
+    localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));    localStorage.setItem("icu_last_sync", newestStr);
     renderDashboard(); document.getElementById("statusText").textContent = `Synced ${newestStr}`;
     await runGemini();
   } catch (err) { showError(err.message); document.getElementById("statusText").textContent = "Sync failed"; }
