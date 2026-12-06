@@ -144,4 +144,81 @@ function drawTrendChart() {
     readout.textContent = `${sel.date.slice(5)} • CTL ${sel.ctl != null ? Math.round(sel.ctl) : "--"} | ATL ${sel.atl != null ? Math.round(sel.atl) : "--"} | TSB ${sel.tsb != null ? (sel.tsb > 0 ? "+" + sel.tsb : sel.tsb) : "--"}`;
   } else if (chartMode === "sleep") {
     const yFor = drawGrid(0, 10, 1);
-    const yTarget = yFor(7.5); ctx.strokeStyle = "rgba(34,197,94,0.55)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yTarget); ctx.lineTo(W - pad.right, yTarget); ctx.stroke(); ctx
+    const yTarget = yFor(7.5); ctx.strokeStyle = "rgba(34,197,94,0.55)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yTarget); ctx.lineTo(W - pad.right, yTarget); ctx.stroke(); ctx.setLineDash([]);
+    const bw = Math.max(6, (plotW / n) * 0.58);
+    data.forEach((d, i) => {
+      if (d.sleepHours == null) return;
+      const x = xFor(i), y = yFor(Math.min(10, d.sleepHours));
+      ctx.fillStyle = i === selectedIndex ? "#ffffff" : (d.sleepHours >= 7.2 ? "#60a5fa" : "#f59e0b");
+      ctx.fillRect(x - bw / 2, y, bw, pad.top + plotH - y);
+    });
+    readout.textContent = `${sel.date.slice(5)}: ${sel.sleepSecs != null ? formatSleep(sel.sleepSecs) : "no log"}`;
+  } else {
+    const map = { hrv: { k: "hrv", c: "#22c55e", unit: "ms", dec: 0 }, rhr: { k: "restingHR", c: "#f472b6", unit: "bpm", dec: 0 }, weight: { k: "weight", c: "#f59e0b", unit: "kg", dec: 1 } }[chartMode];
+    const pts = data.map((d, i) => ({ i, v: d[map.k] })).filter(p => p.v != null);
+    if (!pts.length) { ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center"; ctx.fillText(`No ${map.unit} logged in last 14 days`, W / 2, H / 2); readout.textContent = "No data"; return; }
+    const raw = pts.map(p => p.v), padV = map.dec ? 0.5 : 3;
+    const yFor = drawGrid(Math.floor(Math.min(...raw) - padV), Math.ceil(Math.max(...raw) + padV), map.dec);
+    if (map.k !== "weight") {
+      const avg = raw.reduce((a, b) => a + b, 0) / raw.length;
+      ctx.strokeStyle = "rgba(148,163,184,0.45)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yFor(avg)); ctx.lineTo(W - pad.right, yFor(avg)); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.beginPath(); pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
+    ctx.strokeStyle = map.c; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.stroke();
+    pts.forEach(p => { ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : map.c; ctx.beginPath(); ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2); ctx.fill(); });
+    readout.textContent = `${sel.date.slice(5)}: ${sel[map.k] != null ? Number(sel[map.k]).toFixed(map.dec) + " " + map.unit : "no log"}`;
+  }
+  ctx.fillStyle = "#94a3b8"; ctx.font = "10px -apple-system,sans-serif"; ctx.textAlign = "center";
+  [...new Set(n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, n - 1])].forEach(idx => ctx.fillText(data[idx].date.slice(5), xFor(idx), H - 5));
+}
+
+function drawClimbCanvas(splits, altSlice) {
+  const wrap = document.getElementById("climbVisualWrap"), canvas = document.getElementById("climbCanvas");
+  if (!splits?.length) { wrap.style.display = "none"; return; }
+  wrap.style.display = "block";
+  const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height, pad = { top: 10, right: 10, bottom: 18, left: 30 };
+  const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+  const xFor = i => pad.left + (i / Math.max(1, splits.length - 1)) * plotW;
+
+  if (altSlice?.length > 1) {
+    const minA = Math.min(...altSlice), maxA = Math.max(...altSlice), spanA = maxA - minA || 1;
+    ctx.beginPath();
+    altSlice.forEach((a, i) => { const x = pad.left + (i / (altSlice.length - 1)) * plotW, y = pad.top + ((maxA - a) / spanA) * plotH; i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); });
+    ctx.lineTo(pad.left + plotW, pad.top + plotH); ctx.lineTo(pad.left, pad.top + plotH); ctx.closePath();
+    ctx.fillStyle = "rgba(100,116,139,0.22)"; ctx.fill();
+  }
+  const wVals = splits.map(s => s.w).filter(Boolean);
+  const minW = Math.max(0, Math.min(...wVals) - 30), maxW = Math.max(...wVals) + 30;
+  const yW = v => pad.top + ((maxW - v) / (maxW - minW || 1)) * plotH;
+  ctx.fillStyle = "#94a3b8"; ctx.font = "10px -apple-system,sans-serif"; ctx.textAlign = "right";
+  ctx.fillText(Math.round(maxW) + "W", pad.left - 4, pad.top + 8); ctx.fillText(Math.round(minW) + "W", pad.left - 4, pad.top + plotH);
+
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2; ctx.beginPath();
+  splits.forEach((s, i) => { if (!s.w) return; i === 0 ? ctx.moveTo(xFor(i), yW(s.w)) : ctx.lineTo(xFor(i), yW(s.w)); });
+  ctx.stroke();
+
+  const hrVals = splits.map(s => s.hr).filter(Boolean);
+  if (hrVals.length) {
+    const minH = Math.min(...hrVals) - 5, maxH = Math.max(...hrVals) + 5;
+    const yH = v => pad.top + ((maxH - v) / (maxH - minH || 1)) * plotH;
+    ctx.strokeStyle = "#f472b6"; ctx.lineWidth = 1.8; ctx.beginPath();
+    splits.forEach((s, i) => { if (!s.hr) return; i === 0 ? ctx.moveTo(xFor(i), yH(s.hr)) : ctx.lineTo(xFor(i), yH(s.hr)); });
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center";
+  ctx.fillText("0s", pad.left, H - 4); ctx.fillText(splits[splits.length - 1].t + "s", pad.left + plotW, H - 4);
+}
+
+function handleCanvasTouch(cx) {
+  if (!cachedWellness.length) return;
+  const rect = document.getElementById("trendCanvas").getBoundingClientRect();
+  const relX = Math.max(0, Math.min(rect.width - 44, cx - rect.left - 32));
+  selectedIndex = Math.round((relX / Math.max(1, rect.width - 44)) * (cachedWellness.length - 1));
+  drawTrendChart();
+}
+const trendCanvas = document.getElementById("trendCanvas");
+trendCanvas.addEventListener("click", e
