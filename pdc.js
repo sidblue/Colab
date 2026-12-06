@@ -211,3 +211,19 @@ function openStravaRide(ride) {
     window.open(`https://www.strava.com/activities/${cleanId}`, "_blank", "noopener");
   }
 }
+function openStravaRide(ride) {
+  if (!ride) return;
+  const rawId = ride.strava_id || ride.external_id || ride.icu_sync_id || "";
+  const cleanId = String(rawId).replace(/\D/g, "");
+  if (cleanId) {
+    window.open(`https://www.strava.com/activities/${cleanId}`, "_blank", "noopener");
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const card = e.target.closest(".ride-card, .activity-item, .ride-row, [data-ride-idx]");
+  if (!card) return;
+  const idx = card.dataset.rideIdx ?? Array.from(card.parentElement.children).indexOf(card);
+  const list = window.cachedActivities || window.rides || [];
+  if (list[idx]) openStravaRide(list[idx]);
+});
