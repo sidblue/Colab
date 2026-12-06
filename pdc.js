@@ -137,9 +137,28 @@ function renderClimbSimulator() {
   </div>`;
 }
 
+let showAllTimePdc = true;
+
+function toggleAllTimePdc() {
+  showAllTimePdc = !showAllTimePdc;
+  drawPdcChart();
+}
+
 function drawPdcChart() {
   const canvas = document.getElementById("pdcCanvas"), pillsEl = document.getElementById("pdcPills");
   if (!canvas || !pillsEl) return;
+
+  // Wire up the "All-Time Best" legend span as a clickable toggle
+  const legendSpan = Array.from(canvas.parentElement.querySelectorAll("span")).find(el => el.textContent.includes("All-Time Best"));
+  if (legendSpan) {
+    legendSpan.style.cursor = "pointer";
+    legendSpan.style.userSelect = "none";
+    legendSpan.style.opacity = showAllTimePdc ? "1" : "0.4";
+    legendSpan.style.textDecoration = showAllTimePdc ? "none" : "line-through";
+    legendSpan.title = "Tap to show/hide All-Time Best";
+    legendSpan.onclick = toggleAllTimePdc;
+  }
+
   const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
@@ -151,6 +170,63 @@ function drawPdcChart() {
     ctx.fillText(pdcStatusMsg || "Tap Sync to load power duration curve...", W / 2, H / 2);
     pillsEl.innerHTML = ""; renderClimbSimulator(); return;
   }
+
+  const wObj = latestMetric(cachedWellness, "weight");
+  const kg = wObj ? Number(wObj.val) : 86.0;
+  const isWkg = pdcUnit === "wkg";
+  const fmt = w => w == null ? "--" : (isWkg ? (w / kg).toFixed(2) : Math.round(w) + "W");
+  const valOf = w => w == null ? 0 : (isWkg ? w / kg : w);
+
+  const vals = [];
+  cachedPdc.forEach(d => {
+    if (d.w42) vals.push(valOf(d.w42));
+    if (showAllTimePdc && d.wAll) vals.push(valOf(d.wAll));
+  });
+  const maxV = Math.max(...vals, isWkg ? 10 : 800) * 1.1;
+
+  const pad = { top: 14, right: 12, bottom: 20, left: 34 };
+  const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+  const yFor = v => pad.top + ((maxV - v) / maxV) * plotH;
+
+  ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.font = "10px -apple-system,sans-serif"; ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
+  [maxV, maxV / 2, 0].forEach(t => {
+    const y = yFor(t);
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+    ctx.fillText(isWkg ? t.toFixed(1) : Math.round(t), pad.left - 5, y + 3);
+  });
+
+  const groupW = plotW / cachedPdc.length, barW = Math.min(22, groupW * 0.28);
+  cachedPdc.forEach((d, i) => {
+    const cx = pad.left + groupW * (i + 0.5);
+    if (showAllTimePdc && d.wAll) {
+      const yA = yFor(valOf(d.wAll));
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(cx + 2, yA, barW, pad.top + plotH - yA);
+    }
+    if (d.w42) {
+      const y4 = yFor(valOf(d.w42));
+      const x4 = showAllTimePdc ? (cx - barW - 2) : (cx - barW * 0.65);
+      const w4 = showAllTimePdc ? barW : (barW * 1.3);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(x4, y4, w4, pad.top + plotH - y4);
+      ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.font = "bold 10px -apple-system,sans-serif";
+      ctx.fillText(isWkg ? (d.w42 / kg).toFixed(1) : d.w42, x4 + w4 / 2, Math.max(10, y4 - 3));
+    }
+    ctx.fillStyle = "#94a3b8"; ctx.font = "11px -apple-system,sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(d.label, cx, H - 4);
+  });
+
+  pillsEl.innerHTML = cachedPdc.map(d => {
+    const pct = (d.w42 && d.wAll) ? Math.round((d.w42 / d.wAll) * 100) : null;
+    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 6px; text-align:center;">
+      <div class="kpi-label">${d.label} &bull; ${d.tag}</div>
+      <div style="font-size:15px; font-weight:800; color:var(--accent); margin:2px 0;">${fmt(d.w42)}</div>
+      ${showAllTimePdc ? `<div style="font-size:10px; color:var(--muted);">Best ${fmt(d.wAll)}${pct ? ` (${pct}%)` : ""}</div>` : ""}
+    </div>`;
+  }).join("");
+
+  renderClimbSimulator();
+}  }
 
   const wObj = latestMetric(cachedWellness, "weight");
   const kg = wObj ? Number(wObj.val) : 86.0;
