@@ -380,7 +380,7 @@ function renderDashboard() {
   drawTrendChart();
   drawPdcChart();
 
- const listEl = document.getElementById("ridesList");
+const listEl = document.getElementById("ridesList");
   if (!cachedRides.length) { listEl.textContent = "No rides recorded in the last 7 days."; return; }
   listEl.innerHTML = cachedRides.map((r, idx) => {
     const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
@@ -390,7 +390,9 @@ function renderDashboard() {
       <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
     </div>`;
   }).join("");
-async function runGemini() {
+}
+
+async function runGemini() {async function runGemini() {
   switchCoachTab("brief");
   const outEl = document.getElementById("coachOutput"), btn = document.getElementById("refreshCoachBtn"), question = document.getElementById("customQuestion").value.trim();
   btn.disabled = true;
