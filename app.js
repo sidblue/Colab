@@ -1,7 +1,9 @@
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 let cachedWellness = [], cachedRides = [], cachedPdc = null, cachedFutureEvents = [], activeClimbPlot = null, activeClimbRideIdx = null;
-let chartMode = "load", pdcUnit = "w", selectedIndex = null, activeCoachTab = "brief", pdcStatusMsg = "";function switchCoachTab(tab) {
+let chartMode = "load", pdcUnit = "w", selectedIndex = null, activeCoachTab = "brief", pdcStatusMsg = "";
+
+function switchCoachTab(tab) {
   activeCoachTab = tab;
   document.getElementById("coachTabBrief").classList.toggle("active", tab === "brief");
   document.getElementById("coachTabClimb").classList.toggle("active", tab === "climb");
@@ -28,11 +30,12 @@ function setPdcUnit(unit) {
 function hydrateCachedData() {
   try {
     const w = localStorage.getItem("icu_cached_wellness"), r = localStorage.getItem("icu_cached_rides");
-    const p = localStorage.getItem("icu_cached_pdc"), b = localStorage.getItem("icu_cached_briefing");
-    const c = localStorage.getItem("icu_cached_climb"), s = localStorage.getItem("icu_last_sync");
+    const p = localStorage.getItem("icu_cached_pdc"), fe = localStorage.getItem("icu_cached_future_events");
+    const b = localStorage.getItem("icu_cached_briefing"), c = localStorage.getItem("icu_cached_climb"), s = localStorage.getItem("icu_last_sync");
     if (w) cachedWellness = JSON.parse(w);
     if (r) cachedRides = JSON.parse(r);
     if (p) cachedPdc = JSON.parse(p);
+    if (fe) cachedFutureEvents = JSON.parse(fe);
     if (cachedWellness.length) { selectedIndex = cachedWellness.length - 1; renderDashboard(); }
     if (b) document.getElementById("coachOutput").textContent = b;
     if (c) {
@@ -282,169 +285,4 @@ function extractClimbsFromStreams(streamsArr, rideMeta) {
       splits10s: trace, altTrace
     };
   });
-  return { ride: rideMeta.name, date: rideMeta.date, climbs };
-}
-
-async function analyzeLatestClimb(rideIdx) {
-  if (!cachedRides.length) { showError("Sync rides first to inspect climb streams."); return; }
-  activeClimbRideIdx = rideIdx != null ? rideIdx : cachedRides.length - 1;
-  switchCoachTab("climb");
-  const target = cachedRides[activeClimbRideIdx];
-  const icuKey = localStorage.getItem("icu_key"), outEl = document.getElementById("climbOutput"), btn = document.getElementById("refreshCoachBtn");
-  btn.disabled = true; outEl.textContent = `Fetching 1Hz power & HR streams for "${target.name}"...`;
-  try {
-    const res = await fetch(`https://intervals.icu/api/v1/activity/${target.id}/streams.json?types=time,watts,heartrate,altitude,distance`, {
-      headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) }
-    });
-    if (!res.ok) throw new Error("Streams HTTP " + res.status);
-    const report = extractClimbsFromStreams(await res.json(), target);
-    const summaryBox = document.getElementById("climbSummaryBox");
-    if (report.climbs?.length) {
-      const c0 = report.climbs[0];
-      activeClimbPlot = { splits: c0.splits10s, alt: c0.altTrace };
-      drawClimbCanvas(c0.splits10s, c0.altTrace);
-      summaryBox.innerHTML = report.climbs.map(c => `<div class="climb-pill"><strong style="color:var(--accent);">Effort #${c.climbNum} (${Math.floor(c.durationSec/60)}m${c.durationSec%60}s &bull; ${c.elevGainM}m @ ${c.avgGradePct}%)</strong><br/>Avg ${c.avgWatts}W &bull; 1st Half: ${c.firstHalfWatts}W (${c.firstHalfHR || "--"} bpm) &rarr; 2nd Half: ${c.secondHalfWatts}W (${c.secondHalfHR || "--"} bpm)</div>`).join("");
-    } else {
-      activeClimbPlot = null; drawClimbCanvas([], []);
-      summaryBox.innerHTML = `<div class="climb-pill">${report.note || "No climbs detected."}</div>`;
-    }
-    const prompt = `You are an expert cycling coach critiquing second-by-second climb pacing from 1Hz power and heart rate streams. Analyze 1st-half vs 2nd-half power split, surging vs steady torque, and HR decoupling. Give 3 concise takeaways (no markdown asterisks).\nData: ${JSON.stringify(report)}`;
-    const reply = await callGemini(prompt);
-    outEl.textContent = reply;
-    localStorage.setItem("icu_cached_climb", JSON.stringify({ pills: summaryBox.innerHTML, text: reply, plot: activeClimbPlot }));
-  } catch (err) { outEl.textContent = err.message; }
-  finally { btn.disabled = false; }
-}
-
-async function syncAll() {
-  const athleteId = localStorage.getItem("icu_athlete") || "i304327", icuKey = localStorage.getItem("icu_key");
-  if (!icuKey) { showError("Tap Keys to enter your Intervals.icu and Gemini API keys."); return; }
-  showError(""); document.getElementById("syncBtn").disabled = true; document.getElementById("statusText").textContent = "Syncing 14-day telemetry...";
-  const today = new Date(), newestStr = today.toISOString().slice(0, 10);
-  const oldest14Str = new Date(today.getTime() - 13 * 86400000).toISOString().slice(0, 10);
-  const oldest7Str = new Date(today.getTime() - 7 * 86400000).toISOString().slice(0, 10);
-  const headers = { "Authorization": "Basic " + btoa("API_KEY:" + icuKey) };
-  try {
-    const [wRes, aRes, pdc] = await Promise.all([
-      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
-      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers }),
-      fetchPowerCurves(athleteId, headers)
-    ]);
-    if (!wRes.ok) throw new Error("Wellness HTTP " + wRes.status);
-    if (!aRes.ok) throw new Error("Activities HTTP " + aRes.status);
-    const wellnessRaw = await wRes.json(), activitiesRaw = await aRes.json();
-    if (pdc) { cachedPdc = pdc; localStorage.setItem("icu_cached_pdc", JSON.stringify(cachedPdc)); }
-    cachedWellness = wellnessRaw.map(w => ({
-      date: w.id, ctl: w.ctl, atl: w.atl, tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
-      restingHR: w.restingHR, hrv: w.hrv, sleepSecs: w.sleepSecs, sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null, weight: w.weight
-    }));
-   selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
-    cachedRides = activitiesRaw
-      .filter(a => a && (a.name || a.type) && (a.distance > 0 || a.moving_time > 0))
-      .map(a => ({
-        id: a.id, stravaId: a.strava_id || a.external_id || null,
-        date: a.start_date_local?.slice(0, 10), name: a.name || a.type,
-        min: a.moving_time ? Math.round(a.moving_time / 60) : 0, km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
-        elevM: a.total_elevation_gain || 0, np: a.icu_weighted_avg_watts || null, load: a.icu_training_load || null
-      }));
-    localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
-    localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));    localStorage.setItem("icu_last_sync", newestStr);
-    renderDashboard(); document.getElementById("statusText").textContent = `Synced ${newestStr}`;
-    await runGemini();
-  } catch (err) { showError(err.message); document.getElementById("statusText").textContent = "Sync failed"; }
-  finally { document.getElementById("syncBtn").disabled = false; }
-}
-
-function renderDashboard() {
-  const latest = cachedWellness[cachedWellness.length - 1] || {}, todayStr = latest.date || new Date().toISOString().slice(0, 10);
-  document.getElementById("ctlVal").textContent = latest.ctl != null ? Math.round(latest.ctl) : "--";
-  document.getElementById("atlVal").textContent = latest.atl != null ? Math.round(latest.atl) : "--";
-  const tsbEl = document.getElementById("tsbVal"), tagEl = document.getElementById("tsbTag");
-  if (latest.tsb != null) {
-    tsbEl.textContent = latest.tsb > 0 ? `+${latest.tsb}` : latest.tsb;
-    if (latest.tsb > 5) { tsbEl.style.color = tagEl.style.color = "var(--green)"; tagEl.textContent = "Fresh"; }
-    else if (latest.tsb < -20) { tsbEl.style.color = tagEl.style.color = "var(--red)"; tagEl.textContent = "High Fatigue"; }
-    else { tsbEl.style.color = tagEl.style.color = "var(--amber)"; tagEl.textContent = "Productive"; }
-  }
-  const sleep = latestMetric(cachedWellness, "sleepSecs"); document.getElementById("sleepVal").textContent = sleep ? formatSleep(sleep.val) : "--"; document.getElementById("sleepTag").textContent = sleep && sleep.date !== todayStr ? sleep.date.slice(5) : "last night";
-  const hrv = latestMetric(cachedWellness, "hrv"); document.getElementById("hrvVal").textContent = hrv ? Math.round(hrv.val) : "--"; document.getElementById("hrvTag").textContent = hrv && hrv.date !== todayStr ? `ms (${hrv.date.slice(5)})` : "ms";
-  const rhr = latestMetric(cachedWellness, "restingHR"); document.getElementById("rhrVal").textContent = rhr ? Math.round(rhr.val) : "--"; document.getElementById("rhrTag").textContent = rhr && rhr.date !== todayStr ? `bpm (${rhr.date.slice(5)})` : "bpm";
-  const weight = latestMetric(cachedWellness, "weight"); document.getElementById("weightVal").textContent = weight ? Number(weight.val).toFixed(1) : "--"; document.getElementById("weightTag").textContent = weight && weight.date !== todayStr ? `kg (${weight.date.slice(5)})` : "kg";
-
-  drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
-  drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
-  drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
-  drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
-  drawTrendChart();
-  drawPdcChart();
-
-const listEl = document.getElementById("ridesList");
-  if (!cachedRides.length) { listEl.textContent = "No rides recorded in the last 7 days."; return; }
-  listEl.innerHTML = cachedRides.map((r, idx) => {
-    const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
-    const stravaBtn = stravaNum ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava ↗</a>` : "";
-    return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
-      <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m${stravaBtn}</div></div>
-      <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
-    </div>`;
-  }).join("");
-}
-
-async function runGemini() {
-  switchCoachTab("brief");
-  const outEl = document.getElementById("coachOutput"), btn = document.getElementById("refreshCoachBtn"), question = document.getElementById("customQuestion").value.trim();
-  btn.disabled = true;
-  if (!outEl.textContent || outEl.textContent === "Loading telemetry...") outEl.textContent = "Analyzing telemetry with Gemini...";
-  const prompt = `You are an expert endurance cycling coach analyzing 14-day Intervals.icu and Health Connect data.
-${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve), 3) Today's Recommended Session."}
-Keep formatting plain and concise for a phone screen (no markdown asterisks).
-Wellness (last 14 days): ${JSON.stringify(cachedWellness)}
-Power Curve (42d vs All-Time): ${JSON.stringify(cachedPdc)}
-Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
-  try {
-    const reply = await callGemini(prompt); outEl.textContent = reply;
-    if (!question) localStorage.setItem("icu_cached_briefing", reply);
-    document.getElementById("customQuestion").value = "";
-  } catch (err) { outEl.textContent = err.message; }
-  finally { btn.disabled = false; }
-}
-
-async function generateWorkout() {
-  const btn = document.getElementById("genWorkoutBtn"), goal = document.getElementById("workoutGoal").value.trim();
-  btn.disabled = true; btn.textContent = "Building..."; document.getElementById("pushStatus").textContent = ""; showError("");
-  const prompt = `Create a structured cycling workout in valid Intervals.icu workout builder text syntax based on the athlete's current form, recovery, and goal.
-Athlete Wellness & Form: ${JSON.stringify(cachedWellness.slice(-5))}
-Power Curve: ${JSON.stringify(cachedPdc)}
-Recent Rides: ${JSON.stringify(cachedRides)}
-Requested Focus: ${goal || "Prescribe the optimal session for today's TSB, HRV/sleep recovery, and 4-minute climbing power development"}
-Return ONLY valid JSON with two keys: "name" and "description". No markdown fences.
-CRITICAL RULES FOR "description": Use section headers (Warmup, Main Set, Cooldown), each step starting with "- " followed by duration and % FTP, and "4x" on its own line for repeats.`;
-  try {
-    let raw = await callGemini(prompt); raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-    const parsed = JSON.parse(raw);
-    document.getElementById("workoutName").value = parsed.name || "Gemini Structured Ride";
-    document.getElementById("workoutSteps").value = parsed.description || "";
-    document.getElementById("workoutEditor").style.display = "block";
-  } catch (err) { showError("Workout generation failed: " + err.message); }
-  finally { btn.disabled = false; btn.textContent = "Generate Session"; }
-}
-
-async function pushWorkoutToIcu() {
-  const athleteId = localStorage.getItem("icu_athlete") || "i304327", icuKey = localStorage.getItem("icu_key");
-  const name = document.getElementById("workoutName").value.trim(), dateStr = document.getElementById("workoutDate").value;
-  const type = document.getElementById("workoutType").value, description = document.getElementById("workoutSteps").value.trim();
-  if (!icuKey || !name || !dateStr || !description) { showError("Ensure API key, title, date, and workout steps are filled in."); return; }
-  const btn = document.getElementById("pushWorkoutBtn"), statusEl = document.getElementById("pushStatus");
-  btn.disabled = true; statusEl.textContent = ""; showError("");
-  try {
-    const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
-      method: "POST", headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey), "Content-Type": "application/json" },
-      body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
-    });
-    if (!res.ok) throw new Error("Push failed (" + res.status + "): " + (await res.text()));
-    statusEl.textContent = `✓ Pushed "${name}" to ${dateStr} on Intervals.icu!`;
-  } catch (err) { showError(err.message); }
-  finally { btn.disabled = false; }
-}
-
-initApp();
+  return { ride: rideMeta.name, date
