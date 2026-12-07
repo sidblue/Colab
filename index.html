@@ -166,8 +166,11 @@
         <button class="secondary" style="padding:5px 10px; font-size:11px;" id="aiMealBtn" onclick="generateAiMealIdea()">AI Tune</button>
       </div>
     </div>
-
-    <div class="meal-day-bar" id="mealDayBar">
+<div style="display:flex; gap:6px;">
+      <button class="secondary" style="padding:5px 10px; font-size:11px;" id="groceryMealBtn" onclick="toggleGroceryView()">Grocery</button>
+      <button class="secondary" style="padding:5px 10px; font-size:11px;" id="cycleMealBtn" onclick="cycleDayMeal()">Swap Meal</button>
+      <button class="secondary" style="padding:5px 10px; font-size:11px;" id="aiMealBtn" onclick="generateAiMealIdea()">AI Tune</button>
+    </div>    <div class="meal-day-bar" id="mealDayBar">
       <button class="meal-day-btn active" data-day="Mon" onclick="selectMealDay('Mon')">Mon</button>
       <button class="meal-day-btn" data-day="Tue" onclick="selectMealDay('Tue')">Tue</button>
       <button class="meal-day-btn" data-day="Wed" onclick="selectMealDay('Wed')">Wed</button>
