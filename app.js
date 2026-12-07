@@ -3,6 +3,17 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 let cachedWellness = [], cachedRides = [], cachedPdc = null, cachedFutureEvents = [], activeClimbPlot = null, activeClimbRideIdx = null;
 let chartMode = "load", pdcUnit = "w", selectedIndex = null, activeCoachTab = "brief", pdcStatusMsg = "";
 
+const WEIGHT_PLAN = { startDate: "2026-12-07", startKg: 85.5, goalDate: "2027-04-26", goalKg: 77.5 };
+
+function getTargetWeightForDate(dateStr) {
+  const startMs = new Date(WEIGHT_PLAN.startDate + "T00:00:00Z").getTime();
+  const goalMs = new Date(WEIGHT_PLAN.goalDate + "T00:00:00Z").getTime();
+  const curMs = new Date(dateStr + "T00:00:00Z").getTime();
+  if (isNaN(curMs)) return WEIGHT_PLAN.startKg;
+  const ratio = Math.max(0, Math.min(1, (curMs - startMs) / (goalMs - startMs)));
+  return Number((WEIGHT_PLAN.startKg + (WEIGHT_PLAN.goalKg - WEIGHT_PLAN.startKg) * ratio).toFixed(2));
+}
+
 function getDefaultWorkoutDate() {
   const todayStr = new Date().toISOString().slice(0, 10);
   const tomorrowStr = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -110,7 +121,7 @@ function setChartMode(mode) {
     sleep: `<span><i class="dot" style="background:#60a5fa;"></i>Sleep Duration (hrs)</span><span><i class="dot" style="background:var(--green);"></i>7.5h Target</span>`,
     hrv: `<span><i class="dot" style="background:var(--green);"></i>Overnight HRV (ms)</span><span><i class="dot" style="background:#94a3b8;"></i>14d Avg</span>`,
     rhr: `<span><i class="dot" style="background:var(--pink);"></i>Resting HR (bpm)</span><span><i class="dot" style="background:#94a3b8;"></i>14d Avg</span>`,
-    weight: `<span><i class="dot" style="background:var(--amber);"></i>Morning Weight (kg)</span>`
+    weight: `<span><i class="dot" style="background:var(--amber);"></i>Morning Weight (kg)</span><span><i class="dot" style="background:var(--green);"></i>Mallorca Target (77.5kg)</span>`
   };
   document.getElementById("chartLegend").innerHTML = legends[mode];
   drawTrendChart();
@@ -162,16 +173,51 @@ function drawTrendChart() {
       ctx.fillRect(x - bw / 2, y, bw, pad.top + plotH - y);
     });
     readout.textContent = `${sel.date.slice(5)}: ${sel.sleepSecs != null ? formatSleep(sel.sleepSecs) : "no log"}`;
+  } else if (chartMode === "weight") {
+    const pts = data.map((d, i) => ({ i, v: d.weight })).filter(p => p.v != null);
+    const targetSeries = data.map(d => getTargetWeightForDate(d.date));
+    const allVals = [...pts.map(p => p.v), ...targetSeries];
+    const yFor = drawGrid(Math.floor((Math.min(...allVals) - 0.5) * 2) / 2, Math.ceil((Math.max(...allVals) + 0.5) * 2) / 2, 1);
+
+    ctx.strokeStyle = "rgba(34,197,94,0.75)";
+    ctx.lineWidth = 1.75;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    targetSeries.forEach((tv, idx) => idx === 0 ? ctx.moveTo(xFor(idx), yFor(tv)) : ctx.lineTo(xFor(idx), yFor(tv)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (pts.length) {
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      pts.forEach(p => {
+        ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    const selTarget = getTargetWeightForDate(sel.date);
+    if (sel.weight != null) {
+      const diff = Number((sel.weight - selTarget).toFixed(1));
+      const diffLabel = diff === 0 ? "on target" : (diff > 0 ? `+${diff} kg vs plan` : `${diff} kg ahead`);
+      readout.textContent = `${sel.date.slice(5)}: ${Number(sel.weight).toFixed(1)} kg (Target ${selTarget.toFixed(1)} kg • ${diffLabel})`;
+    } else {
+      readout.textContent = `${sel.date.slice(5)}: no log (Target ${selTarget.toFixed(1)} kg)`;
+    }
   } else {
-    const map = { hrv: { k: "hrv", c: "#22c55e", unit: "ms", dec: 0 }, rhr: { k: "restingHR", c: "#f472b6", unit: "bpm", dec: 0 }, weight: { k: "weight", c: "#f59e0b", unit: "kg", dec: 1 } }[chartMode];
+    const map = { hrv: { k: "hrv", c: "#22c55e", unit: "ms", dec: 0 }, rhr: { k: "restingHR", c: "#f472b6", unit: "bpm", dec: 0 } }[chartMode];
     const pts = data.map((d, i) => ({ i, v: d[map.k] })).filter(p => p.v != null);
     if (!pts.length) { ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center"; ctx.fillText(`No ${map.unit} logged in last 14 days`, W / 2, H / 2); readout.textContent = "No data"; return; }
-    const raw = pts.map(p => p.v), padV = map.dec ? 0.5 : 3;
+    const raw = pts.map(p => p.v), padV = 3;
     const yFor = drawGrid(Math.floor(Math.min(...raw) - padV), Math.ceil(Math.max(...raw) + padV), map.dec);
-    if (map.k !== "weight") {
-      const avg = raw.reduce((a, b) => a + b, 0) / raw.length;
-      ctx.strokeStyle = "rgba(148,163,184,0.45)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yFor(avg)); ctx.lineTo(W - pad.right, yFor(avg)); ctx.stroke(); ctx.setLineDash([]);
-    }
+    const avg = raw.reduce((a, b) => a + b, 0) / raw.length;
+    ctx.strokeStyle = "rgba(148,163,184,0.45)"; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(pad.left, yFor(avg)); ctx.lineTo(W - pad.right, yFor(avg)); ctx.stroke(); ctx.setLineDash([]);
     ctx.beginPath(); pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
     ctx.strokeStyle = map.c; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.stroke();
     pts.forEach(p => { ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : map.c; ctx.beginPath(); ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2); ctx.fill(); });
@@ -429,7 +475,7 @@ async function runGemini() {
 Today's Date: ${todayStr}
 ${question ? "Athlete Question: " + question : `Provide a concise mobile briefing covering:
 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR)
-2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve)
+2) 14-Day Weight & Climbing W/kg Trajectory vs the 20-week Mallorca target (77.5 kg by 2027-04-26, including 4m & 20m power curve)
 ${section3Instruction}`}
 Keep formatting plain and concise for a phone screen (no markdown asterisks).
 Wellness (last 14 days): ${JSON.stringify(cachedWellness)}
