@@ -422,147 +422,98 @@ Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
   finally { btn.disabled = false; }
 }
 
-async function generateWorkout() {
-  const btn = document.getElementById("genWorkoutBtn"), goal = document.getElementById("workoutGoal").value.trim();
-  btn.disabled = true; btn.textContent = "Building..."; document.getElementById("pushStatus").textContent = ""; showError("");
-  const prompt = `Create a structured cycling workout in valid Intervals.icu workout builder text syntax based on the athlete's current form, recovery, and goal.
-Athlete Wellness & Form: ${JSON.stringify(cachedWellness.slice(-5))}
-Power Curve: ${JSON.stringify(cachedPdc)}
-Recent Rides: ${JSON.stringify(cachedRides)}
-Requested Focus: ${goal || "Prescribe the optimal session for today's TSB, HRV/sleep recovery, and 4-minute climbing power development"}
-Return ONLY valid JSON with two keys: "name" and "description". No markdown fences.
-CRITICAL RULES FOR "description": Use section headers (Warmup, Main Set, Cooldown), each step starting with "- " followed by duration and % FTP, and "4x" on its own line for repeats.`;
-  try {
-    let raw = await callGemini(prompt); raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-    const parsed = JSON.parse(raw);
-    document.getElementById("workoutName").value = parsed.name || "Gemini Structured Ride";
-    document.getElementById("workoutSteps").value = parsed.description || "";
-    document.getElementById("workoutEditor").style.display = "block";
-  } catch (err) { showError("Workout generation failed: " + err.message); }
-  finally { btn.disabled = false; btn.textContent = "Generate Session"; }
-}
-
-async function pushWorkoutToIcu() {
-  const athleteId = localStorage.getItem("icu_athlete") || "i304327", icuKey = localStorage.getItem("icu_key");
-  const name = document.getElementById("workoutName").value.trim(), dateStr = document.getElementById("workoutDate").value;
-  const type = document.getElementById("workoutType").value, description = document.getElementById("workoutSteps").value.trim();
-  if (!icuKey || !name || !dateStr || !description) { showError("Ensure API key, title, date, and workout steps are filled in."); return; }
-  const btn = document.getElementById("pushWorkoutBtn"), statusEl = document.getElementById("pushStatus");
-  btn.disabled = true; statusEl.textContent = ""; showError("");
-  try {
-    const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
-      method: "POST", headers: { "Authorization": "Basic " + btoa("API_KEY:" + icuKey), "Content-Type": "application/json" },
-      body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
-    });
-    if (!res.ok) throw new Error("Push failed (" + res.status + "): " + (await res.text()));
-    statusEl.textContent = `✓ Pushed "${name}" to ${dateStr} on Intervals.icu!`;
-  } catch (err) { showError(err.message); }
-  finally { btn.disabled = false; }
-}
-
-initApp();
 async function generatePostRideDebrief(forceRefresh = false) {
   const metaEl = document.getElementById("postRideMeta");
   const bodyEl = document.getElementById("postRideDebriefBody");
   if (!metaEl || !bodyEl) return;
 
-  const athleteId = (document.getElementById("athleteIdInput")?.value || "i304327").trim();
-  const icuKey = (document.getElementById("icuKeyInput")?.value || "").trim();
-  const geminiKey = (document.getElementById("geminiKeyInput")?.value || "").trim();
+  const athleteId = (localStorage.getItem("icu_athlete") || "i304327").trim();
+  const icuKey = (localStorage.getItem("icu_key") || "").replace(/[\s"']/g, "");
+  const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
 
   if (!icuKey || !geminiKey) {
-    bodyEl.textContent = "Add your Intervals.icu and Gemini API keys in Keys to enable automatic post-ride debriefs.";
+    bodyEl.textContent = "Tap Keys above to add your Intervals.icu and Gemini API keys.";
     return;
   }
 
   const authHeader = "Basic " + btoa("API_KEY:" + icuKey);
-  const today = new Date().toISOString().split("T")[0];
-  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().split("T")[0];
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const oldest7Str = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
 
   try {
-    metaEl.textContent = "Checking latest completed activity...";
+    metaEl.textContent = "Checking latest completed ride...";
 
     const actRes = await fetch(
-      `https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${weekAgo}&newest=${today}`,
+      `https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${todayStr}`,
       { headers: { Authorization: authHeader } }
     );
-    if (!actRes.ok) throw new Error(`Intervals.icu error (${actRes.status})`);
+    if (!actRes.ok) throw new Error(`Intervals.icu HTTP ${actRes.status}`);
     const activities = await actRes.json();
-    const rides = activities.filter(a => a.type && a.type.includes("Ride") && a.moving_time > 300);
+
+    const rides = (Array.isArray(activities) ? activities : [])
+      .filter(a => a && (!a.type || /ride/i.test(a.type)) && (a.moving_time || 0) > 300)
+      .sort((a, b) => new Date(b.start_date_local || 0) - new Date(a.start_date_local || 0));
 
     if (!rides.length) {
-      metaEl.textContent = "No rides in the last 7 days";
+      metaEl.textContent = "No rides over 5 min in last 7 days";
       bodyEl.textContent = "Complete and sync a ride to see your post-session evaluation.";
       return;
     }
 
-    const latest = rides.sort((a, b) => new Date(b.start_date_local) - new Date(a.start_date_local))[0];
-    const cacheKey = `debrief_${latest.id}`;
+    const latest = rides[0];
+    const cacheKey = `icu_debrief_${latest.id}`;
+    const mins = Math.round((latest.moving_time || 0) / 60);
+    const km = latest.distance ? (latest.distance / 1000).toFixed(1) : "0.0";
+    const np = latest.icu_weighted_avg_watts ? `${latest.icu_weighted_avg_watts}W NP` : "--";
+    const tss = latest.icu_training_load != null ? `${Math.round(latest.icu_training_load)} TSS` : "--";
 
-    metaEl.textContent = `${latest.name} • ${latest.start_date_local.split("T")[0]} • ${Math.round(latest.moving_time / 60)} min • NP ${latest.icu_weighted_avg_watts || "--"}W • TSS ${Math.round(latest.icu_training_load || 0)}`;
+    metaEl.textContent = `${latest.name || latest.type} • ${latest.start_date_local?.slice(0, 10) || ""} • ${km} km • ${mins}m • ${np} • ${tss}`;
 
     const cached = localStorage.getItem(cacheKey);
     if (cached && !forceRefresh) {
-      bodyEl.innerHTML = cached;
+      bodyEl.textContent = cached;
       return;
     }
 
-    bodyEl.textContent = "Analyzing interval pacing, power targets, and cardiac drift...";
+    bodyEl.textContent = "Analyzing interval laps, power targets, and cardiac drift...";
 
-    const detailRes = await fetch(
-      `https://intervals.icu/api/v1/activity/${latest.id}?intervals=true`,
-      { headers: { Authorization: authHeader } }
-    );
-    const detail = detailRes.ok ? await detailRes.json() : latest;
-
-    const intervalsSummary = (detail.icu_intervals || [])
-      .map((iv, idx) =>
-        `Lap ${idx + 1} (${iv.label || iv.type || "Step"}): ${iv.moving_time}s @ ${iv.average_watts || 0}W avg (target ${iv.target_watts || "none"}W), HR ${iv.average_heartrate || "--"} bpm`
-      )
-      .join("\n");
+    let intervalsSummary = "No structured laps recorded.";
+    try {
+      const detailRes = await fetch(
+        `https://intervals.icu/api/v1/activity/${latest.id}?intervals=true`,
+        { headers: { Authorization: authHeader } }
+      );
+      if (detailRes.ok) {
+        const detail = await detailRes.json();
+        if (Array.isArray(detail.icu_intervals) && detail.icu_intervals.length) {
+          intervalsSummary = detail.icu_intervals
+            .map((iv, idx) =>
+              `Lap ${idx + 1} (${iv.label || iv.type || "Step"}): ${Math.round(iv.moving_time || 0)}s @ ${iv.average_watts || 0}W avg (target ${iv.target_watts || "none"}W), HR ${iv.average_heartrate || "--"} bpm`
+            )
+            .join("\n");
+        }
+      }
+    } catch (_) {}
 
     const prompt = `You are a concise, data-driven cycling coach evaluating an athlete's completed ride.
-Ride: ${latest.name} (${latest.start_date_local.split("T")[0]})
-Duration: ${Math.round(latest.moving_time / 60)} min | Distance: ${((latest.distance || 0) / 1000).toFixed(1)} km
+Ride: ${latest.name || latest.type} (${latest.start_date_local?.slice(0, 10) || ""})
+Duration: ${mins} min | Distance: ${km} km
 Avg Power: ${latest.average_watts || "--"}W | Normalized Power: ${latest.icu_weighted_avg_watts || "--"}W | IF: ${latest.icu_intensity || "--"} | VI: ${latest.icu_variability_index || "--"}
-Avg HR: ${latest.average_heartrate || "--"} bpm | Max HR: ${latest.max_heartrate || "--"} bpm | Aerobic Decoupling: ${latest.decoupling || "--"}%
-Training Load (TSS): ${Math.round(latest.icu_training_load || 0)} | CTL: ${Math.round(latest.icu_ctl || 0)} | ATL: ${Math.round(latest.icu_atl || 0)}
+Avg HR: ${latest.average_heartrate || "--"} bpm | Max HR: ${latest.max_heartrate || "--"} bpm | Decoupling: ${latest.decoupling || "--"}%
+TSS: ${Math.round(latest.icu_training_load || 0)} | CTL: ${Math.round(latest.icu_ctl || 0)} | ATL: ${Math.round(latest.icu_atl || 0)}
 
 Recorded Laps / Intervals:
-${intervalsSummary || "No structured laps recorded."}
+${intervalsSummary}
 
-Write a clear, honest post-ride evaluation in HTML using 3 short paragraphs or bullet items with <strong> tags (no markdown):
-1. <strong>Execution Verdict:</strong> Give a direct verdict (e.g., Nailed It, Slightly Over-Paced, Solid Aerobic Work) and state clearly whether they executed the session well.
-2. <strong>Interval &amp; Pacing Check:</strong> Compare actual lap watts against targets (or steady pacing if a free ride) and note any late fade or HR drift.
-3. <strong>Recovery &amp; Next Step:</strong> Note the fatigue impact from this TSS and what tomorrow should look like.`;
+Write a clear, honest post-ride evaluation in plain text (no markdown asterisks) with 3 short labeled sections:
+1. Execution Verdict: Direct verdict (e.g., Nailed It, Slightly Over-Paced, Solid Aerobic Work) and whether the session was executed well.
+2. Interval & Pacing Check: Compare actual lap watts against targets (or steady pacing if a free ride) and note any late fade or HR drift.
+3. Recovery & Next Step: Note fatigue impact from this TSS and what tomorrow should look like.`;
 
-    const gemRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 450 }
-        })
-      }
-    );
-
-    if (!gemRes.ok) throw new Error(`Gemini error (${gemRes.status})`);
-    const gemData = await gemRes.json();
-    const replyHtml = gemData?.candidates?.[0]?.content?.parts?.[0]?.text || "No evaluation returned.";
-
-    localStorage.setItem(cacheKey, replyHtml);
-    bodyEl.innerHTML = replyHtml;
+    const reply = await callGemini(prompt);
+    localStorage.setItem(cacheKey, reply);
+    bodyEl.textContent = reply;
   } catch (err) {
     bodyEl.textContent = `Could not generate debrief: ${err.message}`;
   }
 }
-
-window.addEventListener("load", () => {
-  setTimeout(() => generatePostRideDebrief(false), 600);
-  const syncBtn = document.getElementById("syncBtn");
-  if (syncBtn) {
-    syncBtn.addEventListener("click", () => setTimeout(() => generatePostRideDebrief(false), 1200));
-  }
-});
