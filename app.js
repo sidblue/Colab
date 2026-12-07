@@ -411,8 +411,10 @@ async function runGemini() {
   const outEl = document.getElementById("coachOutput"), btn = document.getElementById("refreshCoachBtn"), question = document.getElementById("customQuestion").value.trim();
   btn.disabled = true;
   if (!outEl.textContent || outEl.textContent === "Loading telemetry...") outEl.textContent = "Analyzing telemetry with Gemini...";
+  const todayStr = new Date().toISOString().slice(0, 10);
   const prompt = `You are an expert endurance cycling coach analyzing 14-day Intervals.icu and Health Connect data.
-${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve), 3) Today's Recommended Session."}
+Today's Date: ${todayStr}
+${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve), 3) Next Recommended Session (accounting for any ride already completed today on " + todayStr + ")."}
 Keep formatting plain and concise for a phone screen (no markdown asterisks).
 Wellness (last 14 days): ${JSON.stringify(cachedWellness)}
 Power Curve (42d vs All-Time): ${JSON.stringify(cachedPdc)}
