@@ -43,7 +43,7 @@ function setPdcUnit(unit) {
   pdcUnit = unit;
   document.getElementById("pdcUnitW")?.classList.toggle("active", unit === "w");
   document.getElementById("pdcUnitWkg")?.classList.toggle("active", unit === "wkg");
-  drawPdcChart();
+  if (typeof drawPdcChart === "function") drawPdcChart();
 }
 
 function hydrateCachedData() {
@@ -714,6 +714,21 @@ Write a clear, honest post-ride evaluation in plain text (no markdown asterisks)
 const MEAL_STORAGE_KEY = "icu_meal_plan_v1";
 const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+const DEFAULT_GROCERY_ITEMS = [
+  "Porridge oats, overnight oats & granola",
+  "Eggs & extra egg whites",
+  "Greek yogurt, skyr & cottage cheese",
+  "Chicken breast, turkey mince/meatballs & lean pork/steak",
+  "Salmon fillets & white fish (cod/haddock)",
+  "Tuna, chickpeas, lentils & black beans",
+  "Tofu (optional plant protein swap)",
+  "Brown rice, quinoa, new/sweet potatoes, wraps & seeded/sourdough toast",
+  "Bananas, berries, apples & pears",
+  "Broccoli, spinach, peppers, courgettes, tomatoes, mushrooms & salad greens",
+  "Hummus, olive oil & light dressings",
+  "Friday night: 2 beers + takeaway of choice"
+];
+
 const DEFAULT_MEAL_PLAN = {
   Mon: {
     label: "Training / Load Day",
@@ -824,7 +839,9 @@ const DEFAULT_MEAL_PLAN = {
 
 let mealState = {
   day: DAY_ORDER[(new Date().getDay() + 6) % 7] || "Mon",
+  view: "meals",
   variantIdx: { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 },
+  checkedItems: {},
   aiNotes: {}
 };
 
@@ -836,7 +853,9 @@ function loadMealState() {
       mealState = {
         ...mealState,
         ...parsed,
+        view: parsed.view === "grocery" ? "grocery" : "meals",
         variantIdx: { ...mealState.variantIdx, ...(parsed.variantIdx || {}) },
+        checkedItems: { ...(parsed.checkedItems || {}) },
         aiNotes: { ...(parsed.aiNotes || {}) }
       };
     }
@@ -852,6 +871,25 @@ function saveMealState() {
 function selectMealDay(day) {
   if (!DEFAULT_MEAL_PLAN[day]) return;
   mealState.day = day;
+  mealState.view = "meals";
+  saveMealState();
+  renderMealPlan();
+}
+
+function toggleGroceryView() {
+  mealState.view = mealState.view === "grocery" ? "meals" : "grocery";
+  saveMealState();
+  renderMealPlan();
+}
+
+function toggleGroceryItem(idx) {
+  mealState.checkedItems[idx] = !mealState.checkedItems[idx];
+  saveMealState();
+  renderMealPlan();
+}
+
+function resetGroceryChecks() {
+  mealState.checkedItems = {};
   saveMealState();
   renderMealPlan();
 }
@@ -860,6 +898,7 @@ function cycleDayMeal() {
   const day = mealState.day;
   const dayCfg = DEFAULT_MEAL_PLAN[day];
   if (!dayCfg || !dayCfg.options.length) return;
+  mealState.view = "meals";
   mealState.variantIdx[day] = ((mealState.variantIdx[day] || 0) + 1) % dayCfg.options.length;
   delete mealState.aiNotes[day];
   saveMealState();
@@ -870,11 +909,18 @@ function renderMealPlan() {
   const bar = document.getElementById("mealDayBar");
   const box = document.getElementById("mealPlanContent");
   const sub = document.getElementById("mealPlanSubtitle");
+  const gBtn = document.getElementById("groceryMealBtn");
   if (!box) return;
+
+  const isGrocery = mealState.view === "grocery";
+  if (gBtn) {
+    gBtn.classList.toggle("grocery-active", isGrocery);
+    gBtn.textContent = isGrocery ? "Meals" : "Grocery";
+  }
 
   if (bar) {
     bar.querySelectorAll(".meal-day-btn").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.day === mealState.day);
+      btn.classList.toggle("active", !isGrocery && btn.dataset.day === mealState.day);
     });
   }
 
@@ -883,6 +929,24 @@ function renderMealPlan() {
   const toGoal = (Number(curWeight) - 78.0).toFixed(1);
   if (sub) {
     sub.textContent = `Current ${curWeight} kg (${toGoal > 0 ? "-" + toGoal : toGoal} kg to 78.0 kg) • Fridays: 2 beers + takeaway`;
+  }
+
+  if (isGrocery) {
+    const checkedCount = DEFAULT_GROCERY_ITEMS.filter((_, idx) => !!mealState.checkedItems[idx]).length;
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="font-size:14px;">Weekly Grocery List (${checkedCount}/${DEFAULT_GROCERY_ITEMS.length})</strong>
+        <button class="secondary" style="padding:3px 8px; font-size:11px;" onclick="resetGroceryChecks()">Clear Checks</button>
+      </div>
+      ${DEFAULT_GROCERY_ITEMS.map((item, idx) => {
+        const checked = !!mealState.checkedItems[idx];
+        return `<label class="grocery-item ${checked ? "checked" : ""}">
+          <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleGroceryItem(${idx})" />
+          <span>${item}</span>
+        </label>`;
+      }).join("")}
+    `;
+    return;
   }
 
   const dayCfg = DEFAULT_MEAL_PLAN[mealState.day];
@@ -917,6 +981,7 @@ async function generateAiMealIdea() {
   const meal = dayCfg.options[(mealState.variantIdx[day] || 0) % dayCfg.options.length];
   if (btn) { btn.disabled = true; btn.textContent = "..."; }
   try {
+    mealState.view = "meals";
     const wLatest = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
     const recentLoad = cachedWellness.slice(-3).map(d => ({ date: d.date, ctl: d.ctl, atl: d.atl, tsb: d.tsb }));
     const prompt = `You are a cycling nutritionist helping an endurance cyclist reach 78.0 kg by 2027-04-26 (currently ${wLatest ? wLatest.val : 85.5} kg).
@@ -941,7 +1006,10 @@ function initMealPlan() {
   renderMealPlan();
 }
 
+let hasBooted = false;
 function bootDashboard() {
+  if (hasBooted) return;
+  hasBooted = true;
   initApp();
   initMealPlan();
   generatePostRideDebrief(false);
