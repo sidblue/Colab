@@ -461,3 +461,108 @@ async function pushWorkoutToIcu() {
 }
 
 initApp();
+async function generatePostRideDebrief(forceRefresh = false) {
+  const metaEl = document.getElementById("postRideMeta");
+  const bodyEl = document.getElementById("postRideDebriefBody");
+  if (!metaEl || !bodyEl) return;
+
+  const athleteId = (document.getElementById("athleteIdInput")?.value || "i304327").trim();
+  const icuKey = (document.getElementById("icuKeyInput")?.value || "").trim();
+  const geminiKey = (document.getElementById("geminiKeyInput")?.value || "").trim();
+
+  if (!icuKey || !geminiKey) {
+    bodyEl.textContent = "Add your Intervals.icu and Gemini API keys in Keys to enable automatic post-ride debriefs.";
+    return;
+  }
+
+  const authHeader = "Basic " + btoa("API_KEY:" + icuKey);
+  const today = new Date().toISOString().split("T")[0];
+  const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().split("T")[0];
+
+  try {
+    metaEl.textContent = "Checking latest completed activity...";
+
+    const actRes = await fetch(
+      `https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${weekAgo}&newest=${today}`,
+      { headers: { Authorization: authHeader } }
+    );
+    if (!actRes.ok) throw new Error(`Intervals.icu error (${actRes.status})`);
+    const activities = await actRes.json();
+    const rides = activities.filter(a => a.type && a.type.includes("Ride") && a.moving_time > 300);
+
+    if (!rides.length) {
+      metaEl.textContent = "No rides in the last 7 days";
+      bodyEl.textContent = "Complete and sync a ride to see your post-session evaluation.";
+      return;
+    }
+
+    const latest = rides.sort((a, b) => new Date(b.start_date_local) - new Date(a.start_date_local))[0];
+    const cacheKey = `debrief_${latest.id}`;
+
+    metaEl.textContent = `${latest.name} • ${latest.start_date_local.split("T")[0]} • ${Math.round(latest.moving_time / 60)} min • NP ${latest.icu_weighted_avg_watts || "--"}W • TSS ${Math.round(latest.icu_training_load || 0)}`;
+
+    const cached = localStorage.getItem(cacheKey);
+    if (cached && !forceRefresh) {
+      bodyEl.innerHTML = cached;
+      return;
+    }
+
+    bodyEl.textContent = "Analyzing interval pacing, power targets, and cardiac drift...";
+
+    const detailRes = await fetch(
+      `https://intervals.icu/api/v1/activity/${latest.id}?intervals=true`,
+      { headers: { Authorization: authHeader } }
+    );
+    const detail = detailRes.ok ? await detailRes.json() : latest;
+
+    const intervalsSummary = (detail.icu_intervals || [])
+      .map((iv, idx) =>
+        `Lap ${idx + 1} (${iv.label || iv.type || "Step"}): ${iv.moving_time}s @ ${iv.average_watts || 0}W avg (target ${iv.target_watts || "none"}W), HR ${iv.average_heartrate || "--"} bpm`
+      )
+      .join("\n");
+
+    const prompt = `You are a concise, data-driven cycling coach evaluating an athlete's completed ride.
+Ride: ${latest.name} (${latest.start_date_local.split("T")[0]})
+Duration: ${Math.round(latest.moving_time / 60)} min | Distance: ${((latest.distance || 0) / 1000).toFixed(1)} km
+Avg Power: ${latest.average_watts || "--"}W | Normalized Power: ${latest.icu_weighted_avg_watts || "--"}W | IF: ${latest.icu_intensity || "--"} | VI: ${latest.icu_variability_index || "--"}
+Avg HR: ${latest.average_heartrate || "--"} bpm | Max HR: ${latest.max_heartrate || "--"} bpm | Aerobic Decoupling: ${latest.decoupling || "--"}%
+Training Load (TSS): ${Math.round(latest.icu_training_load || 0)} | CTL: ${Math.round(latest.icu_ctl || 0)} | ATL: ${Math.round(latest.icu_atl || 0)}
+
+Recorded Laps / Intervals:
+${intervalsSummary || "No structured laps recorded."}
+
+Write a clear, honest post-ride evaluation in HTML using 3 short paragraphs or bullet items with <strong> tags (no markdown):
+1. <strong>Execution Verdict:</strong> Give a direct verdict (e.g., Nailed It, Slightly Over-Paced, Solid Aerobic Work) and state clearly whether they executed the session well.
+2. <strong>Interval &amp; Pacing Check:</strong> Compare actual lap watts against targets (or steady pacing if a free ride) and note any late fade or HR drift.
+3. <strong>Recovery &amp; Next Step:</strong> Note the fatigue impact from this TSS and what tomorrow should look like.`;
+
+    const gemRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.4, maxOutputTokens: 450 }
+        })
+      }
+    );
+
+    if (!gemRes.ok) throw new Error(`Gemini error (${gemRes.status})`);
+    const gemData = await gemRes.json();
+    const replyHtml = gemData?.candidates?.[0]?.content?.parts?.[0]?.text || "No evaluation returned.";
+
+    localStorage.setItem(cacheKey, replyHtml);
+    bodyEl.innerHTML = replyHtml;
+  } catch (err) {
+    bodyEl.textContent = `Could not generate debrief: ${err.message}`;
+  }
+}
+
+window.addEventListener("load", () => {
+  setTimeout(() => generatePostRideDebrief(false), 600);
+  const syncBtn = document.getElementById("syncBtn");
+  if (syncBtn) {
+    syncBtn.addEventListener("click", () => setTimeout(() => generatePostRideDebrief(false), 1200));
+  }
+});
