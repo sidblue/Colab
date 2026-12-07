@@ -154,30 +154,33 @@
       <div id="pushStatus" class="status-ok"></div>
     </div>
   </div>
-<div class="card" id="mealPlanCard">
-  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-    <div>
-      <div class="card-title" style="margin-bottom:2px;">7-DAY MEAL &amp; FUELING PLAN</div>
-      <div class="sub" id="mealPlanSubtitle">85.5 kg &rarr; 78.0 kg by Apr 2027 &bull; Fridays off (2 beers + takeaway)</div>
+
+  <div class="card" id="mealPlanCard">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div>
+        <div class="kpi-label" style="margin-bottom:2px;">7-Day Meal &amp; Fueling Plan</div>
+        <div class="sub" id="mealPlanSubtitle">85.5 kg &rarr; 78.0 kg by Apr 2027 &bull; Fridays off (2 beers + takeaway)</div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="secondary" style="padding:5px 10px; font-size:11px;" id="cycleMealBtn" onclick="cycleDayMeal()">Swap Meal</button>
+        <button class="secondary" style="padding:5px 10px; font-size:11px;" id="aiMealBtn" onclick="generateAiMealIdea()">AI Tune</button>
+      </div>
     </div>
-    <div style="display:flex; gap:6px;">
-      <button class="btn" id="cycleMealBtn" onclick="cycleDayMeal()">Swap Meal</button>
-      <button class="btn" id="aiMealBtn" onclick="generateAiMealIdea()">AI Tune</button>
+
+    <div class="meal-day-bar" id="mealDayBar">
+      <button class="meal-day-btn active" data-day="Mon" onclick="selectMealDay('Mon')">Mon</button>
+      <button class="meal-day-btn" data-day="Tue" onclick="selectMealDay('Tue')">Tue</button>
+      <button class="meal-day-btn" data-day="Wed" onclick="selectMealDay('Wed')">Wed</button>
+      <button class="meal-day-btn" data-day="Thu" onclick="selectMealDay('Thu')">Thu</button>
+      <button class="meal-day-btn" data-day="Fri" onclick="selectMealDay('Fri')">Fri</button>
+      <button class="meal-day-btn" data-day="Sat" onclick="selectMealDay('Sat')">Sat</button>
+      <button class="meal-day-btn" data-day="Sun" onclick="selectMealDay('Sun')">Sun</button>
     </div>
+
+    <div id="mealPlanContent" style="margin-top:10px; font-size:13px; line-height:1.45;"></div>
   </div>
 
-  <div class="meal-day-bar" id="mealDayBar">
-    <button class="meal-day-btn active" data-day="Mon" onclick="selectMealDay('Mon')">Mon</button>
-    <button class="meal-day-btn" data-day="Tue" onclick="selectMealDay('Tue')">Tue</button>
-    <button class="meal-day-btn" data-day="Wed" onclick="selectMealDay('Wed')">Wed</button>
-    <button class="meal-day-btn" data-day="Thu" onclick="selectMealDay('Thu')">Thu</button>
-    <button class="meal-day-btn" data-day="Fri" onclick="selectMealDay('Fri')">Fri</button>
-    <button class="meal-day-btn" data-day="Sat" onclick="selectMealDay('Sat')">Sat</button>
-    <button class="meal-day-btn" data-day="Sun" onclick="selectMealDay('Sun')">Sun</button>
-  </div>
-
-  <div id="mealPlanContent" style="margin-top:10px; font-size:13px; line-height:1.45;"></div>
-</div>  <div class="card">
+  <div class="card">
     <div class="kpi-label" style="margin-bottom:6px;">Last 7 Days Activities (Tap Ride for Climb Graph)</div>
     <div id="ridesList" class="sub">No activities loaded yet.</div>
   </div>
@@ -185,105 +188,11 @@
   <script src="pdc.js"></script>
   <script src="app.js"></script>
   <script>
-    async function generatePostRideDebrief(forceRefresh = false) {
-      const metaEl = document.getElementById("postRideMeta");
-      const bodyEl = document.getElementById("postRideDebriefBody");
-      if (!metaEl || !bodyEl) return;
-
-      const athleteId = (localStorage.getItem("icu_athlete") || "i304327").trim();
-      const icuKey = (localStorage.getItem("icu_key") || "").replace(/[\s"']/g, "");
-      const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
-
-      if (!icuKey || !geminiKey) {
-        bodyEl.textContent = "Tap Keys above to add your Intervals.icu and Gemini API keys.";
-        return;
-      }
-
-      const authHeader = "Basic " + btoa("API_KEY:" + icuKey);
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const oldest7Str = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-
-      try {
-        metaEl.textContent = "Checking latest completed ride...";
-        const actRes = await fetch(
-          `https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${todayStr}`,
-          { headers: { Authorization: authHeader } }
-        );
-        if (!actRes.ok) throw new Error(`Intervals.icu HTTP ${actRes.status}`);
-        const activities = await actRes.json();
-
-        const rides = (Array.isArray(activities) ? activities : [])
-          .filter(a => a && (!a.type || /ride/i.test(a.type)) && (a.moving_time || 0) > 300)
-          .sort((a, b) => new Date(b.start_date_local || 0) - new Date(a.start_date_local || 0));
-
-        if (!rides.length) {
-          metaEl.textContent = "No rides over 5 min in last 7 days";
-          bodyEl.textContent = "Complete and sync a ride to see your post-session evaluation.";
-          return;
-        }
-
-        const latest = rides[0];
-        const cacheKey = `icu_debrief_${latest.id}`;
-        const mins = Math.round((latest.moving_time || 0) / 60);
-        const km = latest.distance ? (latest.distance / 1000).toFixed(1) : "0.0";
-        const np = latest.icu_weighted_avg_watts ? `${latest.icu_weighted_avg_watts}W NP` : "--";
-        const tss = latest.icu_training_load != null ? `${Math.round(latest.icu_training_load)} TSS` : "--";
-
-        metaEl.textContent = `${latest.name || latest.type} • ${latest.start_date_local?.slice(0, 10) || ""} • ${km} km • ${mins}m • ${np} • ${tss}`;
-
-        const cached = localStorage.getItem(cacheKey);
-        if (cached && !forceRefresh) {
-          bodyEl.textContent = cached;
-          return;
-        }
-
-        bodyEl.textContent = "Analyzing interval laps, power targets, and cardiac drift...";
-
-        let intervalsSummary = "No structured laps recorded.";
-        try {
-          const detailRes = await fetch(
-            `https://intervals.icu/api/v1/activity/${latest.id}?intervals=true`,
-            { headers: { Authorization: authHeader } }
-          );
-          if (detailRes.ok) {
-            const detail = await detailRes.json();
-            if (Array.isArray(detail.icu_intervals) && detail.icu_intervals.length) {
-              intervalsSummary = detail.icu_intervals
-                .map((iv, idx) =>
-                  `Lap ${idx + 1} (${iv.label || iv.type || "Step"}): ${Math.round(iv.moving_time || 0)}s @ ${iv.average_watts || 0}W avg (target ${iv.target_watts || "none"}W), HR ${iv.average_heartrate || "--"} bpm`
-                )
-                .join("\n");
-            }
-          }
-        } catch (_) {}
-
-        const prompt = `You are a concise, data-driven cycling coach evaluating an athlete's completed ride.
-Ride: ${latest.name || latest.type} (${latest.start_date_local?.slice(0, 10) || ""})
-Duration: ${mins} min | Distance: ${km} km
-Avg Power: ${latest.average_watts || "--"}W | Normalized Power: ${latest.icu_weighted_avg_watts || "--"}W | IF: ${latest.icu_intensity || "--"} | VI: ${latest.icu_variability_index || "--"}
-Avg HR: ${latest.average_heartrate || "--"} bpm | Max HR: ${latest.max_heartrate || "--"} bpm | Decoupling: ${latest.decoupling || "--"}%
-TSS: ${Math.round(latest.icu_training_load || 0)} | CTL: ${Math.round(latest.icu_ctl || 0)} | ATL: ${Math.round(latest.icu_atl || 0)}
-
-Recorded Laps / Intervals:
-${intervalsSummary}
-
-Write a clear, honest post-ride evaluation in plain text (no markdown asterisks) with 3 short labeled sections:
-1. Execution Verdict: Direct verdict (e.g., Nailed It, Slightly Over-Paced, Solid Aerobic Work) and whether the session was executed well.
-2. Interval & Pacing Check: Compare actual lap watts against targets (or steady pacing if a free ride) and note any late fade or HR drift.
-3. Recovery & Next Step: Note fatigue impact from this TSS and what tomorrow should look like.`;
-
-        const reply = await callGemini(prompt);
-        localStorage.setItem(cacheKey, reply);
-        bodyEl.textContent = reply;
-      } catch (err) {
-        bodyEl.textContent = `Could not generate debrief: ${err.message}`;
-      }
-    }
-
     window.addEventListener("load", () => {
-      setTimeout(() => generatePostRideDebrief(false), 800);
       const syncBtn = document.getElementById("syncBtn");
-      if (syncBtn) syncBtn.addEventListener("click", () => setTimeout(() => generatePostRideDebrief(false), 1500));
+      if (syncBtn && typeof generatePostRideDebrief === "function") {
+        syncBtn.addEventListener("click", () => setTimeout(() => generatePostRideDebrief(false), 1500));
+      }
     });
   </script>
 </body>
