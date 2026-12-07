@@ -735,17 +735,17 @@ const DEFAULT_MEAL_PLAN = {
     offPlan: false,
     options: [
       {
-        breakfast: "Porridge oats with semi-skimmed milk, berries & Greek yogurt/protein",
-        lunch: "Chicken or turkey wrap/bowl with rice or quinoa, roasted veg & light dressing",
-        dinner: "Salmon fillet (or lean chicken/steak), new potatoes & steamed greens",
-        snack: "Banana + skyr or cottage cheese",
+        breakfast: "60–70 g porridge oats + 200 ml semi-skimmed milk + 100 g Greek yogurt (or 25 g whey) + 80 g berries",
+        lunch: "130–150 g cooked chicken/turkey breast + 150–180 g cooked rice/quinoa (or 1 large wrap) + 150 g+ roasted veg + 1 tsp oil/dressing",
+        dinner: "150–170 g salmon fillet (or 150 g lean steak/chicken) + 200 g new potatoes + 150 g+ steamed greens",
+        snack: "1 medium banana + 150 g skyr or cottage cheese",
         note: "Steady carbs to support training load without over-eating."
       },
       {
-        breakfast: "Overnight oats with grated apple, cinnamon & high-protein yogurt",
-        lunch: "Tuna, sweetcorn & mixed-bean grain bowl with cucumber & lemon-herb dressing",
-        dinner: "Lean turkey meatballs in tomato-herb sauce over controlled pasta + salad",
-        snack: "Apple + small handful of almonds",
+        breakfast: "60 g overnight oats + 1 grated apple + cinnamon + 150 g high-protein yogurt",
+        lunch: "1 tin tuna (110–120 g drained) + 80 g mixed beans + 130 g cooked grains + cucumber & lemon-herb dressing",
+        dinner: "150 g lean turkey meatballs in tomato-herb sauce + 150 g cooked pasta + large side salad",
+        snack: "1 medium apple + 15 g (small handful) almonds",
         note: "Keep sauces light and prioritize lean protein."
       }
     ]
@@ -755,17 +755,17 @@ const DEFAULT_MEAL_PLAN = {
     offPlan: false,
     options: [
       {
-        breakfast: "Scrambled or poached eggs on 2 slices seeded/sourdough toast + spinach",
-        lunch: "Chicken, quinoa & roasted pepper/courgette bowl",
-        dinner: "Lean beef or turkey chilli with a measured portion of brown rice & greens",
-        snack: "Greek yogurt + drizzle of honey",
+        breakfast: "2–3 scrambled/poached eggs + 2 slices seeded/sourdough toast (~70–80 g) + 100 g spinach/tomatoes",
+        lunch: "140 g grilled chicken + 150 g cooked quinoa + 150 g roasted peppers/courgettes + 1 tsp olive oil",
+        dinner: "150 g lean beef or turkey mince chilli + 150 g cooked brown rice + 150 g steamed greens",
+        snack: "150 g Greek yogurt + 1 tsp (7 g) honey",
         note: "Fuel quality efforts cleanly and hit protein targets."
       },
       {
-        breakfast: "Greek yogurt bowl with measured granola, kiwi & chia seeds",
-        lunch: "Prawn or chicken noodle/rice stir-fry packed with crunchy veg",
-        dinner: "Baked cod or haddock with baby potatoes & tenderstem broccoli",
-        snack: "Oatcakes + hummus & carrot sticks",
+        breakfast: "180 g Greek yogurt + 35 g measured granola + 1 kiwi + 10 g chia seeds",
+        lunch: "150 g prawns or chicken breast + 150 g cooked noodles/rice + 150 g crunchy stir-fry veg",
+        dinner: "170 g baked cod or haddock + 180 g baby potatoes + 150 g tenderstem broccoli",
+        snack: "3 oatcakes + 30 g hummus + carrot sticks",
         note: "Good recovery protein after higher-intensity work."
       }
     ]
@@ -775,10 +775,10 @@ const DEFAULT_MEAL_PLAN = {
     offPlan: false,
     options: [
       {
-        breakfast: "Bircher muesli or oats with berries & low-fat Greek yogurt",
-        lunch: "Wholemeal pitta or wrap with grilled chicken, salad & light mayo/hummus",
-        dinner: "Stir-fried tofu or lean chicken with mixed veg & controlled jasmine/brown rice",
-        snack: "Pear + cottage cheese",
+        breakfast: "50–60 g Bircher muesli/oats + 150 g skyr/low-fat Greek yogurt + 100 g berries/grated apple",
+        lunch: "130–150 g grilled chicken or 1 tin tuna (115 g) + 1 wholemeal pitta/wrap + salad & 1 tbsp light mayo/hummus",
+        dinner: "180–200 g firm tofu or 140 g chicken + 130–150 g cooked jasmine/brown rice + 150–200 g mixed veg",
+        snack: "1 medium pear + 150 g cottage cheese",
         note: "Consistent daily deficit (~0.38 kg/wk pace toward 78.0 kg)."
       }
     ]
@@ -788,10 +788,10 @@ const DEFAULT_MEAL_PLAN = {
     offPlan: false,
     options: [
       {
-        breakfast: "2 poached eggs, tomatoes & mushrooms with 1–2 slices toast",
-        lunch: "Hearty lentil/veg soup or chicken salad bowl with crusty bread",
-        dinner: "Lean pork tenderloin or chicken fajita bowl with peppers, onions & salad",
-        snack: "Berries + skyr",
+        breakfast: "2 poached eggs + 1–2 slices toast (~40–75 g) + 100 g tomatoes & mushrooms",
+        lunch: "300–400 g lentil/veg soup (or 130 g chicken salad) + 1 slice crusty bread (~40 g)",
+        dinner: "150 g lean pork tenderloin or chicken + 120–150 g cooked rice (or 1–2 small wraps) + peppers, onions & salad",
+        snack: "100 g berries + 150 g skyr",
         note: "Keep evening calories tidy ahead of Friday's planned off-plan night."
       }
     ]
@@ -801,10 +801,10 @@ const DEFAULT_MEAL_PLAN = {
     offPlan: true,
     options: [
       {
-        breakfast: "High-protein eggs (2 whole + extra whites or Greek yogurt & berries)",
-        lunch: "Light, high-protein salad or lean chicken/veg soup—skip heavy extras",
-        dinner: "2 beers + your takeaway of choice (grilled/tandoori options or sensible portion)",
-        snack: "Light fruit or herbal tea if hungry earlier",
+        breakfast: "2 whole eggs + 2–3 egg whites (or 200 g skyr + 100 g berries) + mushrooms/tomatoes",
+        lunch: "150 g grilled chicken/turkey or tuna + large bowl of salad/veg with light dressing",
+        dinner: "2 beers (2 × 330–500 ml) + takeaway of choice (grilled/tandoori main + salad, or standard portion without extra sides)",
+        snack: "1 piece fruit or herbal tea if hungry earlier",
         note: "Planned off-plan evening: enjoy the 2 beers and takeaway, then resume Saturday without guilt."
       }
     ]
@@ -814,11 +814,11 @@ const DEFAULT_MEAL_PLAN = {
     offPlan: false,
     options: [
       {
-        breakfast: "Oats, banana & eggs/yogurt—scale carbs up if doing a long ride",
-        lunch: "Jacket potato or rice/grain bowl with tuna, chicken, or beans + salad",
-        dinner: "Chicken, salmon, or lean steak with potatoes/pasta & plenty of veg",
-        snack: "Fruit, yogurt, or rice cakes with nut butter",
-        note: "Replenish glycogen after longer weekend riding while staying mindful of snacks."
+        breakfast: "70–80 g oats + 1 banana + 150 g yogurt/2 eggs (plus 30–60 g/hr carbs on bike if riding >75–90 min)",
+        lunch: "1 medium jacket potato (~220 g) or 180 g cooked rice/pasta + 150 g chicken/tuna/beans + salad",
+        dinner: "150–170 g chicken, salmon, or lean steak + 180–200 g potatoes/pasta + 150 g+ veg",
+        snack: "1 piece fruit + 150 g yogurt (or 2 rice cakes + 12 g nut butter)",
+        note: "Replenish glycogen after longer weekend riding while keeping snacks measured."
       }
     ]
   },
@@ -827,10 +827,10 @@ const DEFAULT_MEAL_PLAN = {
     offPlan: false,
     options: [
       {
-        breakfast: "3-egg veggie omelette with spinach, peppers & 1 slice toast",
-        lunch: "Big mixed salad or broth-based soup with lean protein",
-        dinner: "Lean roast or baked fish with abundant non-starchy veg & light carb portion",
-        snack: "Skyr or cottage cheese + berries",
+        breakfast: "3-egg veggie omelette with spinach & peppers + 1 slice toast (~35–40 g)",
+        lunch: "150 g lean protein (or 1 tin tuna/beans) + large mixed salad or 300 g broth-based veg soup",
+        dinner: "140–160 g lean roast or white fish + 100–120 g cooked carbs + 200 g+ non-starchy veg",
+        snack: "150 g skyr or cottage cheese + 80 g berries",
         note: "Clean reset after Friday/Saturday so Monday starts light and fresh."
       }
     ]
@@ -987,9 +987,9 @@ async function generateAiMealIdea() {
     const prompt = `You are a cycling nutritionist helping an endurance cyclist reach 78.0 kg by 2027-04-26 (currently ${wLatest ? wLatest.val : 85.5} kg).
 Day selected: ${day} (${dayCfg.label}).
 Rule: Fridays are an off-plan night with 2 beers and a takeaway—do not scold or restrict Friday, just keep the rest of the week balanced around it.
-Current meals for ${day}: Breakfast: ${meal.breakfast} | Lunch: ${meal.lunch} | Dinner: ${meal.dinner} | Snack: ${meal.snack}.
+Current meals with gram portions for ${day}: Breakfast: ${meal.breakfast} | Lunch: ${meal.lunch} | Dinner: ${meal.dinner} | Snack: ${meal.snack}.
 Recent load: ${JSON.stringify(recentLoad)}.
-Give 2 quick, practical meal swap or portion tips for ${day} in plain text (no markdown asterisks, max 60 words).`;
+Give 2 quick, practical meal swap or gram-portion adjustments for ${day} in plain text (no markdown asterisks, max 60 words).`;
     const reply = await callGemini(prompt);
     mealState.aiNotes[day] = reply.trim();
     saveMealState();
