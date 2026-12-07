@@ -137,22 +137,46 @@ function renderClimbSimulator() {
   </div>`;
 }
 
-function saveEventGoalSettings() {
+function updateGoalWeightLive(valStr) {
+  const wEl = document.getElementById("goalWeightInput");
+  if (wEl && document.activeElement === wEl && (valStr === "" || valStr === "-")) return;
+  const num = Number(valStr);
+  if (isNaN(num) || num <= 0) return;
+  localStorage.setItem("icu_goal_weight", String(num));
+
+  const goalDateStr = localStorage.getItem("icu_goal_date") || "2027-04-26";
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const goalDate = new Date(goalDateStr + "T00:00:00");
+  const daysLeft = Math.max(0, Math.ceil((goalDate - new Date(todayStr + "T00:00:00")) / 86400000));
+  const wObj = latestMetric(cachedWellness, "weight");
+  const liveKg = wObj ? Number(wObj.val) : 86.0;
+  const kgToLose = Number((liveKg - num).toFixed(1));
+  const reqWeeklyKg = daysLeft > 0 ? (kgToLose / (daysLeft / 7)) : 0;
+
+  const valEl = document.getElementById("weightDeltaVal");
+  const subEl = document.getElementById("weightDeltaSub");
+  if (valEl) valEl.textContent = kgToLose > 0 ? "-" + kgToLose + " kg" : "On Target";
+  if (subEl) subEl.textContent = kgToLose > 0 ? reqWeeklyKg.toFixed(2) + " kg/wk needed" : liveKg.toFixed(1) + " → " + num + " kg";
+}
+
+function saveEventGoalSettings(shouldRerender = true) {
   const dEl = document.getElementById("goalDateInput");
   const wEl = document.getElementById("goalWeightInput");
   const lEl = document.getElementById("goalWeeklyLoadInput");
   if (dEl?.value) localStorage.setItem("icu_goal_date", dEl.value);
-  if (wEl?.value) localStorage.setItem("icu_goal_weight", wEl.value);
-  if (lEl && lEl.value !== "") localStorage.setItem("icu_goal_weekly_load", lEl.value);
-  renderEventGoalCard();
+  if (wEl && wEl.value !== "" && !isNaN(Number(wEl.value))) localStorage.setItem("icu_goal_weight", wEl.value);
+  if (lEl && lEl.value !== "" && !isNaN(Number(lEl.value))) localStorage.setItem("icu_goal_weekly_load", lEl.value);
+  if (shouldRerender) renderEventGoalCard();
 }
 
 function renderEventGoalCard() {
   const host = document.getElementById("eventGoalCard");
   if (!host) return;
+  const activeId = document.activeElement?.id;
+  if (activeId === "goalWeightInput" || activeId === "goalWeeklyLoadInput") return;
 
   const goalDateStr = localStorage.getItem("icu_goal_date") || "2027-04-26";
-  const targetKg = Number(localStorage.getItem("icu_goal_weight") || 80.0);
+  const targetKg = Number(localStorage.getItem("icu_goal_weight") || 78.0);
   const today = new Date();
   const todayStr = today.toISOString().slice(0, 10);
   const goalDate = new Date(goalDateStr + "T00:00:00");
@@ -169,7 +193,6 @@ function renderEventGoalCard() {
   let projCtl = curCtl;
   let projAtl = latest.atl != null ? Number(latest.atl) : 0;
 
-  // Default assumed weekly load matches steady-state CTL (~7x CTL) unless overridden
   const savedWeeklyLoad = localStorage.getItem("icu_goal_weekly_load");
   const defaultWeeklyLoad = curCtl > 0 ? Math.round(curCtl * 7) : 350;
   const assumedWeeklyLoad = savedWeeklyLoad != null && savedWeeklyLoad !== "" ? Number(savedWeeklyLoad) : defaultWeeklyLoad;
@@ -184,7 +207,6 @@ function renderEventGoalCard() {
   for (let i = 1; i <= simSteps; i++) {
     const dStr = new Date(today.getTime() + i * 86400000).toISOString().slice(0, 10);
     const daysToGoal = simSteps - i;
-    // Lighten load slightly in the final 6 days before the event
     const taperFactor = daysToGoal < 6 ? 0.55 : 1.0;
     const tss = loadByDate[dStr] != null ? loadByDate[dStr] : (dailyFallbackLoad * taperFactor);
     projCtl = projCtl + (tss - projCtl) / 42;
@@ -203,16 +225,16 @@ function renderEventGoalCard() {
         <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">${daysLeft} days (${weeksLeft} wks) to target</div>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <input id="goalDateInput" type="date" value="${goalDateStr}" onchange="saveEventGoalSettings()" style="padding:3px 6px; font-size:11px; width:auto;" />
-        <input id="goalWeightInput" type="number" step="0.5" min="60" max="100" value="${targetKg}" onchange="saveEventGoalSettings()" style="padding:3px 6px; font-size:11px; width:58px;" title="Target kg" />
+        <input id="goalDateInput" type="date" value="${goalDateStr}" onchange="saveEventGoalSettings(true)" style="padding:3px 6px; font-size:11px; width:auto;" />
+        <input id="goalWeightInput" type="number" step="0.5" min="60" max="100" value="${targetKg}" oninput="updateGoalWeightLive(this.value)" onchange="saveEventGoalSettings(true)" style="padding:3px 6px; font-size:11px; width:58px;" title="Target kg" />
       </div>
     </div>
 
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
       <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
         <div class="kpi-label">Weight Delta</div>
-        <div style="font-size:16px; font-weight:800; color:var(--amber); margin:2px 0;">${kgToLose > 0 ? "-" + kgToLose + " kg" : "On Target"}</div>
-        <div style="font-size:10px; color:var(--muted);">${kgToLose > 0 ? reqWeeklyKg.toFixed(2) + " kg/wk needed" : liveKg.toFixed(1) + " → " + targetKg + " kg"}</div>
+        <div id="weightDeltaVal" style="font-size:16px; font-weight:800; color:var(--amber); margin:2px 0;">${kgToLose > 0 ? "-" + kgToLose + " kg" : "On Target"}</div>
+        <div id="weightDeltaSub" style="font-size:10px; color:var(--muted);">${kgToLose > 0 ? reqWeeklyKg.toFixed(2) + " kg/wk needed" : liveKg.toFixed(1) + " → " + targetKg + " kg"}</div>
       </div>
 
       <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
@@ -230,7 +252,7 @@ function renderEventGoalCard() {
 
     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:6px; border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
       <span>Fallback Weekly Load (unscheduled days):</span>
-      <input id="goalWeeklyLoadInput" type="number" step="25" min="0" max="1500" value="${assumedWeeklyLoad}" onchange="saveEventGoalSettings()" style="padding:2px 6px; font-size:11px; width:68px; text-align:right;" title="Assumed weekly TSS on days without a planned workout" />
+      <input id="goalWeeklyLoadInput" type="number" step="25" min="0" max="1500" value="${assumedWeeklyLoad}" oninput="saveEventGoalSettings(false)" onchange="saveEventGoalSettings(true)" style="padding:2px 6px; font-size:11px; width:68px; text-align:right;" title="Assumed weekly TSS on days without a planned workout" />
     </div>
   </div>`;
 }
