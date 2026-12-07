@@ -10,7 +10,10 @@
 </head>
 <body>
   <header>
-    <div><h1>ICU + Gemini Coach</h1><div class="sub" id="statusText">Athlete i304327 &bull; Ready</div></div>
+    <div>
+      <h1>ICU + Gemini Coach</h1>
+      <div class="sub" id="statusText">Athlete i304327 &bull; Ready</div>
+    </div>
     <div style="display:flex; gap:8px;">
       <button class="secondary" onclick="const g=document.getElementById('glossaryPanel');g.style.display=g.style.display==='block'?'none':'block';">?</button>
       <button class="secondary" onclick="toggleSettings()">Keys</button>
@@ -21,9 +24,12 @@
   <div id="errorBox" class="error"></div>
 
   <div id="settingsPanel" class="card settings-panel">
-    <label>Intervals.icu Athlete ID</label><input id="athleteIdInput" value="i304327" />
-    <label>Intervals.icu API Key</label><input id="icuKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Intervals.icu key" />
-    <label>Google AI Studio Gemini API Key</label><input id="geminiKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Gemini key" />
+    <label>Intervals.icu Athlete ID</label>
+    <input id="athleteIdInput" value="i304327" />
+    <label>Intervals.icu API Key</label>
+    <input id="icuKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Intervals.icu key" />
+    <label>Google AI Studio Gemini API Key</label>
+    <input id="geminiKeyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste Gemini key" />
     <button style="width:100%;" onclick="saveKeys()">Save Credentials on Device</button>
   </div>
 
@@ -48,16 +54,48 @@
   </div>
 
   <div class="grid-3">
-    <div class="card"><div class="kpi-label">Fitness (CTL)</div><div class="kpi-val" id="ctlVal" style="color:var(--accent);">--</div><div class="kpi-tag" style="color:var(--muted);">42-Day</div></div>
-    <div class="card"><div class="kpi-label">Fatigue (ATL)</div><div class="kpi-val" id="atlVal" style="color:var(--purple);">--</div><div class="kpi-tag" style="color:var(--muted);">7-Day</div></div>
-    <div class="card"><div class="kpi-label">Form (TSB)</div><div class="kpi-val" id="tsbVal">--</div><div class="kpi-tag" id="tsbTag" style="color:var(--muted);">--</div></div>
+    <div class="card">
+      <div class="kpi-label">Fitness (CTL)</div>
+      <div class="kpi-val" id="ctlVal" style="color:var(--accent);">--</div>
+      <div class="kpi-tag" style="color:var(--muted);">42-Day</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Fatigue (ATL)</div>
+      <div class="kpi-val" id="atlVal" style="color:var(--purple);">--</div>
+      <div class="kpi-tag" style="color:var(--muted);">7-Day</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Form (TSB)</div>
+      <div class="kpi-val" id="tsbVal">--</div>
+      <div class="kpi-tag" id="tsbTag" style="color:var(--muted);">--</div>
+    </div>
   </div>
 
   <div class="grid-4">
-    <div class="card" onclick="setChartMode('sleep')"><div class="kpi-label">Sleep</div><div class="kpi-val" id="sleepVal" style="color:#60a5fa;">--</div><div class="kpi-tag" id="sleepTag">hrs</div><canvas id="spSleep" class="spark"></canvas></div>
-    <div class="card" onclick="setChartMode('hrv')"><div class="kpi-label">HRV</div><div class="kpi-val" id="hrvVal" style="color:var(--green);">--</div><div class="kpi-tag" id="hrvTag">ms</div><canvas id="spHrv" class="spark"></canvas></div>
-    <div class="card" onclick="setChartMode('rhr')"><div class="kpi-label">Rest HR</div><div class="kpi-val" id="rhrVal" style="color:var(--pink);">--</div><div class="kpi-tag" id="rhrTag">bpm</div><canvas id="spRhr" class="spark"></canvas></div>
-    <div class="card" onclick="setChartMode('weight')"><div class="kpi-label">Weight</div><div class="kpi-val" id="weightVal" style="color:var(--amber);">--</div><div class="kpi-tag" id="weightTag">kg</div><canvas id="spWeight" class="spark"></canvas></div>
+    <div class="card" onclick="setChartMode('sleep')">
+      <div class="kpi-label">Sleep</div>
+      <div class="kpi-val" id="sleepVal" style="color:#60a5fa;">--</div>
+      <div class="kpi-tag" id="sleepTag">hrs</div>
+      <canvas id="spSleep" class="spark"></canvas>
+    </div>
+    <div class="card" onclick="setChartMode('hrv')">
+      <div class="kpi-label">HRV</div>
+      <div class="kpi-val" id="hrvVal" style="color:var(--green);">--</div>
+      <div class="kpi-tag" id="hrvTag">ms</div>
+      <canvas id="spHrv" class="spark"></canvas>
+    </div>
+    <div class="card" onclick="setChartMode('rhr')">
+      <div class="kpi-label">Rest HR</div>
+      <div class="kpi-val" id="rhrVal" style="color:var(--pink);">--</div>
+      <div class="kpi-tag" id="rhrTag">bpm</div>
+      <canvas id="spRhr" class="spark"></canvas>
+    </div>
+    <div class="card" onclick="setChartMode('weight')">
+      <div class="kpi-label">Weight</div>
+      <div class="kpi-val" id="weightVal" style="color:var(--amber);">--</div>
+      <div class="kpi-tag" id="weightTag">kg</div>
+      <canvas id="spWeight" class="spark"></canvas>
+    </div>
   </div>
 
   <div class="card">
@@ -140,3 +178,36 @@
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
       <div class="kpi-label">Build &amp; Push Structured Workout</div>
       <button id="genWorkoutBtn" style="padding:6px 10px; font-size:12px;" onclick="generateWorkout()">Generate Session</button>
+    </div>
+    <div class="prompt-row" style="margin-top:0; margin-bottom:8px;">
+      <input id="workoutGoal" placeholder="Optional focus (e.g., sweet spot, 4-min climbs, endurance)" />
+    </div>
+    <div id="workoutEditor" style="display:none;">
+      <label>Workout Title</label>
+      <input id="workoutName" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <label>Date</label>
+          <input id="workoutDate" type="date" />
+        </div>
+        <div>
+          <label>Sport Type</label>
+          <input id="workoutType" value="Ride" />
+        </div>
+      </div>
+      <label>Intervals.icu Workout Steps</label>
+      <textarea id="workoutSteps" rows="6"></textarea>
+      <button id="pushWorkoutBtn" style="width:100%;" onclick="pushWorkoutToIcu()">Push to Intervals.icu Calendar</button>
+      <div id="pushStatus" class="sub" style="margin-top:6px; color:var(--green);"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="kpi-label" style="margin-bottom:8px;">Recent Rides (Last 7 Days)</div>
+    <div id="ridesList" class="sub">No rides synced yet.</div>
+  </div>
+
+  <script src="pdc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
