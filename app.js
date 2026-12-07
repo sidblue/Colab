@@ -412,9 +412,17 @@ async function runGemini() {
   btn.disabled = true;
   if (!outEl.textContent || outEl.textContent === "Loading telemetry...") outEl.textContent = "Analyzing telemetry with Gemini...";
   const todayStr = new Date().toISOString().slice(0, 10);
+  const todaysRides = cachedRides.filter(r => r.date === todayStr);
+  const section3Instruction = todaysRides.length
+    ? `3) Post-Ride Recovery & Tomorrow's Session: The athlete ALREADY completed ${todaysRides.map(r => `"${r.name}" (${r.min} min, ${r.np ? r.np + "W NP, " : ""}Load ${r.load || "--"})`).join(" and ")} today (${todayStr}). Do NOT prescribe another ride for today—focus on recovery today and recommend tomorrow's session.`
+    : `3) Today's Recommended Session: No ride has been completed yet today (${todayStr}), so prescribe today's optimal session.`;
+
   const prompt = `You are an expert endurance cycling coach analyzing 14-day Intervals.icu and Health Connect data.
 Today's Date: ${todayStr}
-${question ? "Athlete Question: " + question : "Provide a concise mobile briefing covering: 1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR), 2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve), 3) Next Recommended Session (accounting for any ride already completed today on " + todayStr + ")."}
+${question ? "Athlete Question: " + question : `Provide a concise mobile briefing covering:
+1) Form & Recovery (CTL/ATL/TSB, Sleep, HRV, Resting HR)
+2) 14-Day Weight & Climbing W/kg Trajectory (including 4m & 20m power curve)
+${section3Instruction}`}
 Keep formatting plain and concise for a phone screen (no markdown asterisks).
 Wellness (last 14 days): ${JSON.stringify(cachedWellness)}
 Power Curve (42d vs All-Time): ${JSON.stringify(cachedPdc)}
@@ -426,7 +434,6 @@ Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
   } catch (err) { outEl.textContent = err.message; }
   finally { btn.disabled = false; }
 }
-
 async function generateWorkout() {
   const btn = document.getElementById("genWorkoutBtn"), goal = document.getElementById("workoutGoal").value.trim();
   btn.disabled = true; btn.textContent = "Building..."; document.getElementById("pushStatus").textContent = ""; showError("");
