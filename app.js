@@ -434,6 +434,7 @@ Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
   } catch (err) { outEl.textContent = err.message; }
   finally { btn.disabled = false; }
 }
+
 async function generateWorkout() {
   const btn = document.getElementById("genWorkoutBtn"), goal = document.getElementById("workoutGoal").value.trim();
   btn.disabled = true; btn.textContent = "Building..."; document.getElementById("pushStatus").textContent = ""; showError("");
