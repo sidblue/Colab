@@ -517,3 +517,11 @@ Write a clear, honest post-ride evaluation in plain text (no markdown asterisks)
     bodyEl.textContent = `Could not generate debrief: ${err.message}`;
   }
 }
+
+window.addEventListener("load", () => {
+  setTimeout(() => generatePostRideDebrief(false), 800);
+  const syncBtn = document.getElementById("syncBtn");
+  if (syncBtn) {
+    syncBtn.addEventListener("click", () => setTimeout(() => generatePostRideDebrief(false), 1500));
+  }
+});
