@@ -3,6 +3,12 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 let cachedWellness = [], cachedRides = [], cachedPdc = null, cachedFutureEvents = [], activeClimbPlot = null, activeClimbRideIdx = null;
 let chartMode = "load", pdcUnit = "w", selectedIndex = null, activeCoachTab = "brief", pdcStatusMsg = "";
 
+function getDefaultWorkoutDate() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const tomorrowStr = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  return cachedRides.some(r => r.date === todayStr) ? tomorrowStr : todayStr;
+}
+
 function switchCoachTab(tab) {
   activeCoachTab = tab;
   document.getElementById("coachTabBrief").classList.toggle("active", tab === "brief");
@@ -52,8 +58,9 @@ function initApp() {
   document.getElementById("athleteIdInput").value = localStorage.getItem("icu_athlete") || "i304327";
   document.getElementById("icuKeyInput").value = localStorage.getItem("icu_key") || "";
   document.getElementById("geminiKeyInput").value = localStorage.getItem("gemini_key") || "";
-  document.getElementById("workoutDate").value = new Date().toISOString().slice(0, 10);
-  hydrateCachedData(); setChartMode("load");
+  hydrateCachedData();
+  document.getElementById("workoutDate").value = getDefaultWorkoutDate();
+  setChartMode("load");
   if (!localStorage.getItem("icu_key") || !localStorage.getItem("gemini_key")) {
     document.getElementById("settingsPanel").classList.add("open");
     document.getElementById("coachOutput").textContent = "Tap Keys above to enter your Intervals.icu and Gemini API keys.";
@@ -364,6 +371,7 @@ async function syncAll() {
     localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
     localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));
     localStorage.setItem("icu_last_sync", newestStr);
+    document.getElementById("workoutDate").value = getDefaultWorkoutDate();
     renderDashboard(); document.getElementById("statusText").textContent = `Synced ${newestStr}`;
     await runGemini();
     await generatePostRideDebrief(false);
@@ -438,17 +446,19 @@ Rides (last 7 days): ${JSON.stringify(cachedRides)}`;
 async function generateWorkout() {
   const btn = document.getElementById("genWorkoutBtn"), goal = document.getElementById("workoutGoal").value.trim();
   btn.disabled = true; btn.textContent = "Building..."; document.getElementById("pushStatus").textContent = ""; showError("");
-  const prompt = `Create a structured cycling workout in valid Intervals.icu workout builder text syntax based on the athlete's current form, recovery, and goal.
+  const targetDate = getDefaultWorkoutDate();
+  const prompt = `Create a structured cycling workout in valid Intervals.icu workout builder text syntax based on the athlete's current form, recovery, and goal for ${targetDate}.
 Athlete Wellness & Form: ${JSON.stringify(cachedWellness.slice(-5))}
 Power Curve: ${JSON.stringify(cachedPdc)}
 Recent Rides: ${JSON.stringify(cachedRides)}
-Requested Focus: ${goal || "Prescribe the optimal session for today's TSB, HRV/sleep recovery, and 4-minute climbing power development"}
+Requested Focus: ${goal || "Prescribe the optimal session for " + targetDate + " based on current TSB, HRV/sleep recovery, and 4-minute climbing power development"}
 Return ONLY valid JSON with two keys: "name" and "description". No markdown fences.
 CRITICAL RULES FOR "description": Use section headers (Warmup, Main Set, Cooldown), each step starting with "- " followed by duration and % FTP, and "4x" on its own line for repeats.`;
   try {
     let raw = await callGemini(prompt); raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
     const parsed = JSON.parse(raw);
     document.getElementById("workoutName").value = parsed.name || "Gemini Structured Ride";
+    document.getElementById("workoutDate").value = targetDate;
     document.getElementById("workoutSteps").value = parsed.description || "";
     document.getElementById("workoutEditor").style.display = "block";
   } catch (err) { showError("Workout generation failed: " + err.message); }
