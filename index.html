@@ -127,6 +127,15 @@
     </div>
   </div>
 
+  <div class="card" id="postRideDebriefCard">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <div class="kpi-label">Last Ride Debrief</div>
+      <button id="refreshDebriefBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="generatePostRideDebrief(true)">Re-analyze</button>
+    </div>
+    <div class="sub" id="postRideMeta" style="margin-bottom:8px;">Sync to evaluate your latest completed session...</div>
+    <div id="postRideDebriefBody" class="coach-box">No completed ride evaluated yet.</div>
+  </div>
+
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
       <div class="kpi-label">Build &amp; Push Structured Workout</div>
