@@ -154,8 +154,30 @@
       <div id="pushStatus" class="status-ok"></div>
     </div>
   </div>
+<div class="card" id="mealPlanCard">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div>
+      <div class="card-title" style="margin-bottom:2px;">7-DAY MEAL &amp; FUELING PLAN</div>
+      <div class="sub" id="mealPlanSubtitle">85.5 kg &rarr; 78.0 kg by Apr 2027 &bull; Fridays off (2 beers + takeaway)</div>
+    </div>
+    <div style="display:flex; gap:6px;">
+      <button class="btn" id="cycleMealBtn" onclick="cycleDayMeal()">Swap Meal</button>
+      <button class="btn" id="aiMealBtn" onclick="generateAiMealIdea()">AI Tune</button>
+    </div>
+  </div>
 
-  <div class="card">
+  <div class="meal-day-bar" id="mealDayBar">
+    <button class="meal-day-btn active" data-day="Mon" onclick="selectMealDay('Mon')">Mon</button>
+    <button class="meal-day-btn" data-day="Tue" onclick="selectMealDay('Tue')">Tue</button>
+    <button class="meal-day-btn" data-day="Wed" onclick="selectMealDay('Wed')">Wed</button>
+    <button class="meal-day-btn" data-day="Thu" onclick="selectMealDay('Thu')">Thu</button>
+    <button class="meal-day-btn" data-day="Fri" onclick="selectMealDay('Fri')">Fri</button>
+    <button class="meal-day-btn" data-day="Sat" onclick="selectMealDay('Sat')">Sat</button>
+    <button class="meal-day-btn" data-day="Sun" onclick="selectMealDay('Sun')">Sun</button>
+  </div>
+
+  <div id="mealPlanContent" style="margin-top:10px; font-size:13px; line-height:1.45;"></div>
+</div>  <div class="card">
     <div class="kpi-label" style="margin-bottom:6px;">Last 7 Days Activities (Tap Ride for Climb Graph)</div>
     <div id="ridesList" class="sub">No activities loaded yet.</div>
   </div>
