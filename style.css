@@ -53,3 +53,48 @@ label { font-size: 12px; color: var(--muted); font-weight: 600; display: block; 
 .canvas-wrap { position: relative; width: 100%; height: 185px; }
 .canvas-wrap canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
 .climb-pill { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
+
+/* 7-Day Meal & Fueling Plan */
+.meal-day-bar {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.meal-day-btn {
+  background: #0f172a;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex: 1;
+  min-width: 38px;
+}
+.meal-day-btn.active {
+  background: var(--accent);
+  color: #0f172a;
+  border-color: var(--accent);
+}
+.meal-row {
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+.meal-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.meal-badge-off {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--amber);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
