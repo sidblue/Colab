@@ -98,3 +98,28 @@ label { font-size: 12px; color: var(--muted); font-weight: 600; display: block; 
   color: var(--amber);
   border: 1px solid rgba(245, 158, 11, 0.35);
 }
+.meal-day-btn.grocery-active {
+  background: var(--green);
+  color: #052e16;
+  border-color: var(--green);
+}
+.grocery-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.grocery-item:first-child {
+  border-top: none;
+}
+.grocery-item input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  cursor: pointer;
+}
+.grocery-item.checked span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
