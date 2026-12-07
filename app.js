@@ -172,4 +172,44 @@ function drawTrendChart() {
       ctx.fillStyle = i === selectedIndex ? "#ffffff" : (d.sleepHours >= 7.2 ? "#60a5fa" : "#f59e0b");
       ctx.fillRect(x - bw / 2, y, bw, pad.top + plotH - y);
     });
-    readout.text
+    readout.textContent = `${sel.date.slice(5)}: ${sel.sleepSecs != null ? formatSleep(sel.sleepSecs) : "no log"}`;
+  } else if (chartMode === "weight") {
+    const pts = data.map((d, i) => ({ i, v: d.weight })).filter(p => p.v != null);
+    const targetSeries = data.map(d => getTargetWeightForDate(d.date));
+    const allVals = [...pts.map(p => p.v), ...targetSeries];
+    const yFor = drawGrid(Math.floor((Math.min(...allVals) - 0.5) * 2) / 2, Math.ceil((Math.max(...allVals) + 0.5) * 2) / 2, 1);
+
+    ctx.strokeStyle = "rgba(34,197,94,0.75)";
+    ctx.lineWidth = 1.75;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    targetSeries.forEach((tv, idx) => idx === 0 ? ctx.moveTo(xFor(idx), yFor(tv)) : ctx.lineTo(xFor(idx), yFor(tv)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (pts.length) {
+      ctx.beginPath();
+      pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2.5;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      pts.forEach(p => {
+        ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    const selTarget = getTargetWeightForDate(sel.date);
+    if (sel.weight != null) {
+      const diff = Number((sel.weight - selTarget).toFixed(1));
+      const diffLabel = diff === 0 ? "on target" : (diff > 0 ? `+${diff} kg vs plan` : `${diff} kg ahead`);
+      readout.textContent = `${sel.date.slice(5)}: ${Number(sel.weight).toFixed(1)} kg (Target ${selTarget.toFixed(1)} kg • ${diffLabel})`;
+    } else {
+      readout.textContent = `${sel.date.slice(5)}: no log (Target ${selTarget.toFixed(1)} kg)`;
+    }
+  } else {
+    const map = { hrv: { k: "hrv", c: "#22c55e", unit: "ms", dec: 0 }, rhr: { k: "restingHR", c: "#f472b6", unit: "bpm", dec: 0 } }[chartMode];
+    const
