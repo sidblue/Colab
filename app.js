@@ -540,5 +540,359 @@ async function analyzeLatestClimb(rideIdx) {
   const target = cachedRides[activeClimbRideIdx];
   const icuKey = localStorage.getItem("icu_key");
   const outEl = document.getElementById("climbOutput");
+  async function analyzeLatestClimb(rideIdx) {
+  if (!cachedRides.length) { showError("Sync rides first to inspect climb streams."); return; }
+  activeClimbRideIdx = rideIdx != null ? rideIdx : cachedRides.length - 1;
+  switchCoachTab("climb");
+  const target = cachedRides[activeClimbRideIdx];
+  const icuKey = localStorage.getItem("icu_key");
+  const outEl = document.getElementById("climbOutput");
+  const summaryBox = document.getElementById("climbSummaryBox");
+  if (outEl) outEl.textContent = `Fetching stream for "${target.name}"...`;
+  try {
+    const res = await fetch(`https://intervals.icu/api/v1/activity/${target.id}/streams.json?types=time,watts,heartrate,altitude,distance`, {
+      headers: { Authorization: "Basic " + btoa("API_KEY:" + icuKey) }
+    });
+    if (!res.ok) throw new Error("Streams HTTP " + res.status);
+    const report = extractClimbsFromStreams(await res.json(), target);
+    if (report.climbs?.length) {
+      const c0 = report.climbs[0];
+      activeClimbPlot = { splits: c0.splits10s, alt: c0.altTrace };
+      drawClimbCanvas(c0.splits10s, c0.altTrace);
+      if (summaryBox) {
+        summaryBox.innerHTML = report.climbs.map(c =>
+          `<div class="climb-pill"><strong style="color:var(--accent);">Effort #${c.climbNum} (${Math.floor(c.durationSec / 60)}m${c.durationSec % 60}s &bull; ${c.elevGainM}m @ ${c.avgGradePct}%)</strong><br/>Avg ${c.avgWatts}W &bull; 1st Half: ${c.firstHalfWatts}W &rarr; 2nd Half: ${c.secondHalfWatts}W</div>`
+        ).join("");
+      }
+    } else {
+      activeClimbPlot = null;
+      drawClimbCanvas([], []);
+      if (summaryBox) summaryBox.innerHTML = `<div class="climb-pill">${report.note || "No climbs detected."}</div>`;
+    }
+    const reply = await callGemini(`Critique climb pacing briefly in plain text (no markdown asterisks):\n${JSON.stringify(report)}`);
+    if (outEl) outEl.textContent = reply;
+    localStorage.setItem("icu_cached_climb", JSON.stringify({ pills: summaryBox?.innerHTML || "", text: reply, plot: activeClimbPlot }));
+  } catch (err) {
+    if (outEl) outEl.textContent = err.message;
+  }
+}
+
+async function syncAll() {
+  const athleteId = localStorage.getItem("icu_athlete") || "i304327";
+  const icuKey = localStorage.getItem("icu_key");
+  if (!icuKey) {
+    showError("Tap Keys to enter your Intervals.icu and Gemini API keys.");
+    return;
+  }
+  showError("");
+  const syncBtn = document.getElementById("syncBtn");
+  const statusEl = document.getElementById("statusText");
+  if (syncBtn) syncBtn.disabled = true;
+  if (statusEl) statusEl.textContent = "Syncing 14-day telemetry...";
+
+  const today = new Date();
+  const newestStr = today.toISOString().slice(0, 10);
+  const oldest14Str = new Date(today.getTime() - 13 * 86400000).toISOString().slice(0, 10);
+  const oldest7Str = new Date(today.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+  const goalDate = localStorage.getItem("icu_goal_date") || "2027-04-26";
+  const headers = { Authorization: "Basic " + btoa("API_KEY:" + icuKey) };
+
+  try {
+    const [wRes, aRes, pdc, evRes] = await Promise.all([
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers }),
+      typeof fetchPowerCurves === "function" ? fetchPowerCurves(athleteId, headers) : Promise.resolve(null),
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events?oldest=${oldest7Str}&newest=${goalDate}`, { headers })
+    ]);
+    if (!wRes.ok) throw new Error("Wellness HTTP " + wRes.status);
+    if (!aRes.ok) throw new Error("Activities HTTP " + aRes.status);
+
+    const wellnessRaw = await wRes.json();
+    const activitiesRaw = await aRes.json();
+    if (pdc) {
+      cachedPdc = pdc;
+      localStorage.setItem("icu_cached_pdc", JSON.stringify(cachedPdc));
+    }
+
+    cachedWellness = wellnessRaw.map(w => ({
+      date: w.id,
+      ctl: w.ctl,
+      atl: w.atl,
+      tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
+      restingHR: w.restingHR,
+      hrv: w.hrv,
+      sleepSecs: w.sleepSecs,
+      sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null,
+      weight: w.weight
+    }));
+    selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+
+    const plannedByDate = {};
+    if (evRes.ok) {
+      const evRaw = await evRes.json();
+      const workouts = (Array.isArray(evRaw) ? evRaw : []).filter(e => e.category === "WORKOUT");
+      workouts.forEach(e => {
+        const d = (e.start_date_local || "").slice(0, 10);
+        if (d && e.name && !plannedByDate[d]) plannedByDate[d] = e.name;
+      });
+      cachedFutureEvents = workouts
+        .filter(e => e.start_date_local?.slice(0, 10) >= newestStr && e.icu_training_load > 0)
+        .map(e => ({ date: (e.start_date_local || "").slice(0, 10), load: Number(e.icu_training_load) }));
+      localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
+    }
+
+    cachedRides = activitiesRaw
+      .filter(a => a && (a.name || a.type || a.workout_name) && (a.distance > 0 || a.moving_time > 0))
+      .map(a => {
+        const rideDate = a.start_date_local?.slice(0, 10);
+        const workoutTitle = a.workout_name || (rideDate ? plannedByDate[rideDate] : null);
+        const isGeneric = !a.name || /^(morning|afternoon|evening|night)\s+(ride|run|workout)$/i.test(a.name.trim());
+        return {
+          id: a.id,
+          stravaId: a.strava_id || a.external_id || null,
+          date: rideDate,
+          name: (isGeneric && workoutTitle) ? workoutTitle : (a.name || workoutTitle || a.type),
+          min: a.moving_time ? Math.round(a.moving_time / 60) : 0,
+          km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
+          elevM: a.total_elevation_gain || 0,
+          np: a.icu_weighted_avg_watts || null,
+          load: a.icu_training_load || null
+        };
+      });
+
+    localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
+    localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));
+    localStorage.setItem("icu_last_sync", newestStr);
+
+    const workoutDateEl = document.getElementById("workoutDate");
+    if (workoutDateEl) workoutDateEl.value = getDefaultWorkoutDate();
+
+    renderDashboard();
+    if (statusEl) statusEl.textContent = `Synced ${newestStr}`;
+    await runGemini();
+    await generatePostRideDebrief(false);
+  } catch (err) {
+    showError(err.message);
+    if (statusEl) statusEl.textContent = "Sync failed";
+  } finally {
+    if (syncBtn) syncBtn.disabled = false;
+  }
+}
+
+function renderDashboard() {
+  const latest = cachedWellness[cachedWellness.length - 1] || {};
+  const todayStr = latest.date || new Date().toISOString().slice(0, 10);
+  if (document.getElementById("ctlVal")) document.getElementById("ctlVal").textContent = latest.ctl != null ? Math.round(latest.ctl) : "--";
+  if (document.getElementById("atlVal")) document.getElementById("atlVal").textContent = latest.atl != null ? Math.round(latest.atl) : "--";
+
+  const tsbEl = document.getElementById("tsbVal");
+  const tagEl = document.getElementById("tsbTag");
+  if (tsbEl && tagEl && latest.tsb != null) {
+    tsbEl.textContent = latest.tsb > 0 ? `+${latest.tsb}` : latest.tsb;
+    if (latest.tsb > 5) { tsbEl.style.color = tagEl.style.color = "var(--green)"; tagEl.textContent = "Fresh"; }
+    else if (latest.tsb < -20) { tsbEl.style.color = tagEl.style.color = "var(--red)"; tagEl.textContent = "High Fatigue"; }
+    else { tsbEl.style.color = tagEl.style.color = "var(--amber)"; tagEl.textContent = "Productive"; }
+  }
+
+  const sleep = latestMetric(cachedWellness, "sleepSecs");
+  if (document.getElementById("sleepVal")) document.getElementById("sleepVal").textContent = sleep ? formatSleep(sleep.val) : "--";
+  if (document.getElementById("sleepTag")) document.getElementById("sleepTag").textContent = sleep && sleep.date !== todayStr ? sleep.date.slice(5) : "last night";
+
+  const hrv = latestMetric(cachedWellness, "hrv");
+  if (document.getElementById("hrvVal")) document.getElementById("hrvVal").textContent = hrv ? Math.round(hrv.val) : "--";
+  if (document.getElementById("hrvTag")) document.getElementById("hrvTag").textContent = hrv && hrv.date !== todayStr ? `ms (${hrv.date.slice(5)})` : "ms";
+
+  const rhr = latestMetric(cachedWellness, "restingHR");
+  if (document.getElementById("rhrVal")) document.getElementById("rhrVal").textContent = rhr ? Math.round(rhr.val) : "--";
+  if (document.getElementById("rhrTag")) document.getElementById("rhrTag").textContent = rhr && rhr.date !== todayStr ? `bpm (${rhr.date.slice(5)})` : "bpm";
+
+  const weight = latestMetric(cachedWellness, "weight");
+  if (document.getElementById("weightVal")) document.getElementById("weightVal").textContent = weight ? Number(weight.val).toFixed(1) : "--";
+  if (document.getElementById("weightTag")) document.getElementById("weightTag").textContent = weight && weight.date !== todayStr ? `kg (${weight.date.slice(5)})` : "kg";
+
+  drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
+  drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
+  drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
+  drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
+  drawTrendChart();
+  if (typeof drawPdcChart === "function") drawPdcChart();
+
+  const listEl = document.getElementById("ridesList");
+  if (!listEl) return;
+  if (!cachedRides.length) {
+    listEl.textContent = "No rides recorded in the last 7 days.";
+    return;
+  }
+  listEl.innerHTML = cachedRides.map((r, idx) => {
+    const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
+    const stravaBtn = stravaNum
+      ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
+      : "";
+    return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
+      <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m${stravaBtn}</div></div>
+      <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
+    </div>`;
+  }).join("");
+}
+
+async function runGemini() {
+  switchCoachTab("brief");
+  const outEl = document.getElementById("coachOutput");
+  const question = (document.getElementById("customQuestion")?.value || "").trim();
+  if (outEl) outEl.textContent = "Analyzing telemetry with Gemini...";
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const prompt = `You are an endurance cycling coach. Today is ${todayStr}.
+${question ? "Question: " + question : "Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by 2027-04-26, and today's/tomorrow's session."}
+Keep formatting plain with no markdown asterisks.
+Wellness: ${JSON.stringify(cachedWellness.slice(-14))}
+Power Curve: ${JSON.stringify(cachedPdc)}
+Rides: ${JSON.stringify(cachedRides)}`;
+  try {
+    const reply = await callGemini(prompt);
+    if (outEl) outEl.textContent = reply;
+    if (!question) localStorage.setItem("icu_cached_briefing", reply);
+    if (question && document.getElementById("customQuestion")) document.getElementById("customQuestion").value = "";
+  } catch (err) {
+    if (outEl) outEl.textContent = err.message;
+  }
+}
+
+async function generateWorkout() {
+  const targetDate = getDefaultWorkoutDate();
+  const goal = (document.getElementById("workoutGoal")?.value || "").trim();
+  const prompt = `Create a structured cycling workout in Intervals.icu workout builder syntax for ${targetDate}. Focus: ${goal || "4-minute climbing and aerobic endurance"}.
+Return ONLY JSON with keys "name" and "description". No markdown fences.`;
+  try {
+    let raw = await callGemini(prompt);
+    raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+    const parsed = JSON.parse(raw);
+    if (document.getElementById("workoutName")) document.getElementById("workoutName").value = parsed.name || "Gemini Workout";
+    if (document.getElementById("workoutDate")) document.getElementById("workoutDate").value = targetDate;
+    if (document.getElementById("workoutSteps")) document.getElementById("workoutSteps").value = parsed.description || "";
+    if (document.getElementById("workoutEditor")) document.getElementById("workoutEditor").style.display = "block";
+  } catch (err) {
+    showError("Workout generation failed: " + err.message);
+  }
+}
+
+async function pushWorkoutToIcu() {
+  const athleteId = localStorage.getItem("icu_athlete") || "i304327";
+  const icuKey = localStorage.getItem("icu_key");
+  const name = (document.getElementById("workoutName")?.value || "").trim();
+  const dateStr = document.getElementById("workoutDate")?.value || "";
+  const type = document.getElementById("workoutType")?.value || "Ride";
+  const description = (document.getElementById("workoutSteps")?.value || "").trim();
+  if (!icuKey || !name || !dateStr || !description) {
+    showError("Ensure API key, title, date, and workout steps are filled in.");
+    return;
+  }
+  try {
+    const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
+      method: "POST",
+      headers: { Authorization: "Basic " + btoa("API_KEY:" + icuKey), "Content-Type": "application/json" },
+      body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
+    });
+    if (!res.ok) throw new Error("Push HTTP " + res.status);
+    const statusEl = document.getElementById("pushStatus");
+    if (statusEl) statusEl.textContent = `Pushed "${name}" to ${dateStr} on Intervals.icu.`;
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+async function generatePostRideDebrief(forceRefresh = false) {
+  const metaEl = document.getElementById("postRideMeta");
+  const bodyEl = document.getElementById("postRideDebriefBody");
+  if (!metaEl || !bodyEl) return;
+  if (!cachedRides.length) {
+    bodyEl.textContent = "Sync rides to see your post-ride debrief.";
+    return;
+  }
+  const latest = cachedRides[0];
+  metaEl.textContent = `${latest.name} • ${latest.date} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}`;
+  const cacheKey = `icu_debrief_${latest.id}`;
+  if (!forceRefresh && localStorage.getItem(cacheKey)) {
+    bodyEl.textContent = localStorage.getItem(cacheKey);
+    return;
+  }
+  try {
+    const reply = await callGemini(`Write a plain-text post-ride debrief (no markdown asterisks) with Execution Verdict, Pacing Check, and Recovery & Next Step for: ${JSON.stringify(latest)}`);
+    localStorage.setItem(cacheKey, reply);
+    bodyEl.textContent = reply;
+  } catch (err) {
+    bodyEl.textContent = err.message;
+  }
+}
+
+function hydrateCachedData() {
+  try {
+    const w = localStorage.getItem("icu_cached_wellness");
+    const r = localStorage.getItem("icu_cached_rides");
+    const p = localStorage.getItem("icu_cached_pdc");
+    const fe = localStorage.getItem("icu_cached_future_events");
+    const b = localStorage.getItem("icu_cached_briefing");
+    const c = localStorage.getItem("icu_cached_climb");
+    const s = localStorage.getItem("icu_last_sync");
+    if (w) cachedWellness = JSON.parse(w);
+    if (r) cachedRides = JSON.parse(r);
+    if (p) cachedPdc = JSON.parse(p);
+    if (fe) cachedFutureEvents = JSON.parse(fe);
+    if (cachedWellness.length || cachedRides.length) {
+      selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+      renderDashboard();
+    }
+    if (b && document.getElementById("coachOutput")) document.getElementById("coachOutput").textContent = b;
+    if (c) {
+      const parsedC = JSON.parse(c);
+      if (document.getElementById("climbSummaryBox")) document.getElementById("climbSummaryBox").innerHTML = parsedC.pills || "";
+      if (document.getElementById("climbOutput")) document.getElementById("climbOutput").textContent = parsedC.text || "";
+      if (parsedC.plot) activeClimbPlot = parsedC.plot;
+    }
+    if (s && document.getElementById("statusText")) document.getElementById("statusText").textContent = `Cached ${s}`;
+  } catch (_) {}
+}
+
+function initApp() {
+  const athleteEl = document.getElementById("athleteIdInput");
+  const icuEl = document.getElementById("icuKeyInput");
+  const gemEl = document.getElementById("geminiKeyInput");
+  if (athleteEl) athleteEl.value = localStorage.getItem("icu_athlete") || "i304327";
+  if (icuEl) icuEl.value = localStorage.getItem("icu_key") || "";
+  if (gemEl) gemEl.value = localStorage.getItem("gemini_key") || "";
+  hydrateCachedData();
+  const workoutDateEl = document.getElementById("workoutDate");
+  if (workoutDateEl) workoutDateEl.value = getDefaultWorkoutDate();
+  setChartMode("load");
+
+  const trendCanvas = document.getElementById("trendCanvas");
+  if (trendCanvas && !trendCanvas.dataset.bound) {
+    trendCanvas.dataset.bound = "1";
+    trendCanvas.addEventListener("click", e => handleCanvasTouch(e.clientX));
+    trendCanvas.addEventListener("touchmove", e => e.touches.length && handleCanvasTouch(e.touches[0].clientX), { passive: true });
+  }
+
+  if (!localStorage.getItem("icu_key") || !localStorage.getItem("gemini_key")) {
+    document.getElementById("settingsPanel")?.classList.add("open");
+    const coachOut = document.getElementById("coachOutput");
+    if (coachOut && !localStorage.getItem("icu_cached_briefing")) {
+      coachOut.textContent = "Tap Keys above to enter your Intervals.icu and Gemini API keys.";
+    }
+  } else {
+    syncAll();
+  }
+}
+
+function bootDashboard() {
+  if (hasBooted) return;
+  hasBooted = true;
+  initApp();
+  generatePostRideDebrief(false);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootDashboard);
+} else {
+  bootDashboard();
+}
   const summaryBox = document.getElementById("climbSummaryBox");
   if (outEl) outEl.text
