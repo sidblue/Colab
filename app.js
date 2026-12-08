@@ -424,10 +424,10 @@ async function callGemini(promptText) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
   if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
 
-  const preferred = [
+ const preferred = [
+    "models/gemini-3.8-flash",
     "models/gemini-2.5-flash",
-    "models/gemini-2.5-flash-lite",
-    "models/gemini-2.0-flash"
+    "models/gemini-flash-latest"
   ];
 
   let lastErr = "No Gemini model responded.";
