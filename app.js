@@ -777,7 +777,11 @@ Rides: ${JSON.stringify(cachedRides)}`;
 async function generateWorkout() {
   const targetDate = getDefaultWorkoutDate();
   const goal = (document.getElementById("workoutGoal")?.value || "").trim();
-  const prompt = `Create a structured cycling workout in Intervals.icu workout builder syntax for ${targetDate}. Focus: ${goal || "4-minute climbing and aerobic endurance"}.
+  const prompt = `Create a structured cycling workout in Intervals.icu workout builder syntax for ${targetDate}.
+Focus: ${goal || "4-minute climbing and aerobic endurance"}.
+IMPORTANT STRUCTURE RULES:
+- Start with a 22-minute progressive warmup (e.g., 12m Z1-Z2 easy traffic roll-out + 6m Z2 steady + 4m progressive build with 2x30s spin-ups) so the rider clears urban traffic onto quiet roads before main intervals begin.
+- End with a 15-minute easy Z1-Z2 cooldown for riding back through traffic.
 Return ONLY JSON with keys "name" and "description". No markdown fences.`;
   try {
     let raw = await callGemini(prompt);
@@ -792,7 +796,6 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
     showError("Workout generation failed: " + err.message);
   }
 }
-
 async function pushWorkoutToIcu() {
   const athleteId = localStorage.getItem("icu_athlete") || "i304327";
   const icuKey = localStorage.getItem("icu_key");
