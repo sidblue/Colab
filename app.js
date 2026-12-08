@@ -21,6 +21,37 @@ const WEIGHT_PLAN = {
   goalKg: 78.0
 };
 
+function parseIsoDateParts(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || "").trim());
+  if (!m) return null;
+  return { year: m[1], month: m[2], day: m[3] };
+}
+
+function formatUkDate(dateStr) {
+  const parts = parseIsoDateParts(dateStr);
+  if (parts) return `${parts.day}/${parts.month}/${parts.year}`;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return String(dateStr || "");
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+function formatUkShortDate(dateStr) {
+  const parts = parseIsoDateParts(dateStr);
+  if (parts) return `${parts.day}/${parts.month}`;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return String(dateStr || "");
+  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" });
+}
+
+function formatUkLongDate(dateStr) {
+  const parts = parseIsoDateParts(dateStr);
+  const d = parts
+    ? new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)))
+    : new Date(dateStr);
+  if (isNaN(d.getTime())) return String(dateStr || "");
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
 function getTargetWeightForDate(dateStr) {
   const startMs = new Date(WEIGHT_PLAN.startDate + "T00:00:00Z").getTime();
   const goalMs = new Date(WEIGHT_PLAN.goalDate + "T00:00:00Z").getTime();
@@ -198,6 +229,7 @@ function drawTrendChart() {
 
   const sel = data[selectedIndex];
   const sx = xFor(selectedIndex);
+  const selShort = formatUkShortDate(sel.date);
 
   if (chartMode === "load") {
     const vals = [];
@@ -237,7 +269,7 @@ function drawTrendChart() {
     ctx.lineTo(sx, pad.top + plotH);
     ctx.stroke();
     if (readout) {
-      readout.textContent = `${sel.date.slice(5)} • CTL ${sel.ctl != null ? Math.round(sel.ctl) : "--"} | ATL ${sel.atl != null ? Math.round(sel.atl) : "--"} | TSB ${sel.tsb != null ? (sel.tsb > 0 ? "+" + sel.tsb : sel.tsb) : "--"}`;
+      readout.textContent = `${selShort} • CTL ${sel.ctl != null ? Math.round(sel.ctl) : "--"} | ATL ${sel.atl != null ? Math.round(sel.atl) : "--"} | TSB ${sel.tsb != null ? (sel.tsb > 0 ? "+" + sel.tsb : sel.tsb) : "--"}`;
     }
   } else if (chartMode === "sleep") {
     const yFor = drawGrid(0, 10, 1);
@@ -257,7 +289,7 @@ function drawTrendChart() {
       ctx.fillStyle = i === selectedIndex ? "#ffffff" : (d.sleepHours >= 7.2 ? "#60a5fa" : "#f59e0b");
       ctx.fillRect(x - bw / 2, y, bw, pad.top + plotH - y);
     });
-    if (readout) readout.textContent = `${sel.date.slice(5)}: ${sel.sleepSecs != null ? formatSleep(sel.sleepSecs) : "no log"}`;
+    if (readout) readout.textContent = `${selShort}: ${sel.sleepSecs != null ? formatSleep(sel.sleepSecs) : "no log"}`;
   } else if (chartMode === "weight") {
     const pts = data.map((d, i) => ({ i, v: d.weight })).filter(p => p.v != null);
     const targets = data.map(d => getTargetWeightForDate(d.date));
@@ -287,8 +319,8 @@ function drawTrendChart() {
     const selTarget = getTargetWeightForDate(sel.date);
     if (readout) {
       readout.textContent = sel.weight != null
-        ? `${sel.date.slice(5)}: ${Number(sel.weight).toFixed(1)} kg (Target ${selTarget.toFixed(1)} kg)`
-        : `${sel.date.slice(5)}: no log (Target ${selTarget.toFixed(1)} kg)`;
+        ? `${selShort}: ${Number(sel.weight).toFixed(1)} kg (Target ${selTarget.toFixed(1)} kg)`
+        : `${selShort}: no log (Target ${selTarget.toFixed(1)} kg)`;
     }
   } else {
     const cfg = chartMode === "hrv"
@@ -325,14 +357,14 @@ function drawTrendChart() {
       ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2);
       ctx.fill();
     });
-    if (readout) readout.textContent = `${sel.date.slice(5)}: ${sel[cfg.k] != null ? Math.round(sel[cfg.k]) + " " + cfg.unit : "no log"}`;
+    if (readout) readout.textContent = `${selShort}: ${sel[cfg.k] != null ? Math.round(sel[cfg.k]) + " " + cfg.unit : "no log"}`;
   }
 
   ctx.fillStyle = "#94a3b8";
   ctx.font = "10px -apple-system,sans-serif";
   ctx.textAlign = "center";
   [...new Set(n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, n - 1])].forEach(idx => {
-    ctx.fillText(data[idx].date.slice(5), xFor(idx), H - 5);
+    ctx.fillText(formatUkShortDate(data[idx].date), xFor(idx), H - 5);
   });
 }
 
@@ -531,7 +563,7 @@ function extractClimbsFromStreams(streamsArr, rideMeta) {
       altTrace
     };
   });
-  return { ride: rideMeta.name, date: rideMeta.date, climbs };
+  return { ride: rideMeta.name, date: formatUkDate(rideMeta.date), climbs };
 }
 
 async function analyzeLatestClimb(rideIdx) {
@@ -563,7 +595,7 @@ async function analyzeLatestClimb(rideIdx) {
       drawClimbCanvas([], []);
       if (summaryBox) summaryBox.innerHTML = `<div class="climb-pill">${report.note || "No climbs detected."}</div>`;
     }
-    const reply = await callGemini(`Critique climb pacing briefly in plain text (no markdown asterisks):\n${JSON.stringify(report)}`);
+    const reply = await callGemini(`Critique climb pacing briefly in plain text (no markdown asterisks) and use UK date format (DD/MM/YYYY):\n${JSON.stringify(report)}`);
     if (outEl) outEl.textContent = reply;
     localStorage.setItem("icu_cached_climb", JSON.stringify({ pills: summaryBox?.innerHTML || "", text: reply, plot: activeClimbPlot }));
   } catch (err) {
@@ -613,8 +645,8 @@ async function syncAll(forceBrief = false) {
       ctl: w.ctl,
       atl: w.atl,
       tsb: (w.ctl != null && w.atl != null) ? Number((w.ctl - w.atl).toFixed(1)) : null,
-      restingHR: w.restingHR,
-      hrv: w.hrv,
+      restingHR: w.restingHR ?? w.restingHr ?? w.minRestingHR ?? null,
+      hrv: w.hrv ?? w.hrvRMSSD ?? w.hrvSDNN ?? null,
       sleepSecs: w.sleepSecs,
       sleepHours: w.sleepSecs != null ? Number((w.sleepSecs / 3600).toFixed(2)) : null,
       weight: w.weight
@@ -662,7 +694,7 @@ async function syncAll(forceBrief = false) {
     if (workoutDateEl) workoutDateEl.value = getDefaultWorkoutDate();
 
     renderDashboard();
-    if (statusEl) statusEl.textContent = `Synced ${newestStr}`;
+    if (statusEl) statusEl.textContent = `Synced ${formatUkDate(newestStr)}`;
     await runGemini(forceBrief);
     await generatePostRideDebrief(false);
   } catch (err) {
@@ -690,19 +722,19 @@ function renderDashboard() {
 
   const sleep = latestMetric(cachedWellness, "sleepSecs");
   if (document.getElementById("sleepVal")) document.getElementById("sleepVal").textContent = sleep ? formatSleep(sleep.val) : "--";
-  if (document.getElementById("sleepTag")) document.getElementById("sleepTag").textContent = sleep && sleep.date !== todayStr ? sleep.date.slice(5) : "last night";
+  if (document.getElementById("sleepTag")) document.getElementById("sleepTag").textContent = sleep && sleep.date !== todayStr ? formatUkShortDate(sleep.date) : "last night";
 
   const hrv = latestMetric(cachedWellness, "hrv");
   if (document.getElementById("hrvVal")) document.getElementById("hrvVal").textContent = hrv ? Math.round(hrv.val) : "--";
-  if (document.getElementById("hrvTag")) document.getElementById("hrvTag").textContent = hrv && hrv.date !== todayStr ? `ms (${hrv.date.slice(5)})` : "ms";
+  if (document.getElementById("hrvTag")) document.getElementById("hrvTag").textContent = hrv && hrv.date !== todayStr ? `ms (${formatUkShortDate(hrv.date)})` : "ms";
 
   const rhr = latestMetric(cachedWellness, "restingHR");
   if (document.getElementById("rhrVal")) document.getElementById("rhrVal").textContent = rhr ? Math.round(rhr.val) : "--";
-  if (document.getElementById("rhrTag")) document.getElementById("rhrTag").textContent = rhr && rhr.date !== todayStr ? `bpm (${rhr.date.slice(5)})` : "bpm";
+  if (document.getElementById("rhrTag")) document.getElementById("rhrTag").textContent = rhr && rhr.date !== todayStr ? `bpm (${formatUkShortDate(rhr.date)})` : "bpm";
 
   const weight = latestMetric(cachedWellness, "weight");
   if (document.getElementById("weightVal")) document.getElementById("weightVal").textContent = weight ? Number(weight.val).toFixed(1) : "--";
-  if (document.getElementById("weightTag")) document.getElementById("weightTag").textContent = weight && weight.date !== todayStr ? `kg (${weight.date.slice(5)})` : "kg";
+  if (document.getElementById("weightTag")) document.getElementById("weightTag").textContent = weight && weight.date !== todayStr ? `kg (${formatUkShortDate(weight.date)})` : "kg";
 
   drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
   drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
@@ -723,7 +755,7 @@ function renderDashboard() {
       ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
       : "";
     return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
-      <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${r.date} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m${stravaBtn}</div></div>
+      <div><div style="font-weight:600; color:var(--text);">${r.name}</div><div class="sub">${formatUkDate(r.date)} &bull; ${r.km} km &bull; ${r.min} min &bull; ${r.elevM}m${stravaBtn}</div></div>
       <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? r.np + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + r.load : "Tap for climbs"}</div></div>
     </div>`;
   }).join("");
@@ -734,6 +766,8 @@ async function runGemini(forceRefresh = false) {
   const outEl = document.getElementById("coachOutput");
   const question = (document.getElementById("customQuestion")?.value || "").trim();
   const todayStr = new Date().toISOString().slice(0, 10);
+  const todayUk = formatUkLongDate(todayStr);
+  const goalUk = formatUkLongDate(WEIGHT_PLAN.goalDate);
   const cachedBrief = localStorage.getItem("icu_cached_briefing");
   const cachedDate = localStorage.getItem("icu_briefing_date");
 
@@ -747,9 +781,9 @@ async function runGemini(forceRefresh = false) {
 
   if (question) isAskingCoach = true;
   if (outEl) outEl.textContent = "Analyzing telemetry with Gemini...";
-  const prompt = `You are an endurance cycling coach. Today is ${todayStr}.
-${question ? "Question: " + question : "Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by 2027-04-26, and today's/tomorrow's session."}
-Keep formatting plain with no markdown asterisks.
+  const prompt = `You are an endurance cycling coach. Today is ${todayUk}.
+${question ? "Question: " + question : `Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by ${goalUk}, and today's/tomorrow's session.`}
+Use UK date format (DD/MM/YYYY or DD MMM YYYY) whenever referencing dates, and keep formatting plain with no markdown asterisks.
 Wellness: ${JSON.stringify(cachedWellness.slice(-14))}
 Power Curve: ${JSON.stringify(cachedPdc)}
 Rides: ${JSON.stringify(cachedRides)}`;
@@ -776,8 +810,9 @@ Rides: ${JSON.stringify(cachedRides)}`;
 
 async function generateWorkout() {
   const targetDate = getDefaultWorkoutDate();
+  const targetUk = formatUkLongDate(targetDate);
   const goal = (document.getElementById("workoutGoal")?.value || "").trim();
-  const prompt = `Create a structured cycling workout in Intervals.icu workout builder syntax for ${targetDate}.
+  const prompt = `Create a structured cycling workout in Intervals.icu workout builder syntax for ${targetUk} (API date: ${targetDate}).
 Focus: ${goal || "4-minute climbing and aerobic endurance"}.
 IMPORTANT STRUCTURE RULES:
 - Start with a 22-minute progressive warmup (e.g., 12m Z1-Z2 easy traffic roll-out + 6m Z2 steady + 4m progressive build with 2x30s spin-ups) so the rider clears urban traffic onto quiet roads before main intervals begin.
@@ -796,6 +831,7 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
     showError("Workout generation failed: " + err.message);
   }
 }
+
 async function pushWorkoutToIcu() {
   const athleteId = localStorage.getItem("icu_athlete") || "i304327";
   const icuKey = localStorage.getItem("icu_key");
@@ -816,7 +852,7 @@ async function pushWorkoutToIcu() {
     if (!res.ok) throw new Error("Push HTTP " + res.status);
     showError("");
     const statusEl = document.getElementById("pushStatus");
-    if (statusEl) statusEl.textContent = `Pushed "${name}" to ${dateStr} on Intervals.icu.`;
+    if (statusEl) statusEl.textContent = `Pushed "${name}" to ${formatUkDate(dateStr)} on Intervals.icu.`;
   } catch (err) {
     showError(err.message);
   }
@@ -831,7 +867,7 @@ async function generatePostRideDebrief(forceRefresh = false) {
     return;
   }
   const latest = cachedRides[0];
-  metaEl.textContent = `${latest.name} • ${latest.date} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}`;
+  metaEl.textContent = `${latest.name} • ${formatUkDate(latest.date)} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}`;
   const cacheKey = `icu_debrief_${latest.id}`;
   const cachedText = localStorage.getItem(cacheKey);
   if (!forceRefresh && cachedText) {
@@ -839,7 +875,7 @@ async function generatePostRideDebrief(forceRefresh = false) {
     return;
   }
   try {
-    const reply = await callGemini(`Write a plain-text post-ride debrief (no markdown asterisks) with Execution Verdict, Pacing Check, and Recovery & Next Step for: ${JSON.stringify(latest)}`);
+    const reply = await callGemini(`Write a plain-text post-ride debrief (no markdown asterisks, UK date format DD/MM/YYYY) with Execution Verdict, Pacing Check, and Recovery & Next Step for: ${JSON.stringify({ ...latest, date: formatUkDate(latest.date) })}`);
     localStorage.setItem(cacheKey, reply);
     bodyEl.textContent = reply;
   } catch (err) {
@@ -871,7 +907,7 @@ function hydrateCachedData() {
       if (document.getElementById("climbOutput")) document.getElementById("climbOutput").textContent = parsedC.text || "";
       if (parsedC.plot) activeClimbPlot = parsedC.plot;
     }
-    if (s && document.getElementById("statusText")) document.getElementById("statusText").textContent = `Cached ${s}`;
+    if (s && document.getElementById("statusText")) document.getElementById("statusText").textContent = `Cached ${formatUkDate(s)}`;
   } catch (_) {}
 }
 
