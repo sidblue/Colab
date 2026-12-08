@@ -459,36 +459,44 @@ async function callGemini(promptText) {
 
   const preferred = [
     "models/gemini-3.8-flash",
-    "models/gemini-3.5-flash-lite"
+    "models/gemini-3.5-flash-lite",
+    "models/gemini-flash-latest"
   ];
 
   let lastErr = "No Gemini model responded.";
   for (const m of preferred) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${geminiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] }),
-          signal: controller.signal
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] }),
+            signal: controller.signal
+          }
+        );
+        clearTimeout(timer);
+        if (res.ok) {
+          const d = await res.json();
+          const text = d.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) return text;
+        } else {
+          const e = await res.json().catch(() => ({}));
+          const shortName = m.replace("models/", "");
+          lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
+          if (res.status === 503 && attempt === 0) {
+            await new Promise(r => setTimeout(r, 1500));
+            continue;
+          }
         }
-      );
-      clearTimeout(timer);
-      if (res.ok) {
-        const d = await res.json();
-        const text = d.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) return text;
-      } else {
-        const e = await res.json().catch(() => ({}));
-        const shortName = m.replace("models/", "");
-        lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err.name === "AbortError" ? `Timed out waiting for ${m.replace("models/", "")}` : err.message;
       }
-    } catch (err) {
-      clearTimeout(timer);
-      lastErr = err.name === "AbortError" ? `Timed out waiting for ${m.replace("models/", "")}` : err.message;
+      break;
     }
   }
   throw new Error(lastErr);
