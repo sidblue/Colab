@@ -49,7 +49,7 @@ function saveKeys() {
   localStorage.setItem("icu_key", (document.getElementById("icuKeyInput")?.value || "").trim());
   localStorage.setItem("gemini_key", (document.getElementById("geminiKeyInput")?.value || "").trim());
   document.getElementById("settingsPanel")?.classList.remove("open");
-  syncAll();
+  syncAll(true);
 }
 
 function latestMetric(arr, field) {
@@ -81,7 +81,7 @@ function switchCoachTab(tab) {
 }
 
 function refreshActiveCoach() {
-  if (activeCoachTab === "brief") runGemini();
+  if (activeCoachTab === "brief") runGemini(true);
   else analyzeLatestClimb(activeClimbRideIdx);
 }
 
@@ -426,8 +426,8 @@ async function callGemini(promptText) {
 
   const preferred = [
     "models/gemini-2.5-flash",
-    "models/gemini-2.0-flash",
-    "models/gemini-flash-latest"
+    "models/gemini-2.5-flash-lite",
+    "models/gemini-2.0-flash"
   ];
 
   let lastErr = "No Gemini model responded.";
@@ -451,7 +451,12 @@ async function callGemini(promptText) {
         if (text) return text;
       } else {
         const e = await res.json().catch(() => ({}));
-        lastErr = `Gemini HTTP ${res.status} (${m.replace("models/", "")}): ${e.error?.message || res.statusText}`;
+        const shortName = m.replace("models/", "");
+        if (res.status === 429) {
+          lastErr = `Daily free quota reached on ${shortName}. Try again tomorrow or add billing in Google AI Studio.`;
+        } else {
+          lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
+        }
       }
     } catch (err) {
       clearTimeout(timer);
@@ -570,7 +575,7 @@ async function analyzeLatestClimb(rideIdx) {
   }
 }
 
-async function syncAll() {
+async function syncAll(forceBrief = false) {
   const athleteId = localStorage.getItem("icu_athlete") || "i304327";
   const icuKey = localStorage.getItem("icu_key");
   if (!icuKey) {
@@ -662,7 +667,7 @@ async function syncAll() {
 
     renderDashboard();
     if (statusEl) statusEl.textContent = `Synced ${newestStr}`;
-    await runGemini();
+    await runGemini(forceBrief);
     await generatePostRideDebrief(false);
   } catch (err) {
     showError(err.message);
@@ -728,12 +733,20 @@ function renderDashboard() {
   }).join("");
 }
 
-async function runGemini() {
+async function runGemini(forceRefresh = false) {
   switchCoachTab("brief");
   const outEl = document.getElementById("coachOutput");
   const question = (document.getElementById("customQuestion")?.value || "").trim();
-  if (outEl) outEl.textContent = "Analyzing telemetry with Gemini...";
   const todayStr = new Date().toISOString().slice(0, 10);
+  const cachedBrief = localStorage.getItem("icu_cached_briefing");
+  const cachedDate = localStorage.getItem("icu_briefing_date");
+
+  if (!question && !forceRefresh && cachedBrief && cachedDate === todayStr) {
+    if (outEl) outEl.textContent = cachedBrief;
+    return;
+  }
+
+  if (outEl) outEl.textContent = "Analyzing telemetry with Gemini...";
   const prompt = `You are an endurance cycling coach. Today is ${todayStr}.
 ${question ? "Question: " + question : "Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by 2027-04-26, and today's/tomorrow's session."}
 Keep formatting plain with no markdown asterisks.
@@ -743,10 +756,18 @@ Rides: ${JSON.stringify(cachedRides)}`;
   try {
     const reply = await callGemini(prompt);
     if (outEl) outEl.textContent = reply;
-    if (!question) localStorage.setItem("icu_cached_briefing", reply);
+    if (!question) {
+      localStorage.setItem("icu_cached_briefing", reply);
+      localStorage.setItem("icu_briefing_date", todayStr);
+    }
     if (question && document.getElementById("customQuestion")) document.getElementById("customQuestion").value = "";
   } catch (err) {
-    if (outEl) outEl.textContent = err.message;
+    if (!question && cachedBrief) {
+      if (outEl) outEl.textContent = cachedBrief;
+      showError(err.message);
+    } else if (outEl) {
+      outEl.textContent = err.message;
+    }
   }
 }
 
@@ -871,7 +892,7 @@ function initApp() {
       coachOut.textContent = "Tap Keys above to enter your Intervals.icu and Gemini API keys.";
     }
   } else {
-    syncAll();
+    syncAll(false);
   }
 }
 
