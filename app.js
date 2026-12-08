@@ -14,12 +14,79 @@ let pdcStatusMsg = "";
 let hasBooted = false;
 let isAskingCoach = false;
 let showMallorcaPlan = true;
+let showNutritionPlan = true;
+let nutritionDayMode = "baseline"; // "baseline" | "hard"
 
 const WEIGHT_PLAN = {
   startDate: "2026-12-07",
   startKg: 85.5,
   goalDate: "2027-04-26",
   goalKg: 78.0
+};
+
+const PERIODIZED_NUTRITION = {
+  proteinMinGPerKg: 2.0,
+  proteinMaxGPerKg: 2.4,
+  modes: {
+    baseline: {
+      label: "Baseline / Recovery Day",
+      badgeColor: "var(--accent)",
+      carbsGPerKg: [3.0, 4.0],
+      fatGPerKg: 0.9,
+      focus: "Steady protein-forward meals with controlled carbs to support fat loss toward 78.0 kg without power loss.",
+      meals: [
+        {
+          slot: "Breakfast (10m)",
+          title: "Apple & Mixed Berry Overnight Oats",
+          detail: "Rolled oats, milk/plant milk, chia seeds, diced apple & berries (~430 kcal • 20g P)"
+        },
+        {
+          slot: "Lunch (5–12m)",
+          title: "Herbed Chicken & Avocado Wrap",
+          detail: "Pre-cooked chicken strips, sliced avocado, greens & tomatoes in high-fiber wrap (~450 kcal • 36g P)"
+        },
+        {
+          slot: "Dinner (15m)",
+          title: "Spinach & Turmeric Tofu Scramble (or Lean Protein + Veg)",
+          detail: "Crisp tofu scramble with wilted spinach, or herb-crusted chicken tenders & roasted asparagus (~410–490 kcal • 28–44g P)"
+        }
+      ],
+      checklist: [
+        "Hit daily protein target (2.0–2.4 g/kg) across 3–4 meals",
+        "Keep dinner starch moderate (no extra ride-fuel add-ons)",
+        "Hydrate with electrolytes + 7.5h sleep target"
+      ]
+    },
+    hard: {
+      label: "Hard Ride / Climb Day",
+      badgeColor: "var(--amber)",
+      carbsGPerKg: [5.0, 6.5],
+      fatGPerKg: 0.8,
+      focus: "Keep your steady baseline, then layer fast-digesting carbs 60–90m pre-ride, on the bike, and post-session.",
+      meals: [
+        {
+          slot: "Pre-Ride Boost (60–90m before)",
+          title: "Overnight Oats + Banana & Honey Drizzle",
+          detail: "Add 1 ripe banana + 1 tbsp honey/maple syrup (or extra sourdough toast with tofu scramble) for +40–50g fast carbs"
+        },
+        {
+          slot: "On-Bike Fuel (4m Climbs / Intervals)",
+          title: "45–60g Carbs/hr + Electrolytes",
+          detail: "Mix maltodextrin/sugar + sodium in bottles or energy chews/gels to protect 4-min repeat power"
+        },
+        {
+          slot: "Post-Ride Recovery (15m)",
+          title: "Sheet-Pan Salmon, Potatoes & Asparagus (or Quinoa Bowl)",
+          detail: "Larger potato or microwave quinoa portion with salmon/chicken (~560–580 kcal • 38–40g P) to replenish glycogen"
+        }
+      ],
+      checklist: [
+        "Top up pre-ride carbs 60–90 min before rolling out",
+        "Take 45–60g carbs/hr during threshold or climbing efforts",
+        "Anchor recovery meal with 35–40g protein + starch within 60m"
+      ]
+    }
+  }
 };
 
 const POWER_ZONES = [
@@ -136,6 +203,100 @@ const MALLORCA_5DAY_PLAN = [
     ]
   }
 ];
+
+function getNutritionChecklistState() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  try {
+    const saved = JSON.parse(localStorage.getItem("icu_nutrition_checks") || "{}");
+    return saved.date === todayStr ? (saved.checks || {}) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function toggleNutritionCheck(idx) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const key = `${nutritionDayMode}_${idx}`;
+  const checks = getNutritionChecklistState();
+  checks[key] = !checks[key];
+  localStorage.setItem("icu_nutrition_checks", JSON.stringify({ date: todayStr, checks }));
+  renderNutritionPlanCard();
+}
+
+function setNutritionDayMode(mode) {
+  nutritionDayMode = mode === "hard" ? "hard" : "baseline";
+  renderNutritionPlanCard();
+}
+
+function toggleNutritionPlanCollapse() {
+  showNutritionPlan = !showNutritionPlan;
+  renderNutritionPlanCard();
+}
+
+function renderNutritionPlanCard() {
+  const host = document.getElementById("nutritionPlanCard");
+  if (!host) return;
+
+  const latestW = latestMetric(cachedWellness, "weight");
+  const currentKg = latestW ? Number(latestW.val) : WEIGHT_PLAN.startKg;
+  const modeCfg = PERIODIZED_NUTRITION.modes[nutritionDayMode];
+  const checks = getNutritionChecklistState();
+
+  const protMin = Math.round(currentKg * PERIODIZED_NUTRITION.proteinMinGPerKg);
+  const protMax = Math.round(currentKg * PERIODIZED_NUTRITION.proteinMaxGPerKg);
+  const carbMin = Math.round(currentKg * modeCfg.carbsGPerKg[0]);
+  const carbMax = Math.round(currentKg * modeCfg.carbsGPerKg[1]);
+  const fatG = Math.round(currentKg * modeCfg.fatGPerKg);
+
+  host.innerHTML = `<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:${showNutritionPlan ? "8px" : "0"};">
+      <div>
+        <div class="kpi-label">Periodized Fueling Plan</div>
+        <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">
+          ${currentKg.toFixed(1)} kg &bull; Protein ${protMin}–${protMax}g &bull; Carbs ${carbMin}–${carbMax}g
+        </div>
+      </div>
+      <button class="secondary" onclick="toggleNutritionPlanCollapse()" style="padding:4px 8px; font-size:11px; flex-shrink:0;">
+        ${showNutritionPlan ? "Hide" : "Show"}
+      </button>
+    </div>
+
+    ${showNutritionPlan ? `
+      <div class="tab-bar" style="margin-bottom:8px;">
+        <button class="tab-btn ${nutritionDayMode === "baseline" ? "active" : ""}" onclick="setNutritionDayMode('baseline')">Baseline Day</button>
+        <button class="tab-btn ${nutritionDayMode === "hard" ? "active" : ""}" onclick="setNutritionDayMode('hard')">Hard Ride / Climb</button>
+      </div>
+
+      <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <span style="font-size:11px; font-weight:700; color:${modeCfg.badgeColor};">${modeCfg.label}</span>
+          <span class="sub">Fat ~${fatG}g/day</span>
+        </div>
+        <div class="sub" style="color:var(--text);">${modeCfg.focus}</div>
+      </div>
+
+      <div style="display:grid; gap:6px; margin-bottom:8px;">
+        ${modeCfg.meals.map(m => `
+          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 10px;">
+            <div style="font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase;">${m.slot}</div>
+            <div style="font-size:12px; font-weight:700; color:var(--text); margin-top:1px;">${m.title}</div>
+            <div class="sub" style="margin-top:2px;">${m.detail}</div>
+          </div>
+        `).join("")}
+      </div>
+
+      <div style="display:grid; gap:5px;">
+        ${modeCfg.checklist.map((item, idx) => {
+          const isChecked = !!checks[`${nutritionDayMode}_${idx}`];
+          return `<label style="display:flex; align-items:flex-start; gap:7px; margin:0; cursor:pointer; font-size:11px; color:var(--text); background:#0f172a; border:1px solid ${isChecked ? "var(--green)" : "var(--border)"}; border-radius:6px; padding:6px 8px;">
+            <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleNutritionCheck(${idx})" style="width:auto; margin:2px 0 0 0;" />
+            <span style="${isChecked ? "text-decoration:line-through; opacity:0.65;" : ""}">${item}</span>
+          </label>`;
+        }).join("")}
+      </div>
+    ` : ""}
+  </div>`;
+}
 
 function getAthleteFtp() {
   const saved = Number(localStorage.getItem("icu_ftp"));
@@ -1409,6 +1570,7 @@ function renderDashboard() {
   drawTrendChart();
   if (typeof drawPdcChart === "function") drawPdcChart();
   renderMallorcaPlanCard();
+  renderNutritionPlanCard();
 
   const listEl = document.getElementById("ridesList");
   if (!listEl) return;
@@ -1620,6 +1782,7 @@ function initApp() {
   if (gemEl) gemEl.value = localStorage.getItem("gemini_key") || "";
   hydrateCachedData();
   renderMallorcaPlanCard();
+  renderNutritionPlanCard();
   const workoutDateEl = document.getElementById("workoutDate");
   if (workoutDateEl) workoutDateEl.value = getDefaultWorkoutDate();
   setChartMode("load");
