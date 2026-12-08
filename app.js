@@ -540,13 +540,6 @@ async function analyzeLatestClimb(rideIdx) {
   const target = cachedRides[activeClimbRideIdx];
   const icuKey = localStorage.getItem("icu_key");
   const outEl = document.getElementById("climbOutput");
-  async function analyzeLatestClimb(rideIdx) {
-  if (!cachedRides.length) { showError("Sync rides first to inspect climb streams."); return; }
-  activeClimbRideIdx = rideIdx != null ? rideIdx : cachedRides.length - 1;
-  switchCoachTab("climb");
-  const target = cachedRides[activeClimbRideIdx];
-  const icuKey = localStorage.getItem("icu_key");
-  const outEl = document.getElementById("climbOutput");
   const summaryBox = document.getElementById("climbSummaryBox");
   if (outEl) outEl.textContent = `Fetching stream for "${target.name}"...`;
   try {
@@ -894,5 +887,3 @@ if (document.readyState === "loading") {
 } else {
   bootDashboard();
 }
-  const summaryBox = document.getElementById("climbSummaryBox");
-  if (outEl) outEl.text
