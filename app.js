@@ -22,6 +22,16 @@ const WEIGHT_PLAN = {
   goalKg: 78.0
 };
 
+const POWER_ZONES = [
+  { key: "Z1", name: "Active Recovery", minPct: 0.0,  maxPct: 0.55, color: "#64748b" },
+  { key: "Z2", name: "Endurance",         minPct: 0.55, maxPct: 0.75, color: "#38bdf8" },
+  { key: "Z3", name: "Tempo",             minPct: 0.75, maxPct: 0.90, color: "#22c55e" },
+  { key: "Z4", name: "Threshold",         minPct: 0.90, maxPct: 1.05, color: "#f59e0b" },
+  { key: "Z5", name: "VO2 Max",           minPct: 1.05, maxPct: 1.20, color: "#f97316" },
+  { key: "Z6", name: "Anaerobic",         minPct: 1.20, maxPct: 1.50, color: "#ec4899" },
+  { key: "Z7", name: "Neuromuscular",     minPct: 1.50, maxPct: Infinity, color: "#a78bfa" }
+];
+
 const MALLORCA_5DAY_PLAN = [
   {
     id: "day1",
@@ -126,6 +136,187 @@ const MALLORCA_5DAY_PLAN = [
     ]
   }
 ];
+
+function getAthleteFtp() {
+  const saved = Number(localStorage.getItem("icu_ftp"));
+  if (saved > 50) return saved;
+  const est = cachedPdc?.ftp || cachedPdc?.eFtp;
+  return est && est > 50 ? Math.round(est) : 280;
+}
+
+function formatDurationShort(secs) {
+  const s = Math.max(0, Math.round(secs || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (m >= 60) {
+    const h = Math.floor(m / 60);
+    const rm = m % 60;
+    return `${h}h${String(rm).padStart(2, "0")}`;
+  }
+  return m > 0 ? `${m}m${rem > 0 ? rem + "s" : ""}` : `${rem}s`;
+}
+
+function computePowerZoneDistribution(streamsArr, ftp) {
+  const byType = {};
+  (streamsArr || []).forEach(s => {
+    if (s.type && Array.isArray(s.data)) byType[s.type] = s.data;
+  });
+  const watts = byType.watts || byType.fixed_watts || [];
+  if (!watts.length) return null;
+
+  const time = byType.time || [];
+  const buckets = POWER_ZONES.map(z => ({ ...z, secs: 0 }));
+  let totalSecs = 0;
+
+  for (let i = 0; i < watts.length; i++) {
+    const w = Number(watts[i]);
+    if (!Number.isFinite(w) || w < 0) continue;
+
+    let dt = 1;
+    if (time.length > i && i > 0 && time[i] > time[i - 1]) {
+      dt = Math.min(10, time[i] - time[i - 1]);
+    } else if (time.length > i + 1 && time[i + 1] > time[i]) {
+      dt = Math.min(10, time[i + 1] - time[i]);
+    }
+
+    const pct = w / ftp;
+    let zIdx = buckets.length - 1;
+    for (let j = 0; j < buckets.length - 1; j++) {
+      if (pct >= buckets[j].minPct && pct < buckets[j].maxPct) {
+        zIdx = j;
+        break;
+      }
+    }
+    buckets[zIdx].secs += dt;
+    totalSecs += dt;
+  }
+
+  if (!totalSecs) return null;
+
+  return {
+    ftp,
+    totalSecs,
+    zones: buckets.map(b => ({
+      ...b,
+      pctTime: Number(((b.secs / totalSecs) * 100).toFixed(1)),
+      minW: Math.round(b.minPct * ftp),
+      maxW: Number.isFinite(b.maxPct) ? Math.round(b.maxPct * ftp) : null
+    }))
+  };
+}
+
+function drawPowerZonesChart(zoneData) {
+  const wrap = document.getElementById("postRideZoneWrap");
+  const canvas = document.getElementById("postRideZoneCanvas");
+  if (!wrap || !canvas || !zoneData?.zones?.length) {
+    if (wrap) wrap.style.display = "none";
+    return;
+  }
+  wrap.style.display = "block";
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const W = rect.width;
+  const H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const zones = zoneData.zones;
+  const maxPct = Math.max(25, ...zones.map(z => z.pctTime));
+  const pad = { top: 10, right: 56, bottom: 10, left: 32 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+  const rowH = plotH / zones.length;
+  const barH = Math.max(8, rowH - 4);
+
+  ctx.font = "10px -apple-system,sans-serif";
+  ctx.textBaseline = "middle";
+
+  zones.forEach((z, idx) => {
+    const yCenter = pad.top + idx * rowH + rowH / 2;
+    const barY = yCenter - barH / 2;
+    const barW = Math.max(2, (z.pctTime / maxPct) * plotW);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.textAlign = "right";
+    ctx.fillText(z.key, pad.left - 6, yCenter);
+
+    ctx.fillStyle = "rgba(30,41,59,0.65)";
+    ctx.fillRect(pad.left, barY, plotW, barH);
+
+    ctx.fillStyle = z.color;
+    ctx.fillRect(pad.left, barY, barW, barH);
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.textAlign = "left";
+    ctx.fillText(`${z.pctTime}% (${formatDurationShort(z.secs)})`, pad.left + plotW + 6, yCenter);
+  });
+}
+
+async function renderLastRidePowerZones(ride, forceRefresh = false) {
+  const sumEl = document.getElementById("postRideZoneSummary");
+  const wrap = document.getElementById("postRideZoneWrap");
+  if (!ride?.id) {
+    if (sumEl) sumEl.textContent = "";
+    if (wrap) wrap.style.display = "none";
+    return;
+  }
+
+  const ftp = getAthleteFtp();
+  const cacheKey = `icu_pzones_${ride.id}_${ftp}`;
+  if (!forceRefresh) {
+    const cachedJson = localStorage.getItem(cacheKey);
+    if (cachedJson) {
+      try {
+        const parsed = JSON.parse(cachedJson);
+        drawPowerZonesChart(parsed);
+        if (sumEl) {
+          const topZones = parsed.zones
+            .filter(z => z.secs >= 15)
+            .map(z => `${z.key} ${z.pctTime}%`)
+            .join(" • ");
+          sumEl.innerHTML = `<strong>Power Zones (FTP ${ftp}W):</strong> ${topZones || "Minimal time in zones"}`;
+        }
+        return;
+      } catch (_) {}
+    }
+  }
+
+  const icuKey = localStorage.getItem("icu_key");
+  if (!icuKey) return;
+
+  try {
+    const res = await fetch(
+      `https://intervals.icu/api/v1/activity/${ride.id}/streams.json?types=time,watts`,
+      { headers: { Authorization: "Basic " + btoa("API_KEY:" + icuKey) } }
+    );
+    if (!res.ok) throw new Error("Streams HTTP " + res.status);
+    const zoneData = computePowerZoneDistribution(await res.json(), ftp);
+    if (!zoneData) {
+      if (sumEl) sumEl.textContent = "No power stream available for this ride.";
+      if (wrap) wrap.style.display = "none";
+      return;
+    }
+
+    localStorage.setItem(cacheKey, JSON.stringify(zoneData));
+    drawPowerZonesChart(zoneData);
+    if (sumEl) {
+      const topZones = zoneData.zones
+        .filter(z => z.secs >= 15)
+        .map(z => `${z.key} ${z.pctTime}%`)
+        .join(" • ");
+      sumEl.innerHTML = `<strong>Power Zones (FTP ${ftp}W):</strong> ${topZones || "Minimal time in zones"}`;
+    }
+  } catch (_) {
+    if (sumEl) sumEl.textContent = "";
+    if (wrap) wrap.style.display = "none";
+  }
+}
 
 function getCompletedPlanDays() {
   try {
@@ -909,6 +1100,13 @@ window.addEventListener("resize", () => {
   drawTrendChart();
   if (typeof drawPdcChart === "function") drawPdcChart();
   if (activeClimbPlot && activeCoachTab === "climb") drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt);
+  const latestDebriefRide = cachedRides[0];
+  if (latestDebriefRide) {
+    const savedZones = localStorage.getItem(`icu_pzones_${latestDebriefRide.id}_${getAthleteFtp()}`);
+    if (savedZones) {
+      try { drawPowerZonesChart(JSON.parse(savedZones)); } catch (_) {}
+    }
+  }
 });
 
 async function callGemini(promptText) {
@@ -1333,6 +1531,7 @@ async function generatePostRideDebrief(forceRefresh = false) {
   if (!metaEl || !bodyEl) return;
   if (!cachedRides.length) {
     bodyEl.textContent = "Sync rides to see your post-ride debrief.";
+    renderLastRidePowerZones(null);
     return;
   }
 
@@ -1348,6 +1547,7 @@ async function generatePostRideDebrief(forceRefresh = false) {
     : (latest.load ? ` • Load ${latest.load}` : "");
 
   metaEl.textContent = `${latest.name} • ${formatUkDate(latest.date)} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}${dayLoadSuffix}`;
+  renderLastRidePowerZones(latest, forceRefresh);
 
   const cacheKey = `icu_debrief_${latest.id}_${sameDayRides.length}_${dayTotalLoad}`;
   const cachedText = localStorage.getItem(cacheKey);
@@ -1398,6 +1598,7 @@ function hydrateCachedData() {
     if (cachedWellness.length || cachedRides.length) {
       selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
       renderDashboard();
+      if (cachedRides[0]) renderLastRidePowerZones(cachedRides[0], false);
     }
     if (b && document.getElementById("coachOutput")) document.getElementById("coachOutput").textContent = b;
     if (c) {
