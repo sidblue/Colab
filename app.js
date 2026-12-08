@@ -13,6 +13,7 @@ let activeCoachTab = "brief";
 let pdcStatusMsg = "";
 let hasBooted = false;
 let isAskingCoach = false;
+let showMallorcaPlan = true;
 
 const WEIGHT_PLAN = {
   startDate: "2026-12-07",
@@ -20,6 +21,128 @@ const WEIGHT_PLAN = {
   goalDate: "2027-04-26",
   goalKg: 78.0
 };
+
+const MALLORCA_5DAY_PLAN = [
+  {
+    id: "day1",
+    dayLabel: "Day 1",
+    title: "Bay & Countryside Warmup",
+    route: "Port d'Alcúdia → Pollença → Inland Lanes → Port d'Alcúdia",
+    km: 50.0,
+    elevM: 320,
+    zone: "Z2 Easy",
+    notes: "Flat-to-rolling bay and foothill spin to test bike fit and open the legs."
+  },
+  {
+    id: "day2",
+    dayLabel: "Day 2",
+    title: "Foothills & Valley Loop",
+    route: "Port d'Alcúdia → Campanet → Quiet Lanes → Port d'Alcúdia",
+    km: 60.0,
+    elevM: 540,
+    zone: "Z2–Z3 Tempo",
+    notes: "Rolling agricultural lanes with short, controlled drags back toward the coast."
+  },
+  {
+    id: "day3",
+    dayLabel: "Day 3",
+    title: "Tramuntana Climb Test",
+    route: "Port d'Alcúdia → Pollença → Coll de Femenia → Return",
+    km: 68.0,
+    elevM: 920,
+    zone: "Threshold / Climb",
+    notes: "Sustained mountain climb under 80 km round-trip; steady effort on the ascent and watch for goats/traffic."
+  },
+  {
+    id: "day4",
+    dayLabel: "Day 4",
+    title: "Central Plains Recovery Spin",
+    route: "Port d'Alcúdia → Sa Pobla → Petra → Port d'Alcúdia",
+    km: 58.0,
+    elevM: 290,
+    zone: "Z1–Z2 Recovery",
+    notes: "Quiet central lanes to flush legs and absorb Day 3's climbing."
+  },
+  {
+    id: "day5",
+    dayLabel: "Day 5",
+    title: "Peninsula Finale",
+    route: "Port d'Alcúdia → Cap de Formentor → Port d'Alcúdia",
+    km: 66.0,
+    elevM: 880,
+    zone: "Z2–Tempo",
+    notes: "Early start to beat traffic and viewpoint rules; punchy coastal rollers and brisk finish."
+  }
+];
+
+function getCompletedPlanDays() {
+  try {
+    return JSON.parse(localStorage.getItem("icu_mallorca_plan_done") || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function togglePlanDayComplete(dayId) {
+  const done = getCompletedPlanDays();
+  done[dayId] = !done[dayId];
+  localStorage.setItem("icu_mallorca_plan_done", JSON.stringify(done));
+  renderMallorcaPlanCard();
+}
+
+function toggleMallorcaPlanCollapse() {
+  showMallorcaPlan = !showMallorcaPlan;
+  renderMallorcaPlanCard();
+}
+
+function simulatePlanDayClimb(km, elevM) {
+  if (typeof customClimbKm !== "undefined") customClimbKm = Number(km);
+  if (typeof customClimbElevM !== "undefined") customClimbElevM = Number(elevM);
+  if (typeof setSimPreset === "function") {
+    setSimPreset("custom");
+  } else if (typeof renderClimbSimulator === "function") {
+    renderClimbSimulator();
+  }
+  document.getElementById("climbSimCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderMallorcaPlanCard() {
+  const host = document.getElementById("mallorcaPlanCard");
+  if (!host) return;
+  const doneMap = getCompletedPlanDays();
+  const completedCount = MALLORCA_5DAY_PLAN.filter(d => !!doneMap[d.id]).length;
+  const totalKm = MALLORCA_5DAY_PLAN.reduce((s, d) => s + d.km, 0);
+  const totalElev = MALLORCA_5DAY_PLAN.reduce((s, d) => s + d.elevM, 0);
+
+  host.innerHTML = `<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:${showMallorcaPlan ? "8px" : "0"};">
+      <div>
+        <div class="kpi-label">Mallorca 5-Day Sub-80 km Plan</div>
+        <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">
+          Port d'Alcúdia Loop &bull; ${completedCount}/${MALLORCA_5DAY_PLAN.length} done &bull; ${Math.round(totalKm)} km &bull; ${totalElev.toLocaleString()}m
+        </div>
+      </div>
+      <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:4px 9px; font-size:11px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
+    </div>
+    ${showMallorcaPlan ? `<div style="display:grid; gap:7px;">
+      ${MALLORCA_5DAY_PLAN.map(d => {
+        const isDone = !!doneMap[d.id];
+        return `<div style="background:#0f172a; border:1px solid ${isDone ? "var(--green)" : "var(--border)"}; border-radius:8px; padding:8px 10px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <label style="display:flex; align-items:flex-start; gap:7px; margin:0; cursor:pointer; color:var(--text); font-size:12px; font-weight:700;">
+              <input type="checkbox" ${isDone ? "checked" : ""} onchange="togglePlanDayComplete('${d.id}')" style="width:auto; margin:2px 0 0 0;" />
+              <span style="${isDone ? "text-decoration:line-through; opacity:0.65;" : ""}">${d.dayLabel}: ${d.title}</span>
+            </label>
+            <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:3px 8px; font-size:10px; white-space:nowrap;">Sim</button>
+          </div>
+          <div class="sub" style="margin-top:3px; padding-left:21px;">${d.route}</div>
+          <div class="sub" style="margin-top:2px; padding-left:21px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${d.zone}</div>
+          <div class="sub" style="margin-top:2px; padding-left:21px;">${d.notes}</div>
+        </div>`;
+      }).join("")}
+    </div>` : ""}
+  </div>`;
+}
 
 function parseIsoDateParts(dateStr) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || "").trim());
@@ -752,6 +875,7 @@ function renderDashboard() {
   drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
   drawTrendChart();
   if (typeof drawPdcChart === "function") drawPdcChart();
+  renderMallorcaPlanCard();
 
   const listEl = document.getElementById("ridesList");
   if (!listEl) return;
@@ -959,6 +1083,7 @@ function initApp() {
   if (icuEl) icuEl.value = localStorage.getItem("icu_key") || "";
   if (gemEl) gemEl.value = localStorage.getItem("gemini_key") || "";
   hydrateCachedData();
+  renderMallorcaPlanCard();
   const workoutDateEl = document.getElementById("workoutDate");
   if (workoutDateEl) workoutDateEl.value = getDefaultWorkoutDate();
   setChartMode("load");
