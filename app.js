@@ -193,16 +193,51 @@ function openRoutePlatformForDay(dayId, platform) {
   window.open(targetUrl, "_blank", "noopener");
 }
 
-function downloadPlanDayGpx(dayId) {
+async function fetchRoadSnappedCoords(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return pts || [];
+  const coordStr = pts.map(p => `${p.lon},${p.lat}`).join(";");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+
+  try {
+    const res = await fetch(
+      `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (!res.ok) throw new Error("OSRM HTTP " + res.status);
+    const data = await res.json();
+    const coords = data?.routes?.[0]?.geometry?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) throw new Error("Empty OSRM geometry");
+
+    return coords.map(([lon, lat], idx) => {
+      const approxIdx = Math.min(pts.length - 1, Math.floor((idx / Math.max(1, coords.length - 1)) * pts.length));
+      return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), ele: pts[approxIdx]?.ele ?? 10 };
+    });
+  } catch (_) {
+    clearTimeout(timer);
+    return pts;
+  }
+}
+
+async function downloadPlanDayGpx(dayId) {
   const day = MALLORCA_5DAY_PLAN.find(d => d.id === dayId);
   if (!day || !day.pts?.length) return;
+
+  const toastEl = document.getElementById("mallorcaPlanToast");
+  if (toastEl) {
+    toastEl.textContent = `Snapping ${day.dayLabel} track to roads...`;
+  }
+
+  const snappedPts = await fetchRoadSnappedCoords(day.pts);
+  const usedRoadRouting = snappedPts.length > day.pts.length;
 
   const esc = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const trackName = `Mallorca ${day.dayLabel} - ${day.title}`;
   const wptXml = day.pts.map(p =>
     `  <wpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele><name>${esc(p.name)}</name></wpt>`
   ).join("\n");
-  const trkXml = day.pts.map(p =>
+  const trkXml = snappedPts.map(p =>
     `      <trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele></trkpt>`
   ).join("\n");
 
@@ -229,9 +264,10 @@ ${trkXml}
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-  const toastEl = document.getElementById("mallorcaPlanToast");
   if (toastEl) {
-    toastEl.textContent = `Downloaded ${a.download} — import into Strava, Komoot, or Garmin.`;
+    toastEl.textContent = usedRoadRouting
+      ? `Downloaded road-snapped ${a.download} (${snappedPts.length} pts).`
+      : `Downloaded waypoint ${a.download} (offline fallback) — re-route in Komoot/Strava if needed.`;
   }
 }
 
