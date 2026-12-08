@@ -423,28 +423,42 @@ window.addEventListener("resize", () => {
 async function callGemini(promptText) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
   if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
-  const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${geminiKey}`);
-  if (!listRes.ok) {
-    const e = await listRes.json().catch(() => ({}));
-    throw new Error(`Gemini HTTP ${listRes.status}: ${e.error?.message || listRes.statusText}`);
-  }
-  const listData = await listRes.json();
-  const models = (listData.models || [])
-    .filter(m => m.supportedGenerationMethods?.includes("generateContent") && m.name.includes("gemini") && !m.name.includes("embedding"))
-    .map(m => m.name);
 
-  for (const m of models) {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${geminiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
-    });
-    if (res.ok) {
-      const d = await res.json();
-      return d.candidates[0].content.parts[0].text;
+  const preferred = [
+    "models/gemini-2.5-flash",
+    "models/gemini-2.0-flash",
+    "models/gemini-flash-latest"
+  ];
+
+  let lastErr = "No Gemini model responded.";
+  for (const m of preferred) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${geminiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] }),
+          signal: controller.signal
+        }
+      );
+      clearTimeout(timer);
+      if (res.ok) {
+        const d = await res.json();
+        const text = d.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text;
+      } else {
+        const e = await res.json().catch(() => ({}));
+        lastErr = `Gemini HTTP ${res.status} (${m.replace("models/", "")}): ${e.error?.message || res.statusText}`;
+      }
+    } catch (err) {
+      clearTimeout(timer);
+      lastErr = err.name === "AbortError" ? `Timed out waiting for ${m.replace("models/", "")}` : err.message;
     }
   }
-  throw new Error("All Gemini models busy. Try again shortly.");
+  throw new Error(lastErr);
 }
 
 function extractClimbsFromStreams(streamsArr, rideMeta) {
