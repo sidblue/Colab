@@ -426,8 +426,8 @@ async function callGemini(promptText) {
 
   const preferred = [
     "models/gemini-3.8-flash",
-    "models/gemini-2.5-flash",
-    "models/gemini-2.5-flash-lite"
+    "models/gemini-3.5-flash-lite",
+    "models/gemini-2.5-flash"
   ];
 
   let lastErr = "No Gemini model responded.";
@@ -760,10 +760,8 @@ Rides: ${JSON.stringify(cachedRides)}`;
     }
     if (question && document.getElementById("customQuestion")) document.getElementById("customQuestion").value = "";
   } catch (err) {
-    const isQuota = /429|quota/i.test(err.message);
     if (!question && cachedBrief) {
       if (outEl) outEl.textContent = cachedBrief;
-      if (!isQuota) showError(err.message);
     } else if (outEl) {
       outEl.textContent = err.message;
     }
