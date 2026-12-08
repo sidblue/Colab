@@ -12,6 +12,7 @@ let selectedIndex = null;
 let activeCoachTab = "brief";
 let pdcStatusMsg = "";
 let hasBooted = false;
+let isAskingCoach = false;
 
 const WEIGHT_PLAN = {
   startDate: "2026-12-07",
@@ -426,8 +427,7 @@ async function callGemini(promptText) {
 
   const preferred = [
     "models/gemini-3.8-flash",
-    "models/gemini-3.5-flash-lite",
-    "models/gemini-2.5-flash"
+    "models/gemini-3.5-flash-lite"
   ];
 
   let lastErr = "No Gemini model responded.";
@@ -737,12 +737,15 @@ async function runGemini(forceRefresh = false) {
   const cachedBrief = localStorage.getItem("icu_cached_briefing");
   const cachedDate = localStorage.getItem("icu_briefing_date");
 
+  if (!question && isAskingCoach) return;
+
   if (!question && !forceRefresh && cachedBrief && cachedDate === todayStr) {
     if (outEl) outEl.textContent = cachedBrief;
     showError("");
     return;
   }
 
+  if (question) isAskingCoach = true;
   if (outEl) outEl.textContent = "Analyzing telemetry with Gemini...";
   const prompt = `You are an endurance cycling coach. Today is ${todayStr}.
 ${question ? "Question: " + question : "Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by 2027-04-26, and today's/tomorrow's session."}
@@ -757,14 +760,17 @@ Rides: ${JSON.stringify(cachedRides)}`;
     if (!question) {
       localStorage.setItem("icu_cached_briefing", reply);
       localStorage.setItem("icu_briefing_date", todayStr);
+    } else if (document.getElementById("customQuestion")) {
+      document.getElementById("customQuestion").value = "";
     }
-    if (question && document.getElementById("customQuestion")) document.getElementById("customQuestion").value = "";
   } catch (err) {
     if (!question && cachedBrief) {
       if (outEl) outEl.textContent = cachedBrief;
     } else if (outEl) {
       outEl.textContent = err.message;
     }
+  } finally {
+    if (question) isAskingCoach = false;
   }
 }
 
