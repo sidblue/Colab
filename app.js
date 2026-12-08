@@ -424,10 +424,10 @@ async function callGemini(promptText) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
   if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
 
- const preferred = [
+  const preferred = [
     "models/gemini-3.8-flash",
     "models/gemini-2.5-flash",
-    "models/gemini-flash-latest"
+    "models/gemini-2.5-flash-lite"
   ];
 
   let lastErr = "No Gemini model responded.";
@@ -452,11 +452,7 @@ async function callGemini(promptText) {
       } else {
         const e = await res.json().catch(() => ({}));
         const shortName = m.replace("models/", "");
-        if (res.status === 429) {
-          lastErr = `Daily free quota reached on ${shortName}. Try again tomorrow or add billing in Google AI Studio.`;
-        } else {
-          lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
-        }
+        lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
       }
     } catch (err) {
       clearTimeout(timer);
@@ -743,6 +739,7 @@ async function runGemini(forceRefresh = false) {
 
   if (!question && !forceRefresh && cachedBrief && cachedDate === todayStr) {
     if (outEl) outEl.textContent = cachedBrief;
+    showError("");
     return;
   }
 
@@ -755,6 +752,7 @@ Power Curve: ${JSON.stringify(cachedPdc)}
 Rides: ${JSON.stringify(cachedRides)}`;
   try {
     const reply = await callGemini(prompt);
+    showError("");
     if (outEl) outEl.textContent = reply;
     if (!question) {
       localStorage.setItem("icu_cached_briefing", reply);
@@ -762,9 +760,10 @@ Rides: ${JSON.stringify(cachedRides)}`;
     }
     if (question && document.getElementById("customQuestion")) document.getElementById("customQuestion").value = "";
   } catch (err) {
+    const isQuota = /429|quota/i.test(err.message);
     if (!question && cachedBrief) {
       if (outEl) outEl.textContent = cachedBrief;
-      showError(err.message);
+      if (!isQuota) showError(err.message);
     } else if (outEl) {
       outEl.textContent = err.message;
     }
@@ -784,6 +783,7 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
     if (document.getElementById("workoutDate")) document.getElementById("workoutDate").value = targetDate;
     if (document.getElementById("workoutSteps")) document.getElementById("workoutSteps").value = parsed.description || "";
     if (document.getElementById("workoutEditor")) document.getElementById("workoutEditor").style.display = "block";
+    showError("");
   } catch (err) {
     showError("Workout generation failed: " + err.message);
   }
@@ -807,6 +807,7 @@ async function pushWorkoutToIcu() {
       body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
     });
     if (!res.ok) throw new Error("Push HTTP " + res.status);
+    showError("");
     const statusEl = document.getElementById("pushStatus");
     if (statusEl) statusEl.textContent = `Pushed "${name}" to ${dateStr} on Intervals.icu.`;
   } catch (err) {
@@ -825,8 +826,9 @@ async function generatePostRideDebrief(forceRefresh = false) {
   const latest = cachedRides[0];
   metaEl.textContent = `${latest.name} • ${latest.date} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}`;
   const cacheKey = `icu_debrief_${latest.id}`;
-  if (!forceRefresh && localStorage.getItem(cacheKey)) {
-    bodyEl.textContent = localStorage.getItem(cacheKey);
+  const cachedText = localStorage.getItem(cacheKey);
+  if (!forceRefresh && cachedText) {
+    bodyEl.textContent = cachedText;
     return;
   }
   try {
@@ -834,7 +836,7 @@ async function generatePostRideDebrief(forceRefresh = false) {
     localStorage.setItem(cacheKey, reply);
     bodyEl.textContent = reply;
   } catch (err) {
-    bodyEl.textContent = err.message;
+    bodyEl.textContent = cachedText || err.message;
   }
 }
 
