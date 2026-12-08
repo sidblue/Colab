@@ -28,50 +28,102 @@ const MALLORCA_5DAY_PLAN = [
     dayLabel: "Day 1",
     title: "Bay & Countryside Warmup",
     route: "Port d'Alcúdia → Pollença → Inland Lanes → Port d'Alcúdia",
+    waypoints: "Port d'Alcúdia, Pollença, Sa Pobla, Port d'Alcúdia",
     km: 50.0,
     elevM: 320,
     zone: "Z2 Easy",
-    notes: "Flat-to-rolling bay and foothill spin to test bike fit and open the legs."
+    notes: "Flat-to-rolling bay and foothill spin to test bike fit and open the legs.",
+    pts: [
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Start" },
+      { lat: 39.8654, lon: 3.0952, ele: 12, name: "Alcudia West" },
+      { lat: 39.8768, lon: 3.0163, ele: 48, name: "Pollenca" },
+      { lat: 39.8211, lon: 3.0085, ele: 55, name: "Campanet Lanes" },
+      { lat: 39.7695, lon: 3.0218, ele: 28, name: "Sa Pobla" },
+      { lat: 39.7950, lon: 3.0890, ele: 10, name: "Albufera Edge" },
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Finish" }
+    ]
   },
   {
     id: "day2",
     dayLabel: "Day 2",
     title: "Foothills & Valley Loop",
     route: "Port d'Alcúdia → Campanet → Quiet Lanes → Port d'Alcúdia",
+    waypoints: "Port d'Alcúdia, Campanet, Búger, Sa Pobla, Port d'Alcúdia",
     km: 60.0,
     elevM: 540,
     zone: "Z2–Z3 Tempo",
-    notes: "Rolling agricultural lanes with short, controlled drags back toward the coast."
+    notes: "Rolling agricultural lanes with short, controlled drags back toward the coast.",
+    pts: [
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Start" },
+      { lat: 39.8525, lon: 3.1210, ele: 15, name: "Alcudia Old Town" },
+      { lat: 39.8768, lon: 3.0163, ele: 48, name: "Pollenca" },
+      { lat: 39.8260, lon: 2.9765, ele: 115, name: "Ullaro Foothills" },
+      { lat: 39.7745, lon: 2.9640, ele: 105, name: "Campanet" },
+      { lat: 39.7585, lon: 2.9845, ele: 92, name: "Buger" },
+      { lat: 39.7695, lon: 3.0218, ele: 28, name: "Sa Pobla" },
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Finish" }
+    ]
   },
   {
     id: "day3",
     dayLabel: "Day 3",
     title: "Tramuntana Climb Test",
     route: "Port d'Alcúdia → Pollença → Coll de Femenia → Return",
+    waypoints: "Port d'Alcúdia, Pollença, Coll de Femenia, Port d'Alcúdia",
     km: 68.0,
     elevM: 920,
     zone: "Threshold / Climb",
-    notes: "Sustained mountain climb under 80 km round-trip; steady effort on the ascent and watch for goats/traffic."
+    notes: "Sustained mountain climb under 80 km round-trip; steady effort on the ascent and watch for goats/traffic.",
+    pts: [
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Start" },
+      { lat: 39.8768, lon: 3.0163, ele: 48, name: "Pollenca" },
+      { lat: 39.8690, lon: 2.9680, ele: 140, name: "Femenia Base" },
+      { lat: 39.8515, lon: 2.9195, ele: 515, name: "Coll de Femenia Summit" },
+      { lat: 39.8285, lon: 2.8935, ele: 485, name: "Lluc Plateau" },
+      { lat: 39.8690, lon: 2.9680, ele: 140, name: "Femenia Descent" },
+      { lat: 39.8768, lon: 3.0163, ele: 48, name: "Pollenca Return" },
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Finish" }
+    ]
   },
   {
     id: "day4",
     dayLabel: "Day 4",
     title: "Central Plains Recovery Spin",
     route: "Port d'Alcúdia → Sa Pobla → Petra → Port d'Alcúdia",
+    waypoints: "Port d'Alcúdia, Sa Pobla, Petra, Muro, Port d'Alcúdia",
     km: 58.0,
     elevM: 290,
     zone: "Z1–Z2 Recovery",
-    notes: "Quiet central lanes to flush legs and absorb Day 3's climbing."
+    notes: "Quiet central lanes to flush legs and absorb Day 3's climbing.",
+    pts: [
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Start" },
+      { lat: 39.7695, lon: 3.0218, ele: 28, name: "Sa Pobla" },
+      { lat: 39.7095, lon: 3.0355, ele: 65, name: "Llubi" },
+      { lat: 39.6140, lon: 3.1120, ele: 112, name: "Petra" },
+      { lat: 39.6880, lon: 3.1190, ele: 72, name: "Santa Margalida" },
+      { lat: 39.7355, lon: 3.0560, ele: 45, name: "Muro" },
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Finish" }
+    ]
   },
   {
     id: "day5",
     dayLabel: "Day 5",
     title: "Peninsula Finale",
     route: "Port d'Alcúdia → Cap de Formentor → Port d'Alcúdia",
+    waypoints: "Port d'Alcúdia, Port de Pollença, Cap de Formentor, Port d'Alcúdia",
     km: 66.0,
     elevM: 880,
     zone: "Z2–Tempo",
-    notes: "Early start to beat traffic and viewpoint rules; punchy coastal rollers and brisk finish."
+    notes: "Early start to beat traffic and viewpoint rules; punchy coastal rollers and brisk finish.",
+    pts: [
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Start" },
+      { lat: 39.9070, lon: 3.0815, ele: 6, name: "Port de Pollenca" },
+      { lat: 39.9295, lon: 3.1115, ele: 232, name: "Mirador Es Colomer" },
+      { lat: 39.9395, lon: 3.1490, ele: 35, name: "Cala Figuera Turn" },
+      { lat: 39.9612, lon: 3.2125, ele: 210, name: "Cap de Formentor Lighthouse" },
+      { lat: 39.9070, lon: 3.0815, ele: 6, name: "Port de Pollenca Return" },
+      { lat: 39.8407, lon: 3.1286, ele: 5, name: "Port d'Alcudia Finish" }
+    ]
   }
 ];
 
@@ -80,6 +132,106 @@ function getCompletedPlanDays() {
     return JSON.parse(localStorage.getItem("icu_mallorca_plan_done") || "{}");
   } catch (_) {
     return {};
+  }
+}
+
+function getSavedRouteUrls(platform) {
+  try {
+    return JSON.parse(localStorage.getItem(`icu_mallorca_${platform}_urls`) || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveDayRouteUrls(dayId) {
+  const komootUrls = getSavedRouteUrls("komoot");
+  const stravaUrls = getSavedRouteUrls("strava");
+
+  const nextKomoot = window.prompt(
+    "Paste saved Komoot URL for this day (leave blank to clear):",
+    komootUrls[dayId] || ""
+  );
+  if (nextKomoot !== null) {
+    if (nextKomoot.trim()) komootUrls[dayId] = nextKomoot.trim();
+    else delete komootUrls[dayId];
+    localStorage.setItem("icu_mallorca_komoot_urls", JSON.stringify(komootUrls));
+  }
+
+  const nextStrava = window.prompt(
+    "Paste saved Strava Route URL for this day (leave blank to clear):",
+    stravaUrls[dayId] || ""
+  );
+  if (nextStrava !== null) {
+    if (nextStrava.trim()) stravaUrls[dayId] = nextStrava.trim();
+    else delete stravaUrls[dayId];
+    localStorage.setItem("icu_mallorca_strava_urls", JSON.stringify(stravaUrls));
+  }
+
+  renderMallorcaPlanCard();
+}
+
+function openRoutePlatformForDay(dayId, platform) {
+  const day = MALLORCA_5DAY_PLAN.find(d => d.id === dayId);
+  if (!day) return;
+  const savedUrls = getSavedRouteUrls(platform);
+  if (savedUrls[dayId]) {
+    window.open(savedUrls[dayId], "_blank", "noopener");
+    return;
+  }
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(day.waypoints).catch(() => {});
+  }
+  const label = platform === "strava" ? "Strava Route Builder" : "Komoot Route Planner";
+  const targetUrl = platform === "strava"
+    ? "https://www.strava.com/routes/new"
+    : "https://www.komoot.com/plan?sport=racebike";
+
+  const toastEl = document.getElementById("mallorcaPlanToast");
+  if (toastEl) {
+    toastEl.textContent = `Copied "${day.waypoints}" — drop waypoints or upload the GPX in ${label}.`;
+  }
+  window.open(targetUrl, "_blank", "noopener");
+}
+
+function downloadPlanDayGpx(dayId) {
+  const day = MALLORCA_5DAY_PLAN.find(d => d.id === dayId);
+  if (!day || !day.pts?.length) return;
+
+  const esc = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const trackName = `Mallorca ${day.dayLabel} - ${day.title}`;
+  const wptXml = day.pts.map(p =>
+    `  <wpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele><name>${esc(p.name)}</name></wpt>`
+  ).join("\n");
+  const trkXml = day.pts.map(p =>
+    `      <trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele></trkpt>`
+  ).join("\n");
+
+  const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="ICU + Gemini Coach" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${esc(trackName)}</name><desc>${esc(day.route)}</desc></metadata>
+${wptXml}
+  <trk>
+    <name>${esc(trackName)}</name>
+    <type>cycling</type>
+    <trkseg>
+${trkXml}
+    </trkseg>
+  </trk>
+</gpx>`;
+
+  const blob = new Blob([gpx], { type: "application/gpx+xml" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mallorca-${day.id}-${day.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.gpx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  const toastEl = document.getElementById("mallorcaPlanToast");
+  if (toastEl) {
+    toastEl.textContent = `Downloaded ${a.download} — import into Strava, Komoot, or Garmin.`;
   }
 }
 
@@ -110,34 +262,49 @@ function renderMallorcaPlanCard() {
   const host = document.getElementById("mallorcaPlanCard");
   if (!host) return;
   const doneMap = getCompletedPlanDays();
+  const komootUrls = getSavedRouteUrls("komoot");
+  const stravaUrls = getSavedRouteUrls("strava");
   const completedCount = MALLORCA_5DAY_PLAN.filter(d => !!doneMap[d.id]).length;
   const totalKm = MALLORCA_5DAY_PLAN.reduce((s, d) => s + d.km, 0);
   const totalElev = MALLORCA_5DAY_PLAN.reduce((s, d) => s + d.elevM, 0);
 
   host.innerHTML = `<div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:${showMallorcaPlan ? "8px" : "0"};">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:${showMallorcaPlan ? "8px" : "0"};">
       <div>
         <div class="kpi-label">Mallorca 5-Day Sub-80 km Plan</div>
         <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">
           Port d'Alcúdia Loop &bull; ${completedCount}/${MALLORCA_5DAY_PLAN.length} done &bull; ${Math.round(totalKm)} km &bull; ${totalElev.toLocaleString()}m
         </div>
       </div>
-      <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:4px 9px; font-size:11px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
+      <div style="display:flex; gap:5px; flex-shrink:0;">
+        <a href="https://www.strava.com/athlete/routes" target="_blank" rel="noopener" style="background:#1e293b; border:1px solid var(--border); color:#fc4c02; border-radius:6px; padding:4px 7px; font-size:11px; font-weight:600; text-decoration:none;">Strava &#8599;</a>
+        <a href="https://www.komoot.com/guide/1541055/road-cycling-routes-around-alcudia" target="_blank" rel="noopener" style="background:#1e293b; border:1px solid var(--border); color:var(--accent); border-radius:6px; padding:4px 7px; font-size:11px; font-weight:600; text-decoration:none;">Komoot &#8599;</a>
+        <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:4px 8px; font-size:11px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
+      </div>
     </div>
+    <div id="mallorcaPlanToast" class="sub" style="color:var(--green); margin-bottom:${showMallorcaPlan ? "6px" : "0"};"></div>
     ${showMallorcaPlan ? `<div style="display:grid; gap:7px;">
       ${MALLORCA_5DAY_PLAN.map(d => {
         const isDone = !!doneMap[d.id];
+        const hasKomoot = !!komootUrls[d.id];
+        const hasStrava = !!stravaUrls[d.id];
         return `<div style="background:#0f172a; border:1px solid ${isDone ? "var(--green)" : "var(--border)"}; border-radius:8px; padding:8px 10px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
             <label style="display:flex; align-items:flex-start; gap:7px; margin:0; cursor:pointer; color:var(--text); font-size:12px; font-weight:700;">
               <input type="checkbox" ${isDone ? "checked" : ""} onchange="togglePlanDayComplete('${d.id}')" style="width:auto; margin:2px 0 0 0;" />
               <span style="${isDone ? "text-decoration:line-through; opacity:0.65;" : ""}">${d.dayLabel}: ${d.title}</span>
             </label>
-            <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:3px 8px; font-size:10px; white-space:nowrap;">Sim</button>
+            <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:3px 7px; font-size:10px; flex-shrink:0;">Sim</button>
           </div>
           <div class="sub" style="margin-top:3px; padding-left:21px;">${d.route}</div>
           <div class="sub" style="margin-top:2px; padding-left:21px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${d.zone}</div>
           <div class="sub" style="margin-top:2px; padding-left:21px;">${d.notes}</div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; padding-left:21px;">
+            <button class="secondary" onclick="downloadPlanDayGpx('${d.id}')" style="padding:3px 8px; font-size:10px; color:var(--green);">GPX &#11015;</button>
+            <button class="secondary" onclick="openRoutePlatformForDay('${d.id}', 'strava')" style="padding:3px 8px; font-size:10px; color:#fc4c02;">${hasStrava ? "Strava Route" : "Strava"} &#8599;</button>
+            <button class="secondary" onclick="openRoutePlatformForDay('${d.id}', 'komoot')" style="padding:3px 8px; font-size:10px; color:var(--accent);">${hasKomoot ? "Komoot Tour" : "Komoot"} &#8599;</button>
+            <button class="secondary" onclick="saveDayRouteUrls('${d.id}')" style="padding:3px 8px; font-size:10px;">Save URLs</button>
+          </div>
         </div>`;
       }).join("")}
     </div>` : ""}
