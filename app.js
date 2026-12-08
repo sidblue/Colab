@@ -874,23 +874,52 @@ async function generatePostRideDebrief(forceRefresh = false) {
     bodyEl.textContent = "Sync rides to see your post-ride debrief.";
     return;
   }
+
   const latest = cachedRides[0];
-  metaEl.textContent = `${latest.name} • ${formatUkDate(latest.date)} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}`;
-  const cacheKey = `icu_debrief_${latest.id}`;
+  const sameDayRides = cachedRides.filter(r => r.date === latest.date);
+  const dayTotalLoad = sameDayRides.reduce((sum, r) => sum + (Number(r.load) || 0), 0);
+  const dayTotalMin = sameDayRides.reduce((sum, r) => sum + (Number(r.min) || 0), 0);
+  const dayTotalKm = sameDayRides.reduce((sum, r) => sum + (Number(r.km) || 0), 0);
+  const hasMultiRides = sameDayRides.length > 1;
+
+  const dayLoadSuffix = hasMultiRides
+    ? ` • Day Total: ${dayTotalLoad || "--"} Load across ${sameDayRides.length} rides (${dayTotalKm.toFixed(1)} km / ${dayTotalMin}m)`
+    : (latest.load ? ` • Load ${latest.load}` : "");
+
+  metaEl.textContent = `${latest.name} • ${formatUkDate(latest.date)} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}${dayLoadSuffix}`;
+
+  const cacheKey = `icu_debrief_${latest.id}_${sameDayRides.length}_${dayTotalLoad}`;
   const cachedText = localStorage.getItem(cacheKey);
   if (!forceRefresh && cachedText) {
     bodyEl.textContent = cachedText;
     return;
   }
+
+  const dayWellness = cachedWellness.find(w => w.date === latest.date) || cachedWellness[cachedWellness.length - 1] || null;
+  const debriefPayload = {
+    latestRide: { ...latest, date: formatUkDate(latest.date) },
+    sameDayRides: sameDayRides.map(r => ({ ...r, date: formatUkDate(r.date) })),
+    sameDaySummary: {
+      rideCount: sameDayRides.length,
+      totalLoad: dayTotalLoad || null,
+      totalMinutes: dayTotalMin,
+      totalKm: Number(dayTotalKm.toFixed(1)),
+      ctl: dayWellness?.ctl != null ? Math.round(dayWellness.ctl) : null,
+      atl: dayWellness?.atl != null ? Math.round(dayWellness.atl) : null,
+      tsb: dayWellness?.tsb ?? null
+    }
+  };
+
   try {
-    const reply = await callGemini(`Write a plain-text post-ride debrief (no markdown asterisks, UK date format DD/MM/YYYY) with Execution Verdict, Pacing Check, and Recovery & Next Step for: ${JSON.stringify({ ...latest, date: formatUkDate(latest.date) })}`);
+    const reply = await callGemini(
+      `Write a plain-text post-ride debrief (no markdown asterisks, UK date format DD/MM/YYYY) with Execution Verdict, Pacing Check, and Recovery & Next Step. Account for ALL rides on that date and the combined daily load so recovery advice reflects the full day, not just the final short ride if multiple rides were done:\n${JSON.stringify(debriefPayload)}`
+    );
     localStorage.setItem(cacheKey, reply);
     bodyEl.textContent = reply;
   } catch (err) {
     bodyEl.textContent = cachedText || err.message;
   }
 }
-
 function hydrateCachedData() {
   try {
     const w = localStorage.getItem("icu_cached_wellness");
