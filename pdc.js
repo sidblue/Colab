@@ -1,5 +1,12 @@
 let simPreset = "sacalobra", simWeightKg = null, simWatts = null, showAllTimePdc = true;
 let customClimbKm = 8.0, customClimbElevM = 500;
+let showAddClimbDrawer = false;
+let userClimbs = {};
+
+try {
+  const savedClimbs = localStorage.getItem("icu_user_climbs");
+  if (savedClimbs) userClimbs = JSON.parse(savedClimbs) || {};
+} catch (_) {}
 
 const CLIMB_PRESETS = {
   sacalobra: {
@@ -123,7 +130,7 @@ const CLIMB_PRESETS = {
     goalLabel: "Sub-4:00 Target"
   },
   custom: {
-    label: "Custom Climb...",
+    label: "Quick Custom Scratchpad...",
     title: "Custom Climb",
     sub: "Custom distance & elevation",
     dist: 8000,
@@ -133,6 +140,18 @@ const CLIMB_PRESETS = {
     goalLabel: "Sub-30:00 Target"
   }
 };
+
+function getAllClimbPresets() {
+  const merged = {};
+  Object.entries(CLIMB_PRESETS).forEach(([k, v]) => {
+    if (k !== "custom") merged[k] = v;
+  });
+  Object.entries(userClimbs).forEach(([k, v]) => {
+    merged[k] = { ...v, isUserSaved: true };
+  });
+  merged.custom = CLIMB_PRESETS.custom;
+  return merged;
+}
 
 function getActiveClimbConfig(p4, p20) {
   const base4m = p4 || 340;
@@ -152,7 +171,8 @@ function getActiveClimbConfig(p4, p20) {
     };
   }
 
-  const preset = CLIMB_PRESETS[simPreset] || CLIMB_PRESETS.sacalobra;
+  const allPresets = getAllClimbPresets();
+  const preset = allPresets[simPreset] || CLIMB_PRESETS.sacalobra;
   return {
     title: preset.title,
     sub: preset.sub,
@@ -160,8 +180,107 @@ function getActiveClimbConfig(p4, p20) {
     grade: preset.grade,
     baseW: preset.powerMode === "4m" ? base4m : base20m,
     goalSec: preset.goalSec,
-    goalLabel: preset.goalLabel
+    goalLabel: preset.goalLabel,
+    isUserSaved: !!preset.isUserSaved
   };
+}
+
+function toggleAddClimbDrawer() {
+  showAddClimbDrawer = !showAddClimbDrawer;
+  renderClimbSimulator();
+}
+
+async function importClimbViaGemini() {
+  const query = (document.getElementById("importClimbQuery")?.value || "").trim();
+  const statusEl = document.getElementById("importClimbStatus");
+  if (!query) {
+    if (statusEl) statusEl.textContent = "Enter a climb or road name first.";
+    return;
+  }
+  if (typeof callGemini !== "function") {
+    if (statusEl) statusEl.textContent = "Gemini helper unavailable.";
+    return;
+  }
+
+  if (statusEl) statusEl.textContent = `Looking up "${query}"...`;
+  const prompt = `Look up the cycling climb stats for: "${query}".
+Return ONLY valid JSON (no markdown fences) with these exact keys:
+{
+  "name": "Clean climb name",
+  "region": "Short region or town (e.g. Bristol, Mallorca, Alps)",
+  "distanceKm": 4.2,
+  "elevationGainM": 180,
+  "avgGradePct": 4.3,
+  "targetMinutes": 12
+}
+Use accurate cycling segment data.`;
+
+  try {
+    let raw = await callGemini(prompt);
+    raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+    const data = JSON.parse(raw);
+
+    const nameEl = document.getElementById("newClimbName");
+    const kmEl = document.getElementById("newClimbKm");
+    const elevEl = document.getElementById("newClimbElev");
+    const gradeEl = document.getElementById("newClimbGrade");
+    const targetEl = document.getElementById("newClimbTargetMin");
+
+    const cleanTitle = data.region ? `${data.name} (${data.region})` : (data.name || query);
+    if (nameEl) nameEl.value = cleanTitle;
+    if (kmEl && data.distanceKm) kmEl.value = Number(data.distanceKm).toFixed(2);
+    if (elevEl && data.elevationGainM) elevEl.value = Math.round(Number(data.elevationGainM));
+    if (gradeEl && data.avgGradePct) gradeEl.value = Number(data.avgGradePct).toFixed(1);
+    if (targetEl && data.targetMinutes) targetEl.value = Math.max(1, Math.round(Number(data.targetMinutes)));
+
+    if (statusEl) statusEl.textContent = "Imported — review numbers below and tap Save Climb.";
+  } catch (err) {
+    if (statusEl) statusEl.textContent = "Lookup failed: " + err.message;
+  }
+}
+
+function saveNewUserClimb() {
+  const name = (document.getElementById("newClimbName")?.value || "").trim();
+  const km = parseFloat(document.getElementById("newClimbKm")?.value);
+  const elevM = parseFloat(document.getElementById("newClimbElev")?.value);
+  let grade = parseFloat(document.getElementById("newClimbGrade")?.value);
+  const targetMin = parseFloat(document.getElementById("newClimbTargetMin")?.value);
+  const statusEl = document.getElementById("importClimbStatus");
+
+  if (!name || isNaN(km) || km <= 0 || isNaN(elevM) || elevM < 0) {
+    if (statusEl) statusEl.textContent = "Please fill in a valid name, distance (km), and elevation (m).";
+    return;
+  }
+
+  const distM = Math.round(km * 1000);
+  if (isNaN(grade) || grade <= 0) {
+    grade = Number(((elevM / distM) * 100).toFixed(1));
+  }
+  const goalSec = !isNaN(targetMin) && targetMin > 0 ? Math.round(targetMin * 60) : Math.round((distM / 4.2));
+  const goalStr = fmtClimbClock(goalSec);
+
+  const id = "user_" + Date.now();
+  userClimbs[id] = {
+    label: name,
+    title: name,
+    sub: `${km.toFixed(2)} km • ${grade.toFixed(1)}% avg (${Math.round(elevM)}m gain)`,
+    dist: distM,
+    grade: Number(grade.toFixed(1)),
+    powerMode: distM <= 1800 ? "4m" : "20m",
+    goalSec,
+    goalLabel: `Sub-${goalStr} Target`
+  };
+
+  localStorage.setItem("icu_user_climbs", JSON.stringify(userClimbs));
+  showAddClimbDrawer = false;
+  setSimPreset(id);
+}
+
+function deleteCurrentUserClimb() {
+  if (!userClimbs[simPreset]) return;
+  delete userClimbs[simPreset];
+  localStorage.setItem("icu_user_climbs", JSON.stringify(userClimbs));
+  setSimPreset("sacalobra");
 }
 
 function parsePowerCurves(raw) {
@@ -259,13 +378,14 @@ function renderClimbSimulator() {
   const host = document.getElementById("climbSimCard");
   if (!host) return;
   const activeId = document.activeElement?.id;
-  if (activeId === "customClimbKmInput" || activeId === "customClimbElevInput") return;
+  if (["customClimbKmInput", "customClimbElevInput", "importClimbQuery", "newClimbName", "newClimbKm", "newClimbElev", "newClimbGrade", "newClimbTargetMin"].includes(activeId)) return;
 
   const wObj = latestMetric(cachedWellness, "weight");
   const liveKg = wObj ? Number(wObj.val) : 86.0;
   const p4 = cachedPdc?.find(d => d.sec === 240)?.w42 || 340;
   const p20 = cachedPdc?.find(d => d.sec === 1200)?.w42 || 225;
 
+  const allPresets = getAllClimbPresets();
   const cfg = getActiveClimbConfig(p4, p20);
   if (simWeightKg == null) simWeightKg = liveKg;
   if (simWatts == null) simWatts = cfg.baseW;
@@ -279,14 +399,50 @@ function renderClimbSimulator() {
   const vam = Math.round(((cfg.dist * (cfg.grade / 100)) / simSec) * 3600);
 
   host.innerHTML = `<div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
       <div class="kpi-label">Climb Time Simulator</div>
-      <select id="climbPresetSelect" onchange="setSimPreset(this.value)" style="padding:4px 8px; font-size:11px; width:auto; max-width:62%;">
-        ${Object.entries(CLIMB_PRESETS).map(([key, item]) =>
-          `<option value="${key}" ${simPreset === key ? "selected" : ""}>${item.label}</option>`
-        ).join("")}
-      </select>
+      <div style="display:flex; align-items:center; gap:5px; max-width:66%;">
+        <select id="climbPresetSelect" onchange="setSimPreset(this.value)" style="padding:4px 6px; font-size:11px; width:auto; max-width:165px;">
+          ${Object.entries(allPresets).map(([key, item]) =>
+            `<option value="${key}" ${simPreset === key ? "selected" : ""}>${item.label}</option>`
+          ).join("")}
+        </select>
+        <button class="secondary" onclick="toggleAddClimbDrawer()" style="padding:4px 8px; font-size:11px; white-space:nowrap;">${showAddClimbDrawer ? "Close" : "+ Add"}</button>
+      </div>
     </div>
+
+    ${showAddClimbDrawer ? `<div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:9px 10px; margin-bottom:10px;">
+      <div class="kpi-label" style="margin-bottom:6px;">Import or Add Climb</div>
+      <div style="display:flex; gap:6px; margin-bottom:6px;">
+        <input id="importClimbQuery" placeholder="e.g. Spaniorum Hill Bristol or Galibier" style="padding:5px 8px; font-size:12px; margin:0;" />
+        <button onclick="importClimbViaGemini()" style="padding:5px 10px; font-size:11px; white-space:nowrap;">Import</button>
+      </div>
+      <div id="importClimbStatus" class="sub" style="margin-bottom:6px; color:var(--accent);"></div>
+
+      <label style="margin-top:0;">Climb Name</label>
+      <input id="newClimbName" placeholder="Climb title" style="padding:5px 8px; font-size:12px; margin-bottom:6px;" />
+
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px;">
+        <div>
+          <label style="margin-top:0;">Dist (km)</label>
+          <input id="newClimbKm" type="number" step="0.05" placeholder="3.3" style="padding:5px 6px; font-size:12px;" />
+        </div>
+        <div>
+          <label style="margin-top:0;">Elev (m)</label>
+          <input id="newClimbElev" type="number" step="1" placeholder="181" style="padding:5px 6px; font-size:12px;" />
+        </div>
+        <div>
+          <label style="margin-top:0;">Grade %</label>
+          <input id="newClimbGrade" type="number" step="0.1" placeholder="5.5" style="padding:5px 6px; font-size:12px;" />
+        </div>
+        <div>
+          <label style="margin-top:0;">Goal (m)</label>
+          <input id="newClimbTargetMin" type="number" step="1" placeholder="10" style="padding:5px 6px; font-size:12px;" />
+        </div>
+      </div>
+
+      <button onclick="saveNewUserClimb()" style="width:100%; padding:6px; font-size:12px;">Save Climb to Dropdown</button>
+    </div>` : ""}
 
     ${simPreset === "custom" ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
       <div>
@@ -301,7 +457,10 @@ function renderClimbSimulator() {
 
     <div style="display:flex; justify-content:space-between; align-items:baseline; margin:4px 0 10px;">
       <div>
-        <div style="font-size:13px; font-weight:700; color:var(--text);">${cfg.title}</div>
+        <div style="font-size:13px; font-weight:700; color:var(--text);">
+          ${cfg.title}
+          ${cfg.isUserSaved ? `<span onclick="deleteCurrentUserClimb()" style="margin-left:6px; font-size:10px; font-weight:600; color:var(--red); cursor:pointer;">[Delete]</span>` : ""}
+        </div>
         <div class="sub">${cfg.sub}</div>
       </div>
       <div style="text-align:right;">
