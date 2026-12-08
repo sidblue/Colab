@@ -193,30 +193,145 @@ function openRoutePlatformForDay(dayId, platform) {
   window.open(targetUrl, "_blank", "noopener");
 }
 
-async function fetchRoadSnappedCoords(pts) {
-  if (!Array.isArray(pts) || pts.length < 2) return pts || [];
+function formatOsrmManeuver(step) {
+  const m = step?.maneuver || {};
+  const road = step?.name ? ` onto ${step.name}` : "";
+  const type = m.type || "";
+  const mod = m.modifier ? ` ${m.modifier}` : "";
+
+  if (type === "arrive") return `Arrive${road || " at destination"}`;
+  if (type === "depart") return `Depart${road}`;
+  if (type === "roundabout" || type === "rotary") {
+    const exit = m.exit ? ` exit ${m.exit}` : "";
+    return `Roundabout${exit}${road}`;
+  }
+  if (type === "fork") return `Keep${mod}${road}`;
+  if (type === "merge") return `Merge${mod}${road}`;
+  if (type === "ramp") return `Take ramp${mod}${road}`;
+  if (type === "end of road") return `At end of road, turn${mod}${road}`;
+  if (type === "turn" || type === "new name") {
+    const verb = type === "new name" ? "Continue" : "Turn";
+    return `${verb}${mod}${road}`.trim();
+  }
+  return `${type || "Continue"}${mod}${road}`.trim();
+}
+
+async function fetchRoadRouteData(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) {
+    return { coords: pts || [], cues: [], usedRoadRouting: false };
+  }
   const coordStr = pts.map(p => `${p.lon},${p.lat}`).join(";");
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), 8000);
 
   try {
     const res = await fetch(
-      `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`,
+      `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true`,
       { signal: controller.signal }
     );
     clearTimeout(timer);
     if (!res.ok) throw new Error("OSRM HTTP " + res.status);
     const data = await res.json();
-    const coords = data?.routes?.[0]?.geometry?.coordinates;
-    if (!Array.isArray(coords) || coords.length < 2) throw new Error("Empty OSRM geometry");
+    const route = data?.routes?.[0];
+    const rawCoords = route?.geometry?.coordinates;
+    if (!Array.isArray(rawCoords) || rawCoords.length < 2) {
+      throw new Error("Empty OSRM geometry");
+    }
 
-    return coords.map(([lon, lat], idx) => {
-      const approxIdx = Math.min(pts.length - 1, Math.floor((idx / Math.max(1, coords.length - 1)) * pts.length));
-      return { lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)), ele: pts[approxIdx]?.ele ?? 10 };
+    const coords = rawCoords.map(([lon, lat], idx) => {
+      const approxIdx = Math.min(
+        pts.length - 1,
+        Math.floor((idx / Math.max(1, rawCoords.length - 1)) * pts.length)
+      );
+      return {
+        lat: Number(lat.toFixed(6)),
+        lon: Number(lon.toFixed(6)),
+        ele: pts[approxIdx]?.ele ?? 10
+      };
     });
+
+    const cues = [];
+    (route.legs || []).forEach(leg => {
+      (leg.steps || []).forEach(step => {
+        const loc = step?.maneuver?.location;
+        if (Array.isArray(loc) && loc.length >= 2) {
+          cues.push({
+            lon: Number(loc[0].toFixed(6)),
+            lat: Number(loc[1].toFixed(6)),
+            name: formatOsrmManeuver(step),
+            distM: Math.round(step.distance || 0)
+          });
+        }
+      });
+    });
+
+    return { coords, cues, usedRoadRouting: coords.length > pts.length };
   } catch (_) {
     clearTimeout(timer);
-    return pts;
+    return { coords: pts, cues: [], usedRoadRouting: false };
+  }
+}
+
+async function applyRealElevations(coords) {
+  if (!Array.isArray(coords) || coords.length < 2) return { coords, realElev: false };
+
+  const maxSamples = 120;
+  const step = Math.max(1, Math.floor((coords.length - 1) / (maxSamples - 1)));
+  const sampleIndices = [];
+  for (let i = 0; i < coords.length; i += step) sampleIndices.push(i);
+  if (sampleIndices[sampleIndices.length - 1] !== coords.length - 1) {
+    sampleIndices.push(coords.length - 1);
+  }
+
+  const locations = sampleIndices.map(i => ({
+    latitude: coords[i].lat,
+    longitude: coords[i].lon
+  }));
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const res = await fetch("https://api.open-elevation.com/api/v1/lookup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ locations }),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error("Elevation HTTP " + res.status);
+    const data = await res.json();
+    const results = data?.results;
+    if (!Array.isArray(results) || results.length !== sampleIndices.length) {
+      throw new Error("Elevation mismatch");
+    }
+
+    const sampledEle = results.map((r, idx) =>
+      typeof r?.elevation === "number" ? r.elevation : coords[sampleIndices[idx]].ele
+    );
+
+    const updated = coords.map((pt, i) => {
+      let sIdx = 0;
+      for (let k = 0; k < sampleIndices.length - 1; k++) {
+        if (i >= sampleIndices[k] && i <= sampleIndices[k + 1]) {
+          sIdx = k;
+          break;
+        }
+        if (k === sampleIndices.length - 2) sIdx = k;
+      }
+      const i0 = sampleIndices[sIdx];
+      const i1 = sampleIndices[sIdx + 1];
+      const e0 = sampledEle[sIdx];
+      const e1 = sampledEle[sIdx + 1];
+      const frac = i1 > i0 ? (i - i0) / (i1 - i0) : 0;
+      const interpEle = e0 + (e1 - e0) * frac;
+      return { ...pt, ele: Number(interpEle.toFixed(1)) };
+    });
+
+    return { coords: updated, realElev: true };
+  } catch (_) {
+    clearTimeout(timer);
+    return { coords, realElev: false };
   }
 }
 
@@ -226,17 +341,32 @@ async function downloadPlanDayGpx(dayId) {
 
   const toastEl = document.getElementById("mallorcaPlanToast");
   if (toastEl) {
-    toastEl.textContent = `Snapping ${day.dayLabel} track to roads...`;
+    toastEl.textContent = `Snapping ${day.dayLabel} route, cues & elevation...`;
   }
 
-  const snappedPts = await fetchRoadSnappedCoords(day.pts);
-  const usedRoadRouting = snappedPts.length > day.pts.length;
+  const routeData = await fetchRoadRouteData(day.pts);
+  const elevResult = await applyRealElevations(routeData.coords);
+  const snappedPts = elevResult.coords;
 
-  const esc = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const esc = s => String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
   const trackName = `Mallorca ${day.dayLabel} - ${day.title}`;
   const wptXml = day.pts.map(p =>
     `  <wpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele><name>${esc(p.name)}</name></wpt>`
   ).join("\n");
+
+  const rteXml = routeData.cues.length
+    ? `  <rte>\n    <name>${esc(trackName + " Cues")}</name>\n${
+        routeData.cues.map(c =>
+          `    <rtept lat="${c.lat}" lon="${c.lon}"><name>${esc(c.name)}</name><type>Generic</type></rtept>`
+        ).join("\n")
+      }\n  </rte>`
+    : "";
+
   const trkXml = snappedPts.map(p =>
     `      <trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele></trkpt>`
   ).join("\n");
@@ -245,7 +375,7 @@ async function downloadPlanDayGpx(dayId) {
 <gpx version="1.1" creator="ICU + Gemini Coach" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${esc(trackName)}</name><desc>${esc(day.route)}</desc></metadata>
 ${wptXml}
-  <trk>
+${rteXml ? rteXml + "\n" : ""}  <trk>
     <name>${esc(trackName)}</name>
     <type>cycling</type>
     <trkseg>
@@ -265,9 +395,11 @@ ${trkXml}
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 
   if (toastEl) {
-    toastEl.textContent = usedRoadRouting
-      ? `Downloaded road-snapped ${a.download} (${snappedPts.length} pts).`
-      : `Downloaded waypoint ${a.download} (offline fallback) — re-route in Komoot/Strava if needed.`;
+    const modeParts = [];
+    modeParts.push(routeData.usedRoadRouting ? `${snappedPts.length} road pts` : `${snappedPts.length} raw pts`);
+    modeParts.push(routeData.cues.length ? `${routeData.cues.length} turn cues` : "no turn cues");
+    modeParts.push(elevResult.realElev ? "DEM elevation" : "est. elevation");
+    toastEl.textContent = `Downloaded ${a.download} (${modeParts.join(" • ")}).`;
   }
 }
 
