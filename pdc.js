@@ -92,6 +92,26 @@ const CLIMB_PRESETS = {
     goalSec: 6300,
     goalLabel: "Sub-1:45:00 Target"
   },
+  brockley: {
+    label: "Brockley to Tall Pine Sign (Local)",
+    title: "Brockley Combe to Tall Pine Sign",
+    sub: "3.30 km • 5.5% avg (181m gain)",
+    dist: 3300,
+    grade: 5.5,
+    powerMode: "20m",
+    goalSec: 600,
+    goalLabel: "Sub-10:00 Target"
+  },
+  cheddargorge: {
+    label: "Cheddar Gorge (Local)",
+    title: "Cheddar Gorge",
+    sub: "4.20 km • 4.0% avg (168m gain)",
+    dist: 4200,
+    grade: 4.0,
+    powerMode: "20m",
+    goalSec: 720,
+    goalLabel: "Sub-12:00 Target"
+  },
   local4m: {
     label: "Blackhorse Hill (4-Min Hill)",
     title: "Local 4-Min Benchmark",
@@ -511,4 +531,10 @@ function drawPdcChart() {
 
   renderClimbSimulator();
   renderEventGoalCard();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", renderClimbSimulator);
+} else {
+  renderClimbSimulator();
 }
