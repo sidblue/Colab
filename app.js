@@ -694,6 +694,8 @@ async function syncAll(forceBrief = false) {
         };
       });
 
+    cachedRides.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || Number(b.id || 0) - Number(a.id || 0));
+
     localStorage.setItem("icu_cached_wellness", JSON.stringify(cachedWellness));
     localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));
     localStorage.setItem("icu_last_sync", newestStr);
@@ -920,6 +922,7 @@ async function generatePostRideDebrief(forceRefresh = false) {
     bodyEl.textContent = cachedText || err.message;
   }
 }
+
 function hydrateCachedData() {
   try {
     const w = localStorage.getItem("icu_cached_wellness");
