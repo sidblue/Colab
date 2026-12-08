@@ -1,4 +1,148 @@
 let simPreset = "sacalobra", simWeightKg = null, simWatts = null, showAllTimePdc = true;
+let customClimbKm = 8.0, customClimbElevM = 500;
+
+const CLIMB_PRESETS = {
+  sacalobra: {
+    label: "Sa Calobra (Mallorca)",
+    title: "Sa Calobra (Coll dels Reis)",
+    sub: "9.50 km • 7.0% avg (668m gain)",
+    dist: 9500,
+    grade: 7.0,
+    powerMode: "20m",
+    goalSec: 2100,
+    goalLabel: "Sub-35:00 Target"
+  },
+  puigmajor: {
+    label: "Puig Major via Sóller (Mallorca)",
+    title: "Puig Major (from Sóller)",
+    sub: "14.40 km • 5.7% avg (815m gain)",
+    dist: 14400,
+    grade: 5.7,
+    powerMode: "20m",
+    goalSec: 2880,
+    goalLabel: "Sub-48:00 Target"
+  },
+  femenia: {
+    label: "Coll de Femenia (Mallorca)",
+    title: "Coll de Femenia (from Pollença)",
+    sub: "7.20 km • 5.7% avg (416m gain)",
+    dist: 7200,
+    grade: 5.7,
+    powerMode: "20m",
+    goalSec: 1380,
+    goalLabel: "Sub-23:00 Target"
+  },
+  collsoller: {
+    label: "Coll de Sóller (Mallorca)",
+    title: "Coll de Sóller (North / Bunyola)",
+    sub: "8.90 km • 5.3% avg (473m gain)",
+    dist: 8900,
+    grade: 5.3,
+    powerMode: "20m",
+    goalSec: 1620,
+    goalLabel: "Sub-27:00 Target"
+  },
+  formentor: {
+    label: "Cap de Formentor (Mallorca)",
+    title: "Cap de Formentor Lighthouse",
+    sub: "10.80 km • 2.9% avg (309m gain)",
+    dist: 10800,
+    grade: 2.9,
+    powerMode: "20m",
+    goalSec: 1500,
+    goalLabel: "Sub-25:00 Target"
+  },
+  alpedhuez: {
+    label: "Alpe d'Huez (21 Hairpins)",
+    title: "Alpe d'Huez (21 Hairpins)",
+    sub: "13.80 km • 8.1% avg (1071m gain)",
+    dist: 13800,
+    grade: 8.1,
+    powerMode: "20m",
+    goalSec: 3300,
+    goalLabel: "Sub-55:00 Target"
+  },
+  ventoux: {
+    label: "Mont Ventoux via Bédoin",
+    title: "Mont Ventoux (from Bédoin)",
+    sub: "21.40 km • 7.4% avg (1639m gain)",
+    dist: 21400,
+    grade: 7.4,
+    powerMode: "20m",
+    goalSec: 5400,
+    goalLabel: "Sub-1:30:00 Target"
+  },
+  tourmalet: {
+    label: "Col du Tourmalet (Luz)",
+    title: "Col du Tourmalet (Luz-St-Sauveur)",
+    sub: "19.00 km • 7.4% avg (1404m gain)",
+    dist: 19000,
+    grade: 7.4,
+    powerMode: "20m",
+    goalSec: 4680,
+    goalLabel: "Sub-1:18:00 Target"
+  },
+  stelvio: {
+    label: "Passo dello Stelvio (Prato)",
+    title: "Passo dello Stelvio (from Prato)",
+    sub: "24.30 km • 7.4% avg (1808m gain)",
+    dist: 24300,
+    grade: 7.4,
+    powerMode: "20m",
+    goalSec: 6300,
+    goalLabel: "Sub-1:45:00 Target"
+  },
+  local4m: {
+    label: "Blackhorse Hill (4-Min Hill)",
+    title: "Local 4-Min Benchmark",
+    sub: "1.41 km • 7.4% avg (104m gain)",
+    dist: 1410,
+    grade: 7.4,
+    powerMode: "4m",
+    goalSec: 240,
+    goalLabel: "Sub-4:00 Target"
+  },
+  custom: {
+    label: "Custom Climb...",
+    title: "Custom Climb",
+    sub: "Custom distance & elevation",
+    dist: 8000,
+    grade: 6.3,
+    powerMode: "20m",
+    goalSec: 1800,
+    goalLabel: "Sub-30:00 Target"
+  }
+};
+
+function getActiveClimbConfig(p4, p20) {
+  const base4m = p4 || 340;
+  const base20m = Math.round((p20 || 225) * 0.96);
+
+  if (simPreset === "custom") {
+    const distM = Math.max(200, Math.round(customClimbKm * 1000));
+    const grade = distM > 0 ? Number(((customClimbElevM / distM) * 100).toFixed(1)) : 6.0;
+    return {
+      title: "Custom Climb",
+      sub: `${customClimbKm.toFixed(2)} km • ${grade}% avg (${Math.round(customClimbElevM)}m gain)`,
+      dist: distM,
+      grade,
+      baseW: base20m,
+      goalSec: 1800,
+      goalLabel: "Target 30:00"
+    };
+  }
+
+  const preset = CLIMB_PRESETS[simPreset] || CLIMB_PRESETS.sacalobra;
+  return {
+    title: preset.title,
+    sub: preset.sub,
+    dist: preset.dist,
+    grade: preset.grade,
+    baseW: preset.powerMode === "4m" ? base4m : base20m,
+    goalSec: preset.goalSec,
+    goalLabel: preset.goalLabel
+  };
+}
 
 function parsePowerCurves(raw) {
   const list = Array.isArray(raw) ? raw : (raw?.list || []);
@@ -63,7 +207,10 @@ function solveClimbSeconds(distM, gradePct, riderKg, watts) {
 }
 
 function fmtClimbClock(sec) {
-  const m = Math.floor(sec / 60), s = sec % 60;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
@@ -71,7 +218,14 @@ function setSimPreset(preset) {
   simPreset = preset;
   const p4 = cachedPdc?.find(d => d.sec === 240)?.w42 || 340;
   const p20 = cachedPdc?.find(d => d.sec === 1200)?.w42 || 225;
-  simWatts = preset === "local4m" ? p4 : Math.round(p20 * 0.96);
+  const cfg = getActiveClimbConfig(p4, p20);
+  simWatts = cfg.baseW;
+  renderClimbSimulator();
+}
+
+function updateCustomClimb(kmVal, elevVal) {
+  if (kmVal != null && !isNaN(Number(kmVal)) && Number(kmVal) > 0) customClimbKm = Number(kmVal);
+  if (elevVal != null && !isNaN(Number(elevVal)) && Number(elevVal) >= 0) customClimbElevM = Number(elevVal);
   renderClimbSimulator();
 }
 
@@ -84,17 +238,17 @@ function updateSimSliders(kgVal, wVal) {
 function renderClimbSimulator() {
   const host = document.getElementById("climbSimCard");
   if (!host) return;
+  const activeId = document.activeElement?.id;
+  if (activeId === "customClimbKmInput" || activeId === "customClimbElevInput") return;
+
   const wObj = latestMetric(cachedWellness, "weight");
   const liveKg = wObj ? Number(wObj.val) : 86.0;
   const p4 = cachedPdc?.find(d => d.sec === 240)?.w42 || 340;
   const p20 = cachedPdc?.find(d => d.sec === 1200)?.w42 || 225;
 
+  const cfg = getActiveClimbConfig(p4, p20);
   if (simWeightKg == null) simWeightKg = liveKg;
-  if (simWatts == null) simWatts = simPreset === "local4m" ? p4 : Math.round(p20 * 0.96);
-
-  const cfg = simPreset === "sacalobra"
-    ? { title: "Sa Calobra (Coll dels Reis)", sub: "9.50 km • 7.0% avg (668m gain)", dist: 9500, grade: 7.0, baseW: Math.round(p20 * 0.96), goalSec: 2100, goalLabel: "Sub-35:00 Target" }
-    : { title: "Local 4-Min Benchmark", sub: "1.41 km • 7.4% avg (104m gain)", dist: 1410, grade: 7.4, baseW: p4, goalSec: 240, goalLabel: "Sub-4:00 Target" };
+  if (simWatts == null) simWatts = cfg.baseW;
 
   const baselineSec = solveClimbSeconds(cfg.dist, cfg.grade, liveKg, cfg.baseW);
   const simSec = solveClimbSeconds(cfg.dist, cfg.grade, simWeightKg, simWatts);
@@ -105,13 +259,26 @@ function renderClimbSimulator() {
   const vam = Math.round(((cfg.dist * (cfg.grade / 100)) / simSec) * 3600);
 
   host.innerHTML = `<div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
       <div class="kpi-label">Climb Time Simulator</div>
-      <div class="tab-bar" style="margin:0; width:auto;">
-        <button class="tab-btn ${simPreset === "sacalobra" ? "active" : ""}" style="padding:3px 9px; font-size:11px;" onclick="setSimPreset('sacalobra')">Sa Calobra</button>
-        <button class="tab-btn ${simPreset === "local4m" ? "active" : ""}" style="padding:3px 9px; font-size:11px;" onclick="setSimPreset('local4m')">4-Min Hill</button>
-      </div>
+      <select id="climbPresetSelect" onchange="setSimPreset(this.value)" style="padding:4px 8px; font-size:11px; width:auto; max-width:62%;">
+        ${Object.entries(CLIMB_PRESETS).map(([key, item]) =>
+          `<option value="${key}" ${simPreset === key ? "selected" : ""}>${item.label}</option>`
+        ).join("")}
+      </select>
     </div>
+
+    ${simPreset === "custom" ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+      <div>
+        <label style="margin-top:0;">Distance (km)</label>
+        <input id="customClimbKmInput" type="number" step="0.1" min="0.2" value="${customClimbKm}" onchange="updateCustomClimb(this.value, null)" style="padding:5px 8px; font-size:12px;" />
+      </div>
+      <div>
+        <label style="margin-top:0;">Elevation (m)</label>
+        <input id="customClimbElevInput" type="number" step="5" min="0" value="${customClimbElevM}" onchange="updateCustomClimb(null, this.value)" style="padding:5px 8px; font-size:12px;" />
+      </div>
+    </div>` : ""}
+
     <div style="display:flex; justify-content:space-between; align-items:baseline; margin:4px 0 10px;">
       <div>
         <div style="font-size:13px; font-weight:700; color:var(--text);">${cfg.title}</div>
@@ -256,6 +423,7 @@ function renderEventGoalCard() {
     </div>
   </div>`;
 }
+
 function toggleAllTimePdc() {
   showAllTimePdc = !showAllTimePdc;
   drawPdcChart();
