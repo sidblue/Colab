@@ -1,5 +1,5 @@
-const CACHE_NAME = "icu-coach-v107";
-const ASSETS = ["./", "./index.html", "./style.css", "./pdc.js", "./app.js", "./manifest.json"];
+const CACHE_NAME = "colab-v108";
+const ASSETS = ["./", "./index.html", "./style.css", "./pdc.js", "./app.js", "./manifest.json", "./icon.jpg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
