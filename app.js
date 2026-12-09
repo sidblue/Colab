@@ -827,8 +827,10 @@ function toggleMallorcaPlanCollapse() {
 }
 
 function simulatePlanDayClimb(km, elevM) {
-  if (typeof customClimbKm !== "undefined") customClimbKm = Number(km);
-  if (typeof customClimbElevM !== "undefined") customClimbElevM = Number(elevM);
+  try {
+    if (typeof customClimbKm !== "undefined") customClimbKm = Number(km);
+    if (typeof customClimbElevM !== "undefined") customClimbElevM = Number(elevM);
+  } catch (_) {}
   if (typeof setSimPreset === "function") {
     setSimPreset("custom");
   } else if (typeof renderClimbSimulator === "function") {
@@ -1595,7 +1597,7 @@ function renderClimbSummaryPills(climbs, selectedIdx = 0) {
   if (!summaryBox) return;
   summaryBox.innerHTML = climbs.map((c, idx) => {
     const isSel = idx === selectedIdx;
-    return `<div class="climb-pill" onclick="selectClimbEffort(${idx})" style="cursor:pointer; border-color:${isSel ? "var(--accent)" : "var(--border)"}; background:${isSel ? "rgba(56,189,248,0.12)" : "#0f172a"};"><strong style="color:var(--accent);">Effort #${c.climbNum} (${Math.floor(c.durationSec / 60)}m${c.durationSec % 60}s &bull; ${c.elevGainM}m @ ${c.avgGradePct}%)</strong><br/>Avg ${c.avgWatts ?? "--"}W &bull; 1st Half: ${c.firstHalfWatts ?? "--"}W &rarr; 2nd Half: ${c.secondHalfWatts ?? "--"}W</div>`;
+    return `<div class="climb-pill" onclick="selectClimbEffort(${idx})" style="cursor:pointer; border-color:${isSel ? "var(--accent)" : "var(--border)"}; background:${isSel ? "rgba(56,189,248,0.12)" : "#0f172a"};"><strong style="color:var(--accent);">Effort #${escapeHtml(c.climbNum)} (${Math.floor(c.durationSec / 60)}m${c.durationSec % 60}s &bull; ${escapeHtml(c.elevGainM)}m @ ${escapeHtml(c.avgGradePct)}%)</strong><br/>Avg ${escapeHtml(c.avgWatts ?? "--")}W &bull; 1st Half: ${escapeHtml(c.firstHalfWatts ?? "--")}W &rarr; 2nd Half: ${escapeHtml(c.secondHalfWatts ?? "--")}W</div>`;
   }).join("");
 }
 
@@ -1622,18 +1624,18 @@ window.addEventListener("resize", () => {
   }
 });
 
+const GEMINI_MODELS = [
+  "models/gemini-2.5-flash",
+  "models/gemini-2.5-flash-lite",
+  "models/gemini-flash-latest"
+];
+
 async function callGemini(promptText) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
   if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
 
-  const preferred = [
-    "models/gemini-3.8-flash",
-    "models/gemini-3.5-flash-lite",
-    "models/gemini-flash-latest"
-  ];
-
   let lastErr = "No Gemini model responded.";
-  for (const m of preferred) {
+  for (const m of GEMINI_MODELS) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 20000);
@@ -1675,19 +1677,13 @@ async function callGeminiChat(systemInstruction, turns) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
   if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
 
-  const preferred = [
-    "models/gemini-3.8-flash",
-    "models/gemini-3.5-flash-lite",
-    "models/gemini-flash-latest"
-  ];
-
   const contents = (turns || []).map(t => ({
     role: t.role === "model" ? "model" : "user",
     parts: [{ text: String(t.text || "") }]
   }));
 
   let lastErr = "No Gemini model responded.";
-  for (const m of preferred) {
+  for (const m of GEMINI_MODELS) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 20000);
