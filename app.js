@@ -15,6 +15,7 @@ let activeCoachTab = "brief";
 let pdcStatusMsg = "";
 let hasBooted = false;
 let isAskingCoach = false;
+let coachChatHistory = [];
 let showMallorcaPlan = true;
 let showNutritionPlan = true;
 let nutritionDayMode = "baseline"; // "baseline" | "hard"
@@ -896,20 +897,8 @@ function getDefaultWorkoutDate() {
   return cachedRides.some(r => r.date === todayStr) ? tomorrowStr : todayStr;
 }
 
-function ensureConflictActionsContainer() {
-  let host = document.getElementById("conflictActions");
-  if (host) return host;
-  const errEl = document.getElementById("errorBox");
-  if (!errEl || !errEl.parentNode) return null;
-  host = document.createElement("div");
-  host.id = "conflictActions";
-  host.style.display = "none";
-  errEl.insertAdjacentElement("afterend", host);
-  return host;
-}
-
 function renderConflictActions(matches, dateStr) {
-  const host = ensureConflictActionsContainer();
+  const host = document.getElementById("conflictActions");
   if (!host) return;
 
   if (!matches.length) {
@@ -937,8 +926,10 @@ function renderConflictActions(matches, dateStr) {
 
 function checkWorkoutDateConflict(dateStr) {
   const cleanDate = String(dateStr || "").trim().slice(0, 10);
+  const noticeEl = document.getElementById("conflictNotice");
+
   if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
-    showError("");
+    if (noticeEl) noticeEl.textContent = "";
     renderConflictActions([], cleanDate);
     return [];
   }
@@ -946,20 +937,22 @@ function checkWorkoutDateConflict(dateStr) {
   const matches = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
     .filter(ev => ev && ev.date === cleanDate);
 
-  if (matches.length > 0) {
-    const summary = matches
-      .map(ev => `${ev.name || "Planned Workout"}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
-      .join(", ");
-    showError(`Schedule check for ${formatUkLongDate(cleanDate)}: workout already scheduled — ${summary}.`);
-  } else {
-    showError("");
+  if (noticeEl) {
+    if (matches.length > 0) {
+      const summary = matches
+        .map(ev => `${ev.name || "Planned Workout"}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
+        .join(", ");
+      noticeEl.textContent = `Schedule check for ${formatUkLongDate(cleanDate)}: workout already scheduled — ${summary}.`;
+    } else {
+      noticeEl.textContent = "";
+    }
   }
 
   renderConflictActions(matches, cleanDate);
   return matches;
 }
 
-async function deleteIcuEvent(eventId, dateStr, silent = false) {
+async function deleteIcuEvent(eventId, dateStr, skipConfirm = false) {
   const athleteId = localStorage.getItem("icu_athlete") || "i304327";
   const icuKey = localStorage.getItem("icu_key");
   if (!icuKey) {
@@ -969,6 +962,13 @@ async function deleteIcuEvent(eventId, dateStr, silent = false) {
   if (!eventId) {
     showError("Missing event ID — tap Sync first to refresh calendar event IDs.");
     return false;
+  }
+
+  const targetEv = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
+    .find(ev => String(ev?.id || "") === String(eventId));
+  if (!skipConfirm) {
+    const label = targetEv?.name ? `"${targetEv.name}"` : "this scheduled workout";
+    if (!window.confirm(`Delete ${label} from your Intervals.icu calendar?`)) return false;
   }
 
   try {
@@ -987,7 +987,7 @@ async function deleteIcuEvent(eventId, dateStr, silent = false) {
 
     const targetDate = dateStr || document.getElementById("workoutDate")?.value || "";
     const remaining = checkWorkoutDateConflict(targetDate);
-    if (!silent) {
+    if (!skipConfirm) {
       const statusEl = document.getElementById("pushStatus");
       if (statusEl) {
         statusEl.textContent = remaining.length
@@ -1014,6 +1014,16 @@ async function replaceWorkoutOnDate(dateStr) {
 
   const matches = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
     .filter(ev => ev && ev.date === cleanDate);
+
+  if (!matches.length) {
+    await pushWorkoutToIcu();
+    return;
+  }
+
+  const existingNames = matches.map(ev => ev.name || "Planned Workout").join(", ");
+  if (!window.confirm(`Delete ${matches.length} existing workout(s) on ${formatUkDate(cleanDate)} (${existingNames}) and push "${name}"?`)) {
+    return;
+  }
 
   for (const ev of matches) {
     const ok = await deleteIcuEvent(ev.id, cleanDate, true);
@@ -1486,6 +1496,140 @@ async function callGemini(promptText) {
   throw new Error(lastErr);
 }
 
+async function callGeminiChat(systemInstruction, turns) {
+  const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
+  if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
+
+  const preferred = [
+    "models/gemini-3.8-flash",
+    "models/gemini-3.5-flash-lite",
+    "models/gemini-flash-latest"
+  ];
+
+  const contents = (turns || []).map(t => ({
+    role: t.role === "model" ? "model" : "user",
+    parts: [{ text: String(t.text || "") }]
+  }));
+
+  let lastErr = "No Gemini model responded.";
+  for (const m of preferred) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/${m}:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemInstruction }] },
+              contents
+            }),
+            signal: controller.signal
+          }
+        );
+        clearTimeout(timer);
+        if (res.ok) {
+          const d = await res.json();
+          const text = d.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text) return text;
+        } else {
+          const e = await res.json().catch(() => ({}));
+          const shortName = m.replace("models/", "");
+          lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
+          if (res.status === 503 && attempt === 0) {
+            await new Promise(r => setTimeout(r, 1500));
+            continue;
+          }
+        }
+      } catch (err) {
+        clearTimeout(timer);
+        lastErr = err.name === "AbortError" ? `Timed out waiting for ${m.replace("models/", "")}` : err.message;
+      }
+      break;
+    }
+  }
+  throw new Error(lastErr);
+}
+
+function extractWorkoutStepsFromReply(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  const stepLines = lines.filter(line => {
+    const t = line.trim();
+    if (!t) return false;
+    return (
+      /^\d+\s*x\s*\(/i.test(t) ||
+      /\b\d+\s*(?:m|min|mins|s|sec|secs)\b.*(?:@|\b(?:z[1-7]|zone\s*[1-7]|ftp|ss|sweet\s*spot|w)\b)/i.test(t) ||
+      /^(?:warmup|warm\s*up|main(?:\s*set)?|cooldown|cool\s*down):?$/i.test(t)
+    );
+  });
+  return stepLines.length >= 2 ? stepLines.join("\n") : "";
+}
+
+function applyChatWorkoutToBuilder(msgIdx) {
+  const msg = coachChatHistory[msgIdx];
+  if (!msg || msg.role !== "model") return;
+  const steps = extractWorkoutStepsFromReply(msg.text) || msg.text.trim();
+
+  const editor = document.getElementById("workoutEditor");
+  const nameEl = document.getElementById("workoutName");
+  const dateEl = document.getElementById("workoutDate");
+  const stepsEl = document.getElementById("workoutSteps");
+
+  if (editor) editor.style.display = "block";
+  if (nameEl && !nameEl.value.trim()) nameEl.value = "Coach Chat Session";
+  if (dateEl && !dateEl.value) dateEl.value = getDefaultWorkoutDate();
+  if (stepsEl) {
+    stepsEl.value = steps;
+    updateWorkoutDurationPreview();
+  }
+  if (dateEl?.value) checkWorkoutDateConflict(dateEl.value);
+
+  editor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderCoachChatThread() {
+  const threadEl = document.getElementById("coachChatThread");
+  const clearBtn = document.getElementById("clearChatBtn");
+  if (!threadEl) return;
+
+  if (!coachChatHistory.length) {
+    threadEl.innerHTML = "";
+    threadEl.style.display = "none";
+    if (clearBtn) clearBtn.style.display = "none";
+    return;
+  }
+
+  threadEl.style.display = "grid";
+  if (clearBtn) clearBtn.style.display = "inline-block";
+
+  threadEl.innerHTML = coachChatHistory.map((msg, idx) => {
+    const isUser = msg.role === "user";
+    const loadBtn = !isUser && msg.text !== "Thinking..."
+      ? `<div style="margin-top:6px;"><button class="secondary" onclick="applyChatWorkoutToBuilder(${idx})" style="padding:3px 8px; font-size:10px; color:var(--accent);">Load into Workout Builder</button></div>`
+      : "";
+    return `<div style="
+      background:${isUser ? "rgba(56,189,248,0.12)" : "#0f172a"};
+      border:1px solid ${isUser ? "var(--accent)" : "var(--border)"};
+      border-radius:8px;
+      padding:8px 10px;
+      font-size:12px;
+      line-height:1.45;
+      color:var(--text);
+      white-space:pre-wrap;
+    "><div style="font-size:10px; font-weight:700; color:${isUser ? "var(--accent)" : "var(--green)"}; margin-bottom:2px; text-transform:uppercase;">${isUser ? "You" : "Gemini Coach"}</div>${escapeHtml(msg.text)}${loadBtn}</div>`;
+  }).join("");
+
+  threadEl.scrollTop = threadEl.scrollHeight;
+}
+
+function clearCoachChat() {
+  coachChatHistory = [];
+  localStorage.removeItem("icu_coach_chat_history");
+  renderCoachChatThread();
+}
+
 function extractClimbsFromStreams(streamsArr, rideMeta) {
   const byType = {};
   (streamsArr || []).forEach(s => { if (s.type && Array.isArray(s.data)) byType[s.type] = s.data; });
@@ -1772,47 +1916,86 @@ function renderDashboard() {
 async function runGemini(forceRefresh = false) {
   switchCoachTab("brief");
   const outEl = document.getElementById("coachOutput");
-  const question = (document.getElementById("customQuestion")?.value || "").trim();
+  const inputEl = document.getElementById("customQuestion");
+  const askBtn = document.getElementById("askCoachBtn");
+  const question = (inputEl?.value || "").trim();
   const todayStr = formatLocalIsoDate();
   const todayUk = formatUkLongDate(todayStr);
   const goalUk = formatUkLongDate(WEIGHT_PLAN.goalDate);
   const cachedBrief = localStorage.getItem("icu_cached_briefing");
   const cachedDate = localStorage.getItem("icu_briefing_date");
 
-  if (!question && isAskingCoach) return;
+  const telemetryContext = {
+    today: todayUk,
+    ftpWatts: getAthleteFtp(),
+    weightTarget: { goalKg: WEIGHT_PLAN.goalKg, goalDate: goalUk },
+    wellness14d: cachedWellness.slice(-14),
+    powerCurve: cachedPdc,
+    recentRides7d: cachedRides,
+    upcomingScheduledWorkouts: (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).slice(0, 10),
+    activeClimbSummary: activeClimbReport?.climbs
+      ? activeClimbReport.climbs.map(({ splits10s, altTrace, ...rest }) => rest)
+      : null
+  };
 
-  if (!question && !forceRefresh && cachedBrief && cachedDate === todayStr) {
+  if (question) {
+    if (isAskingCoach) return;
+    isAskingCoach = true;
+    if (askBtn) askBtn.disabled = true;
+    if (inputEl) inputEl.value = "";
+
+    coachChatHistory.push({ role: "user", text: question });
+    coachChatHistory.push({ role: "model", text: "Thinking..." });
+    renderCoachChatThread();
+
+    const systemInstruction = `You are an endurance cycling coach. Today is ${todayUk}.
+Answer concisely in plain text with no markdown asterisks, using UK date format (DD/MM/YYYY or DD MMM YYYY).
+Base your answers on the athlete's live telemetry below and maintain context across the conversation.
+If prescribing a structured workout, format each step cleanly on its own line (e.g., "10m 55% Z1-Z2", "4x (4m 108% Z5, 3m 50% Z1)", "10m 50% Z1") so it can be loaded directly into the workout builder.
+Telemetry: ${JSON.stringify(telemetryContext)}`;
+
+    try {
+      const priorTurns = coachChatHistory.slice(0, -1).slice(-12);
+      const reply = await callGeminiChat(systemInstruction, priorTurns);
+      showError("");
+      coachChatHistory[coachChatHistory.length - 1] = { role: "model", text: reply };
+      localStorage.setItem("icu_coach_chat_history", JSON.stringify(coachChatHistory.slice(-12)));
+      renderCoachChatThread();
+    } catch (err) {
+      coachChatHistory[coachChatHistory.length - 1] = { role: "model", text: "Error: " + err.message };
+      renderCoachChatThread();
+    } finally {
+      isAskingCoach = false;
+      if (askBtn) askBtn.disabled = false;
+      inputEl?.focus();
+    }
+    return;
+  }
+
+  if (!forceRefresh && cachedBrief && cachedDate === todayStr) {
     if (outEl) outEl.textContent = cachedBrief;
     showError("");
     return;
   }
 
-  if (question) isAskingCoach = true;
   if (outEl) outEl.textContent = "Analyzing telemetry with Gemini...";
-  const prompt = `You are an endurance cycling coach. Today is ${todayUk}.
-${question ? "Question: " + question : `Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by ${goalUk}, and today's/tomorrow's session.`}
+  const briefPrompt = `You are an endurance cycling coach. Today is ${todayUk}.
+Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by ${goalUk}, and today's/tomorrow's session.
 Use UK date format (DD/MM/YYYY or DD MMM YYYY) whenever referencing dates, and keep formatting plain with no markdown asterisks.
-Wellness: ${JSON.stringify(cachedWellness.slice(-14))}
-Power Curve: ${JSON.stringify(cachedPdc)}
-Rides: ${JSON.stringify(cachedRides)}`;
+Telemetry: ${JSON.stringify(telemetryContext)}`;
+
   try {
-    const reply = await callGemini(prompt);
+    const reply = await callGemini(briefPrompt);
     showError("");
     if (outEl) outEl.textContent = reply;
-    if (!question) {
-      localStorage.setItem("icu_cached_briefing", reply);
-      localStorage.setItem("icu_briefing_date", todayStr);
-    } else if (document.getElementById("customQuestion")) {
-      document.getElementById("customQuestion").value = "";
-    }
+    localStorage.setItem("icu_cached_briefing", reply);
+    localStorage.setItem("icu_briefing_date", todayStr);
   } catch (err) {
-    if (!question && cachedBrief) {
+    if (cachedBrief) {
       if (outEl) outEl.textContent = cachedBrief;
     } else if (outEl) {
       outEl.textContent = err.message;
     }
-  } finally {
-    if (question) isAskingCoach = false;
   }
 }
 
@@ -2162,16 +2345,19 @@ function hydrateCachedData() {
     const b = localStorage.getItem("icu_cached_briefing");
     const c = localStorage.getItem("icu_cached_climb");
     const s = localStorage.getItem("icu_last_sync");
+    const chatHist = localStorage.getItem("icu_coach_chat_history");
     if (w) cachedWellness = JSON.parse(w);
     if (r) cachedRides = JSON.parse(r);
     if (p) cachedPdc = JSON.parse(p);
     if (fe) cachedFutureEvents = JSON.parse(fe);
+    if (chatHist) coachChatHistory = JSON.parse(chatHist);
     if (cachedWellness.length || cachedRides.length) {
       selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
       renderDashboard();
       if (cachedRides[0]) renderLastRidePowerZones(cachedRides[0], false);
     }
     if (b && document.getElementById("coachOutput")) document.getElementById("coachOutput").textContent = b;
+    renderCoachChatThread();
     if (c) {
       const parsedC = JSON.parse(c);
       if (parsedC.report) {
@@ -2202,7 +2388,19 @@ function initApp() {
   hydrateCachedData();
   renderMallorcaPlanCard();
   renderNutritionPlanCard();
-  ensureConflictActionsContainer();
+  renderCoachChatThread();
+
+  const customQEl = document.getElementById("customQuestion");
+  if (customQEl && !customQEl.dataset.enterBound) {
+    customQEl.dataset.enterBound = "1";
+    customQEl.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        runGemini();
+      }
+    });
+  }
+
   const workoutDateEl = document.getElementById("workoutDate");
   if (workoutDateEl) {
     workoutDateEl.value = getDefaultWorkoutDate();
