@@ -350,6 +350,14 @@ function getAthleteFtp() {
   return est && est > 50 ? Math.round(est) : 280;
 }
 
+function getFtpProvenance() {
+  const saved = Number(localStorage.getItem("icu_ftp"));
+  if (saved > 50) return "manual_localStorage_icu_ftp";
+  const est = Number(cachedPdc?.ftp || cachedPdc?.eFtp);
+  if (est > 50) return "power_curve_pdc";
+  return "app_default_fallback_280";
+}
+
 function formatDurationShort(secs) {
   const s = Math.max(0, Math.round(secs || 0));
   const m = Math.floor(s / 60);
@@ -1229,6 +1237,7 @@ function saveKeys() {
   localStorage.setItem("icu_athlete", (document.getElementById("athleteIdInput")?.value || "i304327").trim());
   localStorage.setItem("icu_key", (document.getElementById("icuKeyInput")?.value || "").trim());
   localStorage.setItem("gemini_key", (document.getElementById("geminiKeyInput")?.value || "").trim());
+  localStorage.removeItem("icu_gemini_quota_block");
   document.getElementById("settingsPanel")?.classList.remove("open");
   syncAll(true);
 }
@@ -1642,6 +1651,43 @@ const GEMINI_MODELS = [
   "models/gemini-flash-latest"
 ];
 
+function getActiveQuotaBlock() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("icu_gemini_quota_block") || "null");
+    if (!raw || typeof raw.untilMs !== "number") return null;
+    if (Date.now() >= raw.untilMs) {
+      localStorage.removeItem("icu_gemini_quota_block");
+      return null;
+    }
+    return raw;
+  } catch (_) {
+    return null;
+  }
+}
+
+function parseQuotaRetryMs(errMsg, apiErrorObj) {
+  const retryDelayStr = apiErrorObj?.details?.find(d => typeof d?.retryDelay === "string")?.retryDelay || "";
+  const delaySecMatch = /^(\d+(?:\.\d+)?)s$/i.exec(retryDelayStr.trim());
+  if (delaySecMatch) {
+    return Math.min(24 * 3600 * 1000, Math.max(30000, Math.round(Number(delaySecMatch[1]) * 1000)));
+  }
+  const msgSecMatch = /retry in\s+(\d+(?:\.\d+)?)s/i.exec(String(errMsg || ""));
+  if (msgSecMatch) {
+    return Math.min(24 * 3600 * 1000, Math.max(30000, Math.round(Number(msgSecMatch[1]) * 1000)));
+  }
+  return 6 * 3600 * 1000;
+}
+
+function recordQuotaBlock(errMsg, apiErrorObj) {
+  const blockMs = parseQuotaRetryMs(errMsg, apiErrorObj);
+  const block = {
+    untilMs: Date.now() + blockMs,
+    reason: String(errMsg || "Gemini quota reached (HTTP 429).")
+  };
+  localStorage.setItem("icu_gemini_quota_block", JSON.stringify(block));
+  return block;
+}
+
 function extractJsonObject(rawText) {
   const cleaned = String(rawText || "")
     .replace(/^```(?:json)?\s*/i, "")
@@ -1662,6 +1708,12 @@ function extractJsonObject(rawText) {
 async function callGemini(promptText) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
   if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
+
+  const quotaBlock = getActiveQuotaBlock();
+  if (quotaBlock) {
+    const minsLeft = Math.max(1, Math.ceil((quotaBlock.untilMs - Date.now()) / 60000));
+    throw new Error(`Gemini quota paused (~${minsLeft}m left). Check AI Studio billing/key or try again later.`);
+  }
 
   let lastErr = "No Gemini model responded.";
   for (const m of GEMINI_MODELS) {
@@ -1687,6 +1739,10 @@ async function callGemini(promptText) {
           const e = await res.json().catch(() => ({}));
           const shortName = m.replace("models/", "");
           lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
+          if (res.status === 429) {
+            recordQuotaBlock(lastErr, e.error);
+            throw new Error(lastErr);
+          }
           if (res.status === 503 && attempt === 0) {
             await new Promise(r => setTimeout(r, 1500));
             continue;
@@ -1694,6 +1750,7 @@ async function callGemini(promptText) {
         }
       } catch (err) {
         clearTimeout(timer);
+        if (/HTTP 429\b/.test(err.message)) throw err;
         lastErr = err.name === "AbortError" ? `Timed out waiting for ${m.replace("models/", "")}` : err.message;
       }
       break;
@@ -1705,6 +1762,12 @@ async function callGemini(promptText) {
 async function callGeminiChat(systemInstruction, turns) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
   if (!geminiKey) throw new Error("Tap Keys to enter your Gemini API key.");
+
+  const quotaBlock = getActiveQuotaBlock();
+  if (quotaBlock) {
+    const minsLeft = Math.max(1, Math.ceil((quotaBlock.untilMs - Date.now()) / 60000));
+    throw new Error(`Gemini quota paused (~${minsLeft}m left). Check AI Studio billing/key or try again later.`);
+  }
 
   const contents = (turns || []).map(t => ({
     role: t.role === "model" ? "model" : "user",
@@ -1738,6 +1801,10 @@ async function callGeminiChat(systemInstruction, turns) {
           const e = await res.json().catch(() => ({}));
           const shortName = m.replace("models/", "");
           lastErr = `Gemini HTTP ${res.status} (${shortName}): ${e.error?.message || res.statusText}`;
+          if (res.status === 429) {
+            recordQuotaBlock(lastErr, e.error);
+            throw new Error(lastErr);
+          }
           if (res.status === 503 && attempt === 0) {
             await new Promise(r => setTimeout(r, 1500));
             continue;
@@ -1745,6 +1812,7 @@ async function callGeminiChat(systemInstruction, turns) {
         }
       } catch (err) {
         clearTimeout(timer);
+        if (/HTTP 429\b/.test(err.message)) throw err;
         lastErr = err.name === "AbortError" ? `Timed out waiting for ${m.replace("models/", "")}` : err.message;
       }
       break;
@@ -2164,10 +2232,13 @@ async function runGemini(forceRefresh = false) {
   const goalUk = formatUkLongDate(WEIGHT_PLAN.goalDate);
   const cachedBrief = localStorage.getItem("icu_cached_briefing");
   const cachedDate = localStorage.getItem("icu_briefing_date");
+  const ftpWatts = getAthleteFtp();
+  const ftpSource = getFtpProvenance();
 
   const telemetryContext = {
     today: todayUk,
-    ftpWatts: getAthleteFtp(),
+    ftpWatts,
+    ftpSource,
     weightTarget: { goalKg: WEIGHT_PLAN.goalKg, goalDate: goalUk },
     wellness14d: cachedWellness.slice(-14),
     powerCurve: cachedPdc,
@@ -2191,6 +2262,7 @@ async function runGemini(forceRefresh = false) {
     const systemInstruction = `You are an endurance cycling coach. Today is ${todayUk}.
 Answer concisely in plain text with no markdown asterisks, using UK date format (DD/MM/YYYY or DD MMM YYYY).
 Base your answers on the athlete's live telemetry below and maintain context across the conversation.
+FTP provenance rule: ftpWatts (${ftpWatts}W) has ftpSource="${ftpSource}". "app_default_fallback_280" means a hardcoded fallback in this web app when no saved or PDC FTP is present, NOT synced from Intervals.icu athlete settings. "power_curve_pdc" means from cached power curve data, and "manual_localStorage_icu_ftp" means manually saved in the browser. Never claim FTP was synced from Intervals.icu unless ftpSource explicitly says so.
 If prescribing a structured workout, format each step cleanly on its own line (e.g., "10m 55% Z1-Z2", "4x (4m 108% Z5, 3m 50% Z1)", "10m 50% Z1") so it can be loaded directly into the workout builder.
 Telemetry: ${JSON.stringify(telemetryContext)}`;
 
@@ -2221,6 +2293,7 @@ Telemetry: ${JSON.stringify(telemetryContext)}`;
   if (outEl) outEl.textContent = "Analyzing telemetry with Gemini...";
   const briefPrompt = `You are an endurance cycling coach. Today is ${todayUk}.
 Give a concise mobile briefing covering form/recovery, 14-day weight & power progression toward 78.0 kg by ${goalUk}, and today's/tomorrow's session.
+Note that ftpWatts (${ftpWatts}W) has ftpSource="${ftpSource}" ("app_default_fallback_280" is a local app fallback, not synced from Intervals.icu). Never claim FTP came from Intervals.icu unless ftpSource indicates it.
 Use UK date format (DD/MM/YYYY or DD MMM YYYY) whenever referencing dates, and keep formatting plain with no markdown asterisks.
 Telemetry: ${JSON.stringify(telemetryContext)}`;
 
