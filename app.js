@@ -23,6 +23,7 @@ let isAskingCoach = false;
 let coachChatHistory = [];
 let showMallorcaPlan = true;
 let showNutritionPlan = true;
+let showRecentRides = true;
 let nutritionDayMode = "baseline"; // "baseline" | "hard"
 
 const WEIGHT_PLAN = {
@@ -2054,24 +2055,8 @@ async function syncAll(forceBrief = false) {
   }
 }
 
-function getHiddenRideIds() {
-  try {
-    return JSON.parse(localStorage.getItem("icu_hidden_rides") || "{}");
-  } catch (_) {
-    return {};
-  }
-}
-
-function toggleRideHidden(rideKey, event) {
-  if (event) event.stopPropagation();
-  const hidden = getHiddenRideIds();
-  hidden[rideKey] = !hidden[rideKey];
-  localStorage.setItem("icu_hidden_rides", JSON.stringify(hidden));
-  renderDashboard();
-}
-
-function unhideAllRides() {
-  localStorage.setItem("icu_hidden_rides", "{}");
+function toggleRecentRides() {
+  showRecentRides = !showRecentRides;
   renderDashboard();
 }
 
@@ -2111,47 +2096,50 @@ function renderDashboard() {
 
   const listEl = document.getElementById("ridesList");
   if (listEl) {
-    if (!cachedRides.length) {
+    const cardEl = listEl.closest(".card");
+    const labelEl = cardEl?.querySelector(".kpi-label");
+    if (cardEl && labelEl) {
+      let headerRow = cardEl.querySelector(".rides-card-header");
+      if (!headerRow) {
+        headerRow = document.createElement("div");
+        headerRow.className = "rides-card-header";
+        headerRow.style.cssText = "display:flex; justify-content:space-between; align-items:center;";
+        labelEl.style.marginBottom = "0";
+        const btn = document.createElement("button");
+        btn.id = "toggleRidesBtn";
+        btn.className = "secondary";
+        btn.style.cssText = "padding:4px 8px; font-size:11px; flex-shrink:0;";
+        btn.onclick = toggleRecentRides;
+        labelEl.parentNode.insertBefore(headerRow, labelEl);
+        headerRow.appendChild(labelEl);
+        headerRow.appendChild(btn);
+      }
+      headerRow.style.marginBottom = showRecentRides ? "8px" : "0";
+      const toggleBtn = document.getElementById("toggleRidesBtn");
+      if (toggleBtn) toggleBtn.textContent = showRecentRides ? "Hide" : "Show";
+    }
+
+    if (!showRecentRides) {
+      listEl.innerHTML = "";
+    } else if (!cachedRides.length) {
       listEl.textContent = "No rides recorded in the last 7 days.";
     } else {
-      const hiddenRides = getHiddenRideIds();
-      const indexedRides = cachedRides.map((r, idx) => ({
-        ride: r,
-        idx,
-        key: String(r.id ?? `${r.date}_${r.name}_${idx}`)
-      }));
-      const visibleRides = indexedRides.filter(item => !hiddenRides[item.key]);
-      const hiddenRideCount = indexedRides.length - visibleRides.length;
-
-      const headerBar = hiddenRideCount > 0
-        ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
-            <button class="secondary" onclick="unhideAllRides()" style="padding:3px 8px; font-size:10px; color:var(--amber);">Show Hidden (${hiddenRideCount})</button>
-          </div>`
-        : "";
-
-      const rowsHtml = visibleRides.length
-        ? visibleRides.map(({ ride: r, idx, key }) => {
-            const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
-            const stravaBtn = stravaNum
-              ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
-              : "";
-            return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
-              <div>
-                <div style="font-weight:600; color:var(--text);">${escapeHtml(r.name)}</div>
-                <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                <div style="text-align:right;">
-                  <div style="font-weight:700; color:var(--accent);">${r.np ? escapeHtml(r.np) + "W NP" : "--"}</div>
-                  <div class="sub">${r.load ? "Load " + escapeHtml(r.load) : "Tap for climbs"}</div>
-                </div>
-                <button class="secondary" onclick="toggleRideHidden('${escapeHtml(key)}', event)" style="padding:3px 7px; font-size:10px; color:var(--muted);">Hide</button>
-              </div>
-            </div>`;
-          }).join("")
-        : `<div class="sub" style="padding:4px 0;">All rides hidden. Tap <strong>Show Hidden (${hiddenRideCount})</strong> above to restore them.</div>`;
-
-      listEl.innerHTML = headerBar + rowsHtml;
+      listEl.innerHTML = cachedRides.map((r, idx) => {
+        const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
+        const stravaBtn = stravaNum
+          ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
+          : "";
+        return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
+          <div>
+            <div style="font-weight:600; color:var(--text);">${escapeHtml(r.name)}</div>
+            <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
+          </div>
+          <div style="text-align:right; flex-shrink:0;">
+            <div style="font-weight:700; color:var(--accent);">${r.np ? escapeHtml(r.np) + "W NP" : "--"}</div>
+            <div class="sub">${r.load ? "Load " + escapeHtml(r.load) : "Tap for climbs"}</div>
+          </div>
+        </div>`;
+      }).join("");
     }
   }
 
