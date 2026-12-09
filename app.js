@@ -916,6 +916,21 @@ function getDefaultWorkoutDate() {
   return cachedRides.some(r => r.date === todayStr) ? tomorrowStr : todayStr;
 }
 
+function getEffectiveAthleteId() {
+  const saved = (localStorage.getItem("icu_athlete") || "").trim();
+  return saved && saved !== "i304327" ? saved : "0";
+}
+
+function shiftIsoDate(dateStr, deltaDays) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
+  if (!m) return dateStr;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + deltaDays));
+  const y = dt.getUTCFullYear();
+  const mo = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(dt.getUTCDate()).padStart(2, "0");
+  return `${y}-${mo}-${d}`;
+}
+
 function renderConflictActions(matches, dateStr) {
   const host = document.getElementById("conflictActions");
   if (!host) return;
@@ -935,12 +950,13 @@ function renderConflictActions(matches, dateStr) {
     const evId = ev.id != null ? String(ev.id) : "";
     const evName = ev.name || "Workout";
     const label = `Delete "${escapeHtml(evName)}"${ev.load != null ? ` (Load ${ev.load})` : ""}`;
-    return `<button class="secondary" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(dateStr)}', false, '${escapeHtml(evName)}')" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--red);">${label}</button>`;
+    return `<button class="secondary" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(dateStr)}', true, '${escapeHtml(evName)}')" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--red);">${label}</button>`;
   }).join("");
 
+  const clearAllBtn = `<button class="secondary" onclick="clearAllWorkoutsOnDate('${escapeHtml(dateStr)}')" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--red);">Clear All on Date (${matches.length})</button>`;
   const replaceBtn = `<button class="secondary" onclick="replaceWorkoutOnDate('${escapeHtml(dateStr)}')" style="padding:4px 8px; font-size:11px; color:var(--amber); border-color:var(--amber);">Delete Existing &amp; Push Current</button>`;
 
-  host.innerHTML = deleteBtns + replaceBtn;
+  host.innerHTML = deleteBtns + clearAllBtn + replaceBtn;
 }
 
 function checkWorkoutDateConflict(dateStr) {
@@ -972,17 +988,25 @@ function checkWorkoutDateConflict(dateStr) {
 }
 
 async function fetchLiveEventsOnDate(athleteId, icuKey, dateStr) {
+  const id = athleteId || getEffectiveAthleteId();
   const headers = { Authorization: "Basic " + btoa("API_KEY:" + icuKey) };
+  const oldest = shiftIsoDate(dateStr, -1);
+  const newest = shiftIsoDate(dateStr, 1);
   const res = await fetch(
-    `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/events?oldest=${encodeURIComponent(dateStr)}&newest=${encodeURIComponent(dateStr)}`,
+    `https://intervals.icu/api/v1/athlete/${encodeURIComponent(id)}/events?oldest=${encodeURIComponent(oldest)}&newest=${encodeURIComponent(newest)}`,
     { headers }
   );
-  if (!res.ok) throw new Error("Lookup HTTP " + res.status);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Lookup HTTP ${res.status}${body ? ": " + body.slice(0, 120) : ""}`);
+  }
   const raw = await res.json();
   return (Array.isArray(raw) ? raw : [])
     .filter(e => {
-      const d = String(e.start_date_local || e.start_date || "").slice(0, 10);
-      return d === dateStr && (!e.category || e.category === "WORKOUT");
+      const localDay = String(e.start_date_local || "").slice(0, 10);
+      const utcDay = String(e.start_date || "").slice(0, 10);
+      const onDate = localDay === dateStr || (!localDay && utcDay === dateStr);
+      return onDate && (!e.category || e.category === "WORKOUT");
     })
     .map(e => ({
       id: e.id,
@@ -1003,9 +1027,9 @@ async function resolveEventIdOnDate(athleteId, icuKey, dateStr, eventName = "") 
   return matches.find(e => e.id != null)?.id ?? null;
 }
 
-async function deleteIcuEvent(eventId, dateStr, skipConfirm = false, eventName = "") {
-  const athleteId = localStorage.getItem("icu_athlete") || "i304327";
-  const icuKey = localStorage.getItem("icu_key");
+async function deleteIcuEvent(eventId, dateStr, _skipConfirm = true, eventName = "") {
+  const athleteId = getEffectiveAthleteId();
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
   if (!icuKey) {
     showError("Tap Keys to enter your Intervals.icu API key.");
     return false;
@@ -1019,25 +1043,18 @@ async function deleteIcuEvent(eventId, dateStr, skipConfirm = false, eventName =
       targetId = await resolveEventIdOnDate(athleteId, icuKey, targetDate, eventName);
     } catch (err) {
       showError("Lookup failed: " + err.message);
+      setPushStatus("Lookup failed: " + err.message, 0);
       return false;
     }
   }
 
   if (!targetId) {
     showError("Could not find a matching Intervals.icu event ID for that date.");
+    setPushStatus("No event ID found on Intervals.icu for " + formatUkDate(targetDate), 0);
     return false;
   }
 
-  const targetEv = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
-    .find(ev => ev && String(ev.id) === String(targetId));
-
-  if (!skipConfirm) {
-    const loadInfo = targetEv?.load != null ? ` (Load ${targetEv.load})` : "";
-    const label = (targetEv?.name || eventName)
-      ? `"${targetEv?.name || eventName}"${loadInfo}`
-      : "this scheduled workout";
-    if (!window.confirm(`Delete ${label} from your Intervals.icu calendar?`)) return false;
-  }
+  setPushStatus(`Deleting event #${targetId}...`, 0);
 
   try {
     const res = await fetch(
@@ -1047,7 +1064,10 @@ async function deleteIcuEvent(eventId, dateStr, skipConfirm = false, eventName =
         headers: { Authorization: "Basic " + btoa("API_KEY:" + icuKey) }
       }
     );
-    if (!res.ok) throw new Error("Delete HTTP " + res.status);
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Delete HTTP ${res.status}${errText ? ": " + errText.slice(0, 120) : ""}`);
+    }
 
     const liveRemaining = targetDate
       ? await fetchLiveEventsOnDate(athleteId, icuKey, targetDate).catch(() => null)
@@ -1066,25 +1086,74 @@ async function deleteIcuEvent(eventId, dateStr, skipConfirm = false, eventName =
     }
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
 
+    showError("");
     const remaining = checkWorkoutDateConflict(targetDate);
-    if (!skipConfirm) {
-      setPushStatus(
-        remaining.length
-          ? `Deleted workout; ${remaining.length} still scheduled on ${formatUkDate(targetDate)}.`
-          : `Deleted workout on ${formatUkDate(targetDate)} from Intervals.icu.`,
-        5000
-      );
-    }
+    setPushStatus(
+      remaining.length
+        ? `Deleted event #${targetId}; ${remaining.length} left on ${formatUkDate(targetDate)}.`
+        : `Deleted from Intervals.icu (${formatUkDate(targetDate)}).`,
+      5000
+    );
     return true;
   } catch (err) {
     showError("Delete failed: " + err.message);
+    setPushStatus("Delete failed: " + err.message, 0);
     return false;
   }
 }
 
+async function clearAllWorkoutsOnDate(dateStr) {
+  const athleteId = getEffectiveAthleteId();
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
+  const cleanDate = String(dateStr || document.getElementById("workoutDate")?.value || "").trim().slice(0, 10);
+
+  if (!icuKey) {
+    showError("Tap Keys to enter your Intervals.icu API key.");
+    return;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    showError("Select a valid workout date first.");
+    return;
+  }
+
+  let liveMatches = [];
+  try {
+    liveMatches = await fetchLiveEventsOnDate(athleteId, icuKey, cleanDate);
+  } catch (err) {
+    showError("Failed to fetch live Intervals.icu events: " + err.message);
+    setPushStatus("Lookup failed: " + err.message, 0);
+    return;
+  }
+
+  if (!liveMatches.length) {
+    cachedFutureEvents = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
+      .filter(ev => ev && String(ev.date || "").slice(0, 10) !== cleanDate);
+    localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
+    checkWorkoutDateConflict(cleanDate);
+    setPushStatus(`No workouts found on ${formatUkDate(cleanDate)}.`, 5000);
+    return;
+  }
+
+  setPushStatus(`Deleting ${liveMatches.length} workout(s) on ${formatUkDate(cleanDate)}...`, 0);
+
+  let deletedCount = 0;
+  for (const ev of liveMatches) {
+    const ok = await deleteIcuEvent(ev.id, cleanDate, true, ev.name || "");
+    if (!ok) {
+      setPushStatus(`Stopped after ${deletedCount}/${liveMatches.length} deleted on ${formatUkDate(cleanDate)}.`, 0);
+      return;
+    }
+    deletedCount++;
+  }
+
+  showError("");
+  checkWorkoutDateConflict(cleanDate);
+  setPushStatus(`Cleared all ${deletedCount} workout(s) on ${formatUkDate(cleanDate)}.`, 5000);
+}
+
 async function replaceWorkoutOnDate(dateStr) {
-  const athleteId = localStorage.getItem("icu_athlete") || "i304327";
-  const icuKey = localStorage.getItem("icu_key");
+  const athleteId = getEffectiveAthleteId();
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
   const cleanDate = String(dateStr || document.getElementById("workoutDate")?.value || "").trim().slice(0, 10);
   const name = (document.getElementById("workoutName")?.value || "").trim();
   const description = (document.getElementById("workoutSteps")?.value || "").trim();
@@ -1099,18 +1168,7 @@ async function replaceWorkoutOnDate(dateStr) {
     liveMatches = await fetchLiveEventsOnDate(athleteId, icuKey, cleanDate);
   } catch (err) {
     showError("Failed to check live Intervals.icu events: " + err.message);
-    return;
-  }
-
-  if (!liveMatches.length) {
-    await pushWorkoutToIcu();
-    return;
-  }
-
-  const existingNames = liveMatches
-    .map(ev => `${ev.name}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
-    .join(", ");
-  if (!window.confirm(`Delete all ${liveMatches.length} existing workout(s) on ${formatUkDate(cleanDate)} (${existingNames}) and push "${name}"?`)) {
+    setPushStatus("Lookup failed: " + err.message, 0);
     return;
   }
 
@@ -2382,8 +2440,8 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
 }
 
 async function pushWorkoutToIcu() {
-  const athleteId = localStorage.getItem("icu_athlete") || "i304327";
-  const icuKey = localStorage.getItem("icu_key");
+  const athleteId = getEffectiveAthleteId();
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
   const name = (document.getElementById("workoutName")?.value || "").trim();
   const dateStr = String(document.getElementById("workoutDate")?.value || "").trim().slice(0, 10);
   const type = document.getElementById("workoutType")?.value || "Ride";
@@ -2394,7 +2452,7 @@ async function pushWorkoutToIcu() {
   }
 
   try {
-    const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
+    const res = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/events`, {
       method: "POST",
       headers: { Authorization: "Basic " + btoa("API_KEY:" + icuKey), "Content-Type": "application/json" },
       body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
