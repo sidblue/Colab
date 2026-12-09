@@ -896,6 +896,28 @@ function getDefaultWorkoutDate() {
   return cachedRides.some(r => r.date === todayStr) ? tomorrowStr : todayStr;
 }
 
+function checkWorkoutDateConflict(dateStr) {
+  const cleanDate = String(dateStr || "").trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    showError("");
+    return [];
+  }
+
+  const matches = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
+    .filter(ev => ev && ev.date === cleanDate);
+
+  if (matches.length > 0) {
+    const summary = matches
+      .map(ev => `${ev.name || "Planned Workout"}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
+      .join(", ");
+    showError(`Schedule check for ${formatUkLongDate(cleanDate)}: workout already scheduled — ${summary}.`);
+  } else {
+    showError("");
+  }
+
+  return matches;
+}
+
 function showError(msg) {
   const el = document.getElementById("errorBox");
   if (el) el.textContent = msg || "";
@@ -1530,8 +1552,13 @@ async function syncAll(forceBrief = false) {
         if (d && e.name && !plannedByDate[d]) plannedByDate[d] = e.name;
       });
       cachedFutureEvents = workouts
-        .filter(e => e.start_date_local?.slice(0, 10) >= newestStr && e.icu_training_load > 0)
-        .map(e => ({ date: (e.start_date_local || "").slice(0, 10), load: Number(e.icu_training_load) }));
+        .filter(e => (e.start_date_local || "").slice(0, 10) >= newestStr)
+        .map(e => ({
+          date: (e.start_date_local || "").slice(0, 10),
+          name: e.name || "Planned Workout",
+          type: e.type || "Ride",
+          load: e.icu_training_load != null ? Number(e.icu_training_load) : null
+        }));
       localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
     }
 
@@ -1561,7 +1588,10 @@ async function syncAll(forceBrief = false) {
     localStorage.setItem("icu_last_sync", newestStr);
 
     const workoutDateEl = document.getElementById("workoutDate");
-    if (workoutDateEl) workoutDateEl.value = getDefaultWorkoutDate();
+    if (workoutDateEl) {
+      workoutDateEl.value = getDefaultWorkoutDate();
+      checkWorkoutDateConflict(workoutDateEl.value);
+    }
 
     renderDashboard();
     if (statusEl) statusEl.textContent = `Synced ${formatUkDate(newestStr)}`;
@@ -1681,9 +1711,20 @@ Rides: ${JSON.stringify(cachedRides)}`;
 }
 
 async function generateWorkout() {
-  const targetDate = getDefaultWorkoutDate();
+  const dateInputVal = (document.getElementById("workoutDate")?.value || "").trim().slice(0, 10);
+  const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(dateInputVal) ? dateInputVal : getDefaultWorkoutDate();
   const targetUk = formatUkLongDate(targetDate);
   const goal = (document.getElementById("workoutGoal")?.value || "").trim();
+
+  const existingOnDate = checkWorkoutDateConflict(targetDate);
+  const hasConflict = existingOnDate.length > 0;
+
+  if (hasConflict) {
+    const names = existingOnDate
+      .map(ev => `${ev.name || "Planned Workout"}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
+      .join(", ");
+    showError(`Schedule check for ${targetUk}: workout already on calendar — ${names}. Adapting session to account for it.`);
+  }
 
   const latestWell = cachedWellness[cachedWellness.length - 1] || {};
   const recent7Well = cachedWellness.slice(-7);
@@ -1706,6 +1747,11 @@ async function generateWorkout() {
     targetDateIso: targetDate,
     goalFocus: goal || "4-minute climbing and aerobic endurance",
     ftpWatts: getAthleteFtp(),
+    scheduleCheck: {
+      hasExistingWorkoutOnTargetDate: hasConflict,
+      existingWorkoutCount: existingOnDate.length,
+      existingScheduledWorkouts: existingOnDate
+    },
     readiness: {
       ctl: latestWell.ctl != null ? Math.round(latestWell.ctl) : null,
       atl: latestWell.atl != null ? Math.round(latestWell.atl) : null,
@@ -1757,11 +1803,12 @@ async function generateWorkout() {
   const prompt = `Create a structured, adaptive cycling workout in Intervals.icu workout builder syntax for ${targetUk} (API date: ${targetDate}).
 Requested focus: ${adaptiveContext.goalFocus}.
 
-ADAPTATION RULES (apply strictly based on the telemetry below):
-1. Fatigue & Form (TSB / ATL / CTL): If TSB is deeply negative (e.g., below -20) or ATL is spiking sharply above CTL, trim total duration and reduce high-intensity interval count or power targets (favoring Z2/Z3 endurance or short, controlled efforts over max-effort repeats). If TSB is positive/fresh and recent load is manageable, keep or modestly progress the requested focus.
-2. Sleep, HRV & Resting HR: If sleep is short (e.g., under 6.5h), HRV is depressed relative to the week, or resting HR is elevated, scale back peak intensity and keep efforts aerobic/steady so you do not dig a deeper recovery hole.
-3. Recent Ride Load: Account for all rides on the most recent ride day (including combined daily load across multiple rides) and the last 7 days' load so tomorrow's duration and intensity complement—rather than stack excessively on top of—recent fatigue.
-4. Explain the adaptation briefly in the workout description header/notes so you can see why the session was dialed up, held steady, or trimmed.
+ADAPTATION RULES (apply strictly based on the telemetry and schedule below):
+1. Existing Calendar Conflict (${hasConflict ? "CONFLICT PRESENT" : "NONE"}): If scheduleCheck.hasExistingWorkoutOnTargetDate is true, warn clearly in the workout description notes about the existing workout(s) on ${targetUk} and adapt this session so it avoids doubling up on high intensity or excessive load (e.g., keep it complementary, short/easy, or explicitly note that it replaces/adjusts the existing plan).
+2. Fatigue & Form (TSB / ATL / CTL): If TSB is deeply negative (e.g., below -20) or ATL is spiking sharply above CTL, trim total duration and reduce high-intensity interval count or power targets (favoring Z2/Z3 endurance or short, controlled efforts over max-effort repeats). If TSB is positive/fresh and recent load is manageable, keep or modestly progress the requested focus.
+3. Sleep, HRV & Resting HR: If sleep is short (e.g., under 6.5h), HRV is depressed relative to the week, or resting HR is elevated, scale back peak intensity and keep efforts aerobic/steady so you do not dig a deeper recovery hole.
+4. Recent Ride Load: Account for all rides on the most recent ride day (including combined daily load across multiple rides) and the last 7 days' load so tomorrow's duration and intensity complement—rather than stack excessively on top of—recent fatigue.
+5. Explain the adaptation briefly in the workout description header/notes so you can see why the session was dialed up, held steady, trimmed, or adjusted for a calendar workout.
 
 WORKOUT STRUCTURE RULES:
 - Start with a 22-minute progressive warmup (e.g., 12m Z1-Z2 easy traffic roll-out + 6m Z2 steady + 4m progressive build with 2x30s spin-ups) so the rider clears urban traffic onto quiet roads before main intervals begin.
@@ -1780,7 +1827,7 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
     if (document.getElementById("workoutDate")) document.getElementById("workoutDate").value = targetDate;
     if (document.getElementById("workoutSteps")) document.getElementById("workoutSteps").value = parsed.description || "";
     if (document.getElementById("workoutEditor")) document.getElementById("workoutEditor").style.display = "block";
-    showError("");
+    if (!hasConflict) showError("");
   } catch (err) {
     showError("Workout generation failed: " + err.message);
   }
@@ -1797,6 +1844,10 @@ async function pushWorkoutToIcu() {
     showError("Ensure API key, title, date, and workout steps are filled in.");
     return;
   }
+
+  const existingOnDate = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
+    .filter(ev => ev && ev.date === dateStr);
+
   try {
     const res = await fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events`, {
       method: "POST",
@@ -1804,7 +1855,9 @@ async function pushWorkoutToIcu() {
       body: JSON.stringify({ category: "WORKOUT", start_date_local: dateStr + "T00:00:00", type, name, description })
     });
     if (!res.ok) throw new Error("Push HTTP " + res.status);
-    showError("");
+    cachedFutureEvents.push({ date: dateStr, name, type, load: null });
+    localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
+    showError(existingOnDate.length ? `Note: ${formatUkDate(dateStr)} already had ${existingOnDate.length} workout(s) scheduled.` : "");
     const statusEl = document.getElementById("pushStatus");
     if (statusEl) statusEl.textContent = `Pushed "${name}" to ${formatUkDate(dateStr)} on Intervals.icu.`;
   } catch (err) {
@@ -1919,7 +1972,16 @@ function initApp() {
   renderMallorcaPlanCard();
   renderNutritionPlanCard();
   const workoutDateEl = document.getElementById("workoutDate");
-  if (workoutDateEl) workoutDateEl.value = getDefaultWorkoutDate();
+  if (workoutDateEl) {
+    workoutDateEl.value = getDefaultWorkoutDate();
+    if (!workoutDateEl.dataset.conflictBound) {
+      workoutDateEl.dataset.conflictBound = "1";
+      const onDateChange = () => checkWorkoutDateConflict(workoutDateEl.value);
+      workoutDateEl.addEventListener("change", onDateChange);
+      workoutDateEl.addEventListener("input", onDateChange);
+    }
+    checkWorkoutDateConflict(workoutDateEl.value);
+  }
   setChartMode("load");
 
   const trendCanvas = document.getElementById("trendCanvas");
