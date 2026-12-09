@@ -1,6 +1,6 @@
 {
-  "name": "ICU + Gemini Coach",
-  "short_name": "ICU Coach",
+  "name": "Colab",
+  "short_name": "Colab",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
