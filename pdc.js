@@ -141,13 +141,23 @@ const CLIMB_PRESETS = {
   }
 };
 
+function safeEscapeHtml(str) {
+  if (typeof escapeHtml === "function") return escapeHtml(str);
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function getAllClimbPresets() {
   const merged = {};
   Object.entries(CLIMB_PRESETS).forEach(([k, v]) => {
     if (k !== "custom") merged[k] = v;
   });
   Object.entries(userClimbs).forEach(([k, v]) => {
-    merged[k] = { ...v, isUserSaved: true };
+    if (v && typeof v === "object") merged[k] = { ...v, isUserSaved: true };
   });
   merged.custom = CLIMB_PRESETS.custom;
   return merged;
@@ -217,7 +227,7 @@ Use accurate cycling segment data.`;
 
   try {
     let raw = await callGemini(prompt);
-    raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
+    raw = String(raw || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
     const data = JSON.parse(raw);
 
     const nameEl = document.getElementById("newClimbName");
@@ -228,10 +238,10 @@ Use accurate cycling segment data.`;
 
     const cleanTitle = data.region ? `${data.name} (${data.region})` : (data.name || query);
     if (nameEl) nameEl.value = cleanTitle;
-    if (kmEl && data.distanceKm) kmEl.value = Number(data.distanceKm).toFixed(2);
-    if (elevEl && data.elevationGainM) elevEl.value = Math.round(Number(data.elevationGainM));
-    if (gradeEl && data.avgGradePct) gradeEl.value = Number(data.avgGradePct).toFixed(1);
-    if (targetEl && data.targetMinutes) targetEl.value = Math.max(1, Math.round(Number(data.targetMinutes)));
+    if (kmEl && Number(data.distanceKm) > 0) kmEl.value = Number(data.distanceKm).toFixed(2);
+    if (elevEl && Number(data.elevationGainM) >= 0) elevEl.value = Math.round(Number(data.elevationGainM));
+    if (gradeEl && Number(data.avgGradePct) > 0) gradeEl.value = Number(data.avgGradePct).toFixed(1);
+    if (targetEl && Number(data.targetMinutes) > 0) targetEl.value = Math.max(1, Math.round(Number(data.targetMinutes)));
 
     if (statusEl) statusEl.textContent = "Imported — review numbers below and tap Save Climb.";
   } catch (err) {
@@ -256,7 +266,7 @@ function saveNewUserClimb() {
   if (isNaN(grade) || grade <= 0) {
     grade = Number(((elevM / distM) * 100).toFixed(1));
   }
-  const goalSec = !isNaN(targetMin) && targetMin > 0 ? Math.round(targetMin * 60) : Math.round((distM / 4.2));
+  const goalSec = !isNaN(targetMin) && targetMin > 0 ? Math.round(targetMin * 60) : Math.round(distM / 4.2);
   const goalStr = fmtClimbClock(goalSec);
 
   const id = "user_" + Date.now();
@@ -314,9 +324,9 @@ function parsePowerCurves(raw) {
 
 async function fetchPowerCurves(athleteId, headers) {
   const urls = [
-    `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves.json?curves=r.42d,r.all&type=Ride`,
-    `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves.json?curves=42d,0&type=Ride`,
-    `https://intervals.icu/api/v1/athlete/${athleteId}/power-curves?curves=42d,all&type=Ride`
+    `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/power-curves.json?curves=r.42d,r.all&type=Ride`,
+    `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/power-curves.json?curves=42d,0&type=Ride`,
+    `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/power-curves?curves=42d,all&type=Ride`
   ];
   for (const url of urls) {
     try {
@@ -355,8 +365,8 @@ function fmtClimbClock(sec) {
 
 function setSimPreset(preset) {
   simPreset = preset;
-  const p4 = cachedPdc?.find(d => d.sec === 240)?.w42 || 340;
-  const p20 = cachedPdc?.find(d => d.sec === 1200)?.w42 || 225;
+  const p4 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 240)?.w42 || 340) : 340;
+  const p20 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 1200)?.w42 || 225) : 225;
   const cfg = getActiveClimbConfig(p4, p20);
   simWatts = cfg.baseW;
   renderClimbSimulator();
@@ -380,10 +390,10 @@ function renderClimbSimulator() {
   const activeId = document.activeElement?.id;
   if (["customClimbKmInput", "customClimbElevInput", "importClimbQuery", "newClimbName", "newClimbKm", "newClimbElev", "newClimbGrade", "newClimbTargetMin"].includes(activeId)) return;
 
-  const wObj = latestMetric(cachedWellness, "weight");
+  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
   const liveKg = wObj ? Number(wObj.val) : 86.0;
-  const p4 = cachedPdc?.find(d => d.sec === 240)?.w42 || 340;
-  const p20 = cachedPdc?.find(d => d.sec === 1200)?.w42 || 225;
+  const p4 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 240)?.w42 || 340) : 340;
+  const p20 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 1200)?.w42 || 225) : 225;
 
   const allPresets = getAllClimbPresets();
   const cfg = getActiveClimbConfig(p4, p20);
@@ -404,7 +414,7 @@ function renderClimbSimulator() {
       <div style="display:flex; align-items:center; gap:5px; max-width:66%;">
         <select id="climbPresetSelect" onchange="setSimPreset(this.value)" style="padding:4px 6px; font-size:11px; width:auto; max-width:165px;">
           ${Object.entries(allPresets).map(([key, item]) =>
-            `<option value="${key}" ${simPreset === key ? "selected" : ""}>${item.label}</option>`
+            `<option value="${safeEscapeHtml(key)}" ${simPreset === key ? "selected" : ""}>${safeEscapeHtml(item.label)}</option>`
           ).join("")}
         </select>
         <button class="secondary" onclick="toggleAddClimbDrawer()" style="padding:4px 8px; font-size:11px; white-space:nowrap;">${showAddClimbDrawer ? "Close" : "+ Add"}</button>
@@ -458,14 +468,14 @@ function renderClimbSimulator() {
     <div style="display:flex; justify-content:space-between; align-items:baseline; margin:4px 0 10px;">
       <div>
         <div style="font-size:13px; font-weight:700; color:var(--text);">
-          ${cfg.title}
+          ${safeEscapeHtml(cfg.title)}
           ${cfg.isUserSaved ? `<span onclick="deleteCurrentUserClimb()" style="margin-left:6px; font-size:10px; font-weight:600; color:var(--red); cursor:pointer;">[Delete]</span>` : ""}
         </div>
-        <div class="sub">${cfg.sub}</div>
+        <div class="sub">${safeEscapeHtml(cfg.sub)}</div>
       </div>
       <div style="text-align:right;">
         <div style="font-size:26px; font-weight:800; color:var(--accent); line-height:1.1;">${fmtClimbClock(simSec)}</div>
-        <div style="font-size:11px; font-weight:700; color:${diffColor};">${diffStr} &bull; ${wkg} W/kg &bull; ${vam} VAM</div>
+        <div style="font-size:11px; font-weight:700; color:${diffColor};">${safeEscapeHtml(diffStr)} &bull; ${wkg} W/kg &bull; ${vam} VAM</div>
       </div>
     </div>
     <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
@@ -476,7 +486,7 @@ function renderClimbSimulator() {
       <input type="range" min="68" max="92" step="0.5" value="${simWeightKg}" style="margin:4px 0 8px; padding:0;" oninput="updateSimSliders(this.value, null)" />
       <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
         <span>Target Power: <strong style="color:var(--accent);">${simWatts} W</strong> (42d Ref: ${cfg.baseW} W)</span>
-        <span>${cfg.goalLabel}: <strong>${fmtClimbClock(cfg.goalSec)}</strong></span>
+        <span>${safeEscapeHtml(cfg.goalLabel)}: <strong>${fmtClimbClock(cfg.goalSec)}</strong></span>
       </div>
       <input type="range" min="180" max="430" step="5" value="${simWatts}" style="margin:4px 0 0; padding:0;" oninput="updateSimSliders(null, this.value)" />
     </div>
@@ -494,7 +504,7 @@ function updateGoalWeightLive(valStr) {
   const todayStr = new Date().toISOString().slice(0, 10);
   const goalDate = new Date(goalDateStr + "T00:00:00");
   const daysLeft = Math.max(0, Math.ceil((goalDate - new Date(todayStr + "T00:00:00")) / 86400000));
-  const wObj = latestMetric(cachedWellness, "weight");
+  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
   const liveKg = wObj ? Number(wObj.val) : 86.0;
   const kgToLose = Number((liveKg - num).toFixed(1));
   const reqWeeklyKg = daysLeft > 0 ? (kgToLose / (daysLeft / 7)) : 0;
@@ -529,7 +539,7 @@ function renderEventGoalCard() {
   const daysLeft = Math.max(0, Math.ceil((goalDate - new Date(todayStr + "T00:00:00")) / 86400000));
   const weeksLeft = (daysLeft / 7).toFixed(1);
 
-  const wObj = latestMetric(cachedWellness, "weight");
+  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
   const liveKg = wObj ? Number(wObj.val) : 86.0;
   const kgToLose = Number((liveKg - targetKg).toFixed(1));
   const reqWeeklyKg = daysLeft > 0 ? (kgToLose / (daysLeft / 7)) : 0;
@@ -545,8 +555,9 @@ function renderEventGoalCard() {
   const dailyFallbackLoad = assumedWeeklyLoad / 7;
 
   const loadByDate = {};
-  (cachedFutureEvents || []).forEach(ev => {
-    loadByDate[ev.date] = (loadByDate[ev.date] || 0) + ev.load;
+  (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).forEach(ev => {
+    if (!ev?.date) return;
+    loadByDate[ev.date] = (loadByDate[ev.date] || 0) + (Number(ev.load) || 0);
   });
 
   const simSteps = Math.min(daysLeft, 365);
@@ -554,13 +565,13 @@ function renderEventGoalCard() {
     const dStr = new Date(today.getTime() + i * 86400000).toISOString().slice(0, 10);
     const daysToGoal = simSteps - i;
     const taperFactor = daysToGoal < 6 ? 0.55 : 1.0;
-    const tss = loadByDate[dStr] != null ? loadByDate[dStr] : (dailyFallbackLoad * taperFactor);
+    const tss = Object.prototype.hasOwnProperty.call(loadByDate, dStr) ? loadByDate[dStr] : (dailyFallbackLoad * taperFactor);
     projCtl = projCtl + (tss - projCtl) / 42;
     projAtl = projAtl + (tss - projAtl) / 7;
   }
 
   const projTsb = Number((projCtl - projAtl).toFixed(1));
-  const plannedCount = (cachedFutureEvents || []).length;
+  const plannedCount = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).length;
   const loadNote = plannedCount > 0 ? `${plannedCount} planned` : `~${assumedWeeklyLoad} TSS/wk`;
   const tsbColor = (projTsb >= 5 && projTsb <= 18) ? "var(--green)" : (projTsb < -10 ? "var(--red)" : "var(--amber)");
 
@@ -571,7 +582,7 @@ function renderEventGoalCard() {
         <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">${daysLeft} days (${weeksLeft} wks) to target</div>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">
-        <input id="goalDateInput" type="date" value="${goalDateStr}" onchange="saveEventGoalSettings(true)" style="padding:3px 6px; font-size:11px; width:auto;" />
+        <input id="goalDateInput" type="date" value="${safeEscapeHtml(goalDateStr)}" onchange="saveEventGoalSettings(true)" style="padding:3px 6px; font-size:11px; width:auto;" />
         <input id="goalWeightInput" type="number" step="0.5" min="60" max="100" value="${targetKg}" oninput="updateGoalWeightLive(this.value)" onchange="saveEventGoalSettings(true)" style="padding:3px 6px; font-size:11px; width:58px;" title="Target kg" />
       </div>
     </div>
@@ -586,7 +597,7 @@ function renderEventGoalCard() {
       <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
         <div class="kpi-label">Proj. Race CTL</div>
         <div style="font-size:16px; font-weight:800; color:var(--accent); margin:2px 0;">${Math.round(projCtl)}</div>
-        <div style="font-size:10px; color:var(--muted);">Now ${latest.ctl != null ? Math.round(latest.ctl) : "--"} (${loadNote})</div>
+        <div style="font-size:10px; color:var(--muted);">Now ${latest.ctl != null ? Math.round(latest.ctl) : "--"} (${safeEscapeHtml(loadNote)})</div>
       </div>
 
       <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
@@ -612,7 +623,8 @@ function drawPdcChart() {
   const canvas = document.getElementById("pdcCanvas"), pillsEl = document.getElementById("pdcPills");
   if (!canvas || !pillsEl) return;
 
-  const legendSpan = Array.from(document.querySelectorAll("span")).find(el => el.textContent.includes("All-Time Best"));
+  const cardScope = canvas.closest(".card") || document;
+  const legendSpan = Array.from(cardScope.querySelectorAll("span")).find(el => el.textContent.includes("All-Time Best"));
   if (legendSpan) {
     legendSpan.style.cursor = "pointer";
     legendSpan.style.userSelect = "none";
@@ -628,13 +640,13 @@ function drawPdcChart() {
   const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
   const W = rect.width, H = rect.height; ctx.clearRect(0, 0, W, H);
 
-  if (!cachedPdc || !cachedPdc.some(d => d.w42 || d.wAll)) {
+  if (!Array.isArray(cachedPdc) || !cachedPdc.some(d => d.w42 || d.wAll)) {
     ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center";
     ctx.fillText(pdcStatusMsg || "Tap Sync to load power duration curve...", W / 2, H / 2);
     pillsEl.innerHTML = ""; renderClimbSimulator(); renderEventGoalCard(); return;
   }
 
-  const wObj = latestMetric(cachedWellness, "weight");
+  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
   const kg = wObj ? Number(wObj.val) : 86.0;
   const isWkg = pdcUnit === "wkg";
   const fmt = w => w == null ? "--" : (isWkg ? (w / kg).toFixed(2) : Math.round(w) + "W");
@@ -682,7 +694,7 @@ function drawPdcChart() {
   pillsEl.innerHTML = cachedPdc.map(d => {
     const pct = (d.w42 && d.wAll) ? Math.round((d.w42 / d.wAll) * 100) : null;
     return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 6px; text-align:center;">
-      <div class="kpi-label">${d.label} &bull; ${d.tag}</div>
+      <div class="kpi-label">${safeEscapeHtml(d.label)} &bull; ${safeEscapeHtml(d.tag)}</div>
       <div style="font-size:15px; font-weight:800; color:var(--accent); margin:2px 0;">${fmt(d.w42)}</div>
       ${showAllTimePdc ? `<div style="font-size:10px; color:var(--muted);">Best ${fmt(d.wAll)}${pct ? ` (${pct}%)` : ""}</div>` : ""}
     </div>`;
