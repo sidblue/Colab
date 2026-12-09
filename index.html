@@ -147,9 +147,11 @@
 
     <div id="briefView">
       <div id="coachOutput" class="coach-box">Loading telemetry...</div>
-      <div class="prompt-row">
-        <input id="customQuestion" placeholder="Ask coach (e.g., 4-min climb readiness?)" />
-        <button onclick="runGemini()">Ask</button>
+      <div id="coachChatThread" style="display:none; margin-top:8px; max-height:260px; overflow-y:auto; display:grid; gap:6px; padding-right:2px;"></div>
+      <div class="prompt-row" style="margin-top:8px;">
+        <input id="customQuestion" placeholder="Ask follow-up questions (Enter to send)..." />
+        <button id="askCoachBtn" onclick="runGemini()">Ask</button>
+        <button id="clearChatBtn" class="secondary" style="display:none; padding:8px 10px; font-size:12px;" onclick="clearCoachChat()">Clear</button>
       </div>
     </div>
 
