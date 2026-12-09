@@ -526,6 +526,26 @@ function getCompletedPlanDays() {
   }
 }
 
+function getHiddenPlanDays() {
+  try {
+    return JSON.parse(localStorage.getItem("icu_mallorca_plan_hidden") || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function togglePlanDayHidden(dayId) {
+  const hidden = getHiddenPlanDays();
+  hidden[dayId] = !hidden[dayId];
+  localStorage.setItem("icu_mallorca_plan_hidden", JSON.stringify(hidden));
+  renderMallorcaPlanCard();
+}
+
+function unhideAllPlanDays() {
+  localStorage.setItem("icu_mallorca_plan_hidden", "{}");
+  renderMallorcaPlanCard();
+}
+
 function getSavedRouteUrls(platform) {
   try {
     return JSON.parse(localStorage.getItem(`icu_mallorca_${platform}_urls`) || "{}");
@@ -821,11 +841,15 @@ function renderMallorcaPlanCard() {
   const host = document.getElementById("mallorcaPlanCard");
   if (!host) return;
   const doneMap = getCompletedPlanDays();
+  const hiddenMap = getHiddenPlanDays();
   const komootUrls = getSavedRouteUrls("komoot");
   const stravaUrls = getSavedRouteUrls("strava");
+
+  const visibleDays = MALLORCA_5DAY_PLAN.filter(d => !hiddenMap[d.id]);
+  const hiddenCount = MALLORCA_5DAY_PLAN.length - visibleDays.length;
   const completedCount = MALLORCA_5DAY_PLAN.filter(d => !!doneMap[d.id]).length;
-  const totalKm = MALLORCA_5DAY_PLAN.reduce((s, d) => s + d.km, 0);
-  const totalElev = MALLORCA_5DAY_PLAN.reduce((s, d) => s + d.elevM, 0);
+  const totalKm = visibleDays.reduce((s, d) => s + d.km, 0);
+  const totalElev = visibleDays.reduce((s, d) => s + d.elevM, 0);
 
   host.innerHTML = `<div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:${showMallorcaPlan ? "8px" : "0"};">
@@ -835,7 +859,8 @@ function renderMallorcaPlanCard() {
           Port d'Alcúdia Loop &bull; ${completedCount}/${MALLORCA_5DAY_PLAN.length} done &bull; ${Math.round(totalKm)} km &bull; ${totalElev.toLocaleString()}m
         </div>
       </div>
-      <div style="display:flex; gap:5px; flex-shrink:0;">
+      <div style="display:flex; gap:5px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+        ${hiddenCount > 0 ? `<button class="secondary" onclick="unhideAllPlanDays()" style="padding:4px 8px; font-size:11px; color:var(--amber);">Show Hidden (${hiddenCount})</button>` : ""}
         <a href="https://www.strava.com/athlete/routes" target="_blank" rel="noopener" style="background:#1e293b; border:1px solid var(--border); color:#fc4c02; border-radius:6px; padding:4px 7px; font-size:11px; font-weight:600; text-decoration:none;">Strava &#8599;</a>
         <a href="https://www.komoot.com/guide/1541055/road-cycling-routes-around-alcudia" target="_blank" rel="noopener" style="background:#1e293b; border:1px solid var(--border); color:var(--accent); border-radius:6px; padding:4px 7px; font-size:11px; font-weight:600; text-decoration:none;">Komoot &#8599;</a>
         <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:4px 8px; font-size:11px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
@@ -843,7 +868,7 @@ function renderMallorcaPlanCard() {
     </div>
     <div id="mallorcaPlanToast" class="sub" style="color:var(--green); margin-bottom:${showMallorcaPlan ? "6px" : "0"};"></div>
     ${showMallorcaPlan ? `<div style="display:grid; gap:7px;">
-      ${MALLORCA_5DAY_PLAN.map(d => {
+      ${visibleDays.length ? visibleDays.map(d => {
         const isDone = !!doneMap[d.id];
         const hasKomoot = !!komootUrls[d.id];
         const hasStrava = !!stravaUrls[d.id];
@@ -853,7 +878,10 @@ function renderMallorcaPlanCard() {
               <input type="checkbox" ${isDone ? "checked" : ""} onchange="togglePlanDayComplete('${escapeHtml(d.id)}')" style="width:auto; margin:2px 0 0 0;" />
               <span style="${isDone ? "text-decoration:line-through; opacity:0.65;" : ""}">${escapeHtml(d.dayLabel)}: ${escapeHtml(d.title)}</span>
             </label>
-            <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:3px 7px; font-size:10px; flex-shrink:0;">Sim</button>
+            <div style="display:flex; gap:4px; flex-shrink:0;">
+              <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:3px 7px; font-size:10px;">Sim</button>
+              <button class="secondary" onclick="togglePlanDayHidden('${escapeHtml(d.id)}')" style="padding:3px 7px; font-size:10px; color:var(--muted);">Hide</button>
+            </div>
           </div>
           <div class="sub" style="margin-top:3px; padding-left:21px;">${escapeHtml(d.route)}</div>
           <div class="sub" style="margin-top:2px; padding-left:21px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${escapeHtml(d.zone)}</div>
@@ -865,7 +893,7 @@ function renderMallorcaPlanCard() {
             <button class="secondary" onclick="saveDayRouteUrls('${escapeHtml(d.id)}')" style="padding:3px 8px; font-size:10px;">Save URLs</button>
           </div>
         </div>`;
-      }).join("")}
+      }).join("") : `<div class="sub" style="padding:6px 2px;">All day tiles hidden. Tap <strong>Show Hidden (${hiddenCount})</strong> above to restore them.</div>`}
     </div>` : ""}
   </div>`;
 }
@@ -2002,6 +2030,27 @@ async function syncAll(forceBrief = false) {
   }
 }
 
+function getHiddenRideIds() {
+  try {
+    return JSON.parse(localStorage.getItem("icu_hidden_rides") || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function toggleRideHidden(rideKey, event) {
+  if (event) event.stopPropagation();
+  const hidden = getHiddenRideIds();
+  hidden[rideKey] = !hidden[rideKey];
+  localStorage.setItem("icu_hidden_rides", JSON.stringify(hidden));
+  renderDashboard();
+}
+
+function unhideAllRides() {
+  localStorage.setItem("icu_hidden_rides", "{}");
+  renderDashboard();
+}
+
 function renderDashboard() {
   const latest = cachedWellness[cachedWellness.length - 1] || {};
   const todayStr = latest.date || formatLocalIsoDate();
@@ -2048,16 +2097,45 @@ function renderDashboard() {
     listEl.textContent = "No rides recorded in the last 7 days.";
     return;
   }
-  listEl.innerHTML = cachedRides.map((r, idx) => {
-    const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
-    const stravaBtn = stravaNum
-      ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
-      : "";
-    return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
-      <div><div style="font-weight:600; color:var(--text);">${escapeHtml(r.name)}</div><div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div></div>
-      <div style="text-align:right;"><div style="font-weight:700; color:var(--accent);">${r.np ? escapeHtml(r.np) + "W NP" : "--"}</div><div class="sub">${r.load ? "Load " + escapeHtml(r.load) : "Tap for climbs"}</div></div>
-    </div>`;
-  }).join("");
+
+  const hiddenRides = getHiddenRideIds();
+  const indexedRides = cachedRides.map((r, idx) => ({
+    ride: r,
+    idx,
+    key: String(r.id ?? `${r.date}_${r.name}_${idx}`)
+  }));
+  const visibleRides = indexedRides.filter(item => !hiddenRides[item.key]);
+  const hiddenRideCount = indexedRides.length - visibleRides.length;
+
+  const headerBar = hiddenRideCount > 0
+    ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
+        <button class="secondary" onclick="unhideAllRides()" style="padding:3px 8px; font-size:10px; color:var(--amber);">Show Hidden (${hiddenRideCount})</button>
+      </div>`
+    : "";
+
+  const rowsHtml = visibleRides.length
+    ? visibleRides.map(({ ride: r, idx, key }) => {
+        const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
+        const stravaBtn = stravaNum
+          ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
+          : "";
+        return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
+          <div>
+            <div style="font-weight:600; color:var(--text);">${escapeHtml(r.name)}</div>
+            <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <div style="text-align:right;">
+              <div style="font-weight:700; color:var(--accent);">${r.np ? escapeHtml(r.np) + "W NP" : "--"}</div>
+              <div class="sub">${r.load ? "Load " + escapeHtml(r.load) : "Tap for climbs"}</div>
+            </div>
+            <button class="secondary" onclick="toggleRideHidden('${escapeHtml(key)}', event)" style="padding:3px 7px; font-size:10px; color:var(--muted);">Hide</button>
+          </div>
+        </div>`;
+      }).join("")
+    : `<div class="sub" style="padding:4px 0;">All rides hidden. Tap <strong>Show Hidden (${hiddenRideCount})</strong> above to restore them.</div>`;
+
+  listEl.innerHTML = headerBar + rowsHtml;
 }
 
 async function runGemini(forceRefresh = false) {
