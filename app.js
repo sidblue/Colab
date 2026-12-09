@@ -1710,6 +1710,106 @@ Rides: ${JSON.stringify(cachedRides)}`;
   }
 }
 
+function getLineDurationSeconds(line) {
+  const t = String(line || "").trim();
+  if (!t || t.startsWith("#") || t.startsWith("//") || t.endsWith(":")) return 0;
+
+  const sumTokens = str => {
+    let sec = 0;
+    const tokenRe = /\b(\d+(?:\.\d+)?)\s*(h|hr|hrs|m|min|mins|s|sec|secs)\b/gi;
+    let m;
+    while ((m = tokenRe.exec(str || "")) !== null) {
+      const val = Number(m[1]);
+      const unit = m[2].toLowerCase();
+      if (!Number.isFinite(val)) continue;
+      if (unit.startsWith("h")) sec += val * 3600;
+      else if (unit.startsWith("m")) sec += val * 60;
+      else sec += val;
+    }
+    return sec;
+  };
+
+  const repeatMatch = /^(\d+)\s*x\s*\(([^)]+)\)(.*)$/i.exec(t);
+  if (repeatMatch) {
+    const reps = Math.max(1, Number(repeatMatch[1]) || 1);
+    return reps * sumTokens(repeatMatch[2]) + sumTokens(repeatMatch[3]);
+  }
+
+  return sumTokens(t);
+}
+
+function parseStepDurationMinutes(text) {
+  const lines = String(text || "").split(/\r?\n/);
+  let totalSec = 0;
+  for (const line of lines) {
+    totalSec += getLineDurationSeconds(line);
+  }
+  return Math.round(totalSec / 60);
+}
+
+function enforceWorkoutTimeCap(descriptionText, maxDurationMin) {
+  const cleanText = String(descriptionText || "").trim();
+  const rawMin = parseStepDurationMinutes(cleanText);
+  if (!maxDurationMin || rawMin <= maxDurationMin) {
+    return { text: cleanText, actualMin: rawMin, trimmed: false };
+  }
+
+  const lines = cleanText.split(/\r?\n/);
+  const capSec = maxDurationMin * 60;
+  let runningSec = 0;
+  let trimmed = false;
+  const kept = [];
+
+  for (const line of lines) {
+    const sec = getLineDurationSeconds(line);
+    if (sec === 0) {
+      kept.push(line);
+      continue;
+    }
+
+    if (runningSec + sec <= capSec) {
+      kept.push(line);
+      runningSec += sec;
+      continue;
+    }
+
+    const repMatch = /^(\s*)(\d+)\s*x\s*\(([^)]+)\)(.*)$/i.exec(line);
+    if (repMatch) {
+      const reps = Math.max(1, Number(repMatch[2]) || 1);
+      const perRepSec = (sec - getLineDurationSeconds(repMatch[4])) / reps;
+      const tailSec = getLineDurationSeconds(repMatch[4]);
+      const fitReps = perRepSec > 0 ? Math.floor((capSec - runningSec - tailSec) / perRepSec) : 0;
+      if (fitReps >= 1) {
+        kept.push(`${repMatch[1]}${fitReps}x (${repMatch[3]})${repMatch[4]}`);
+        runningSec += fitReps * perRepSec + tailSec;
+      }
+    }
+    trimmed = true;
+  }
+
+  const finalText = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const finalMin = parseStepDurationMinutes(finalText);
+  return {
+    text: trimmed
+      ? `${finalText}\n\nNote: Capped to ${maxDurationMin}m limit (${finalMin}m parsed).`
+      : finalText,
+    actualMin: finalMin,
+    trimmed
+  };
+}
+
+function updateWorkoutDurationPreview() {
+  const stepsEl = document.getElementById("workoutSteps");
+  const statusEl = document.getElementById("pushStatus");
+  if (!stepsEl || !statusEl) return;
+  const mins = parseStepDurationMinutes(stepsEl.value);
+  const rawDur = (document.getElementById("workoutDuration")?.value || "auto").trim().toLowerCase();
+  const cap = /^\d+$/.test(rawDur) ? Number(rawDur) : null;
+  statusEl.textContent = cap
+    ? `Estimated duration: ${mins}m (Limit: ${cap}m)`
+    : `Estimated duration: ${mins}m`;
+}
+
 async function generateWorkout() {
   const dateInputVal = (document.getElementById("workoutDate")?.value || "").trim().slice(0, 10);
   const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(dateInputVal) ? dateInputVal : getDefaultWorkoutDate();
@@ -1836,11 +1936,19 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
     let raw = await callGemini(prompt);
     raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
     const parsed = JSON.parse(raw);
+    const capped = enforceWorkoutTimeCap(parsed.description || "", maxDurationMin);
+
     if (document.getElementById("workoutName")) document.getElementById("workoutName").value = parsed.name || "Gemini Adaptive Workout";
     if (document.getElementById("workoutDate")) document.getElementById("workoutDate").value = targetDate;
-    if (document.getElementById("workoutSteps")) document.getElementById("workoutSteps").value = parsed.description || "";
+    if (document.getElementById("workoutSteps")) document.getElementById("workoutSteps").value = capped.text;
     if (document.getElementById("workoutEditor")) document.getElementById("workoutEditor").style.display = "block";
-    if (!hasConflict) showError("");
+    updateWorkoutDurationPreview();
+
+    if (capped.trimmed) {
+      showError(`Trimmed generated steps to stay within the ${maxDurationMin}-minute limit (${capped.actualMin}m parsed).`);
+    } else if (!hasConflict) {
+      showError("");
+    }
   } catch (err) {
     showError("Workout generation failed: " + err.message);
   }
@@ -1994,6 +2102,16 @@ function initApp() {
       workoutDateEl.addEventListener("input", onDateChange);
     }
     checkWorkoutDateConflict(workoutDateEl.value);
+  }
+  const workoutStepsEl = document.getElementById("workoutSteps");
+  if (workoutStepsEl && !workoutStepsEl.dataset.durBound) {
+    workoutStepsEl.dataset.durBound = "1";
+    workoutStepsEl.addEventListener("input", updateWorkoutDurationPreview);
+  }
+  const workoutDurEl = document.getElementById("workoutDuration");
+  if (workoutDurEl && !workoutDurEl.dataset.durBound) {
+    workoutDurEl.dataset.durBound = "1";
+    workoutDurEl.addEventListener("change", updateWorkoutDurationPreview);
   }
   setChartMode("load");
 
