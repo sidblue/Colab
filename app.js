@@ -1715,6 +1715,8 @@ async function generateWorkout() {
   const targetDate = /^\d{4}-\d{2}-\d{2}$/.test(dateInputVal) ? dateInputVal : getDefaultWorkoutDate();
   const targetUk = formatUkLongDate(targetDate);
   const goal = (document.getElementById("workoutGoal")?.value || "").trim();
+  const rawDur = (document.getElementById("workoutDuration")?.value || "auto").trim().toLowerCase();
+  const maxDurationMin = /^\d+$/.test(rawDur) ? Number(rawDur) : null;
 
   const existingOnDate = checkWorkoutDateConflict(targetDate);
   const hasConflict = existingOnDate.length > 0;
@@ -1746,6 +1748,7 @@ async function generateWorkout() {
     targetDate: targetUk,
     targetDateIso: targetDate,
     goalFocus: goal || "4-minute climbing and aerobic endurance",
+    maxTotalDurationMinutes: maxDurationMin,
     ftpWatts: getAthleteFtp(),
     scheduleCheck: {
       hasExistingWorkoutOnTargetDate: hasConflict,
@@ -1800,19 +1803,29 @@ async function generateWorkout() {
     } : null
   };
 
+  const durationDirective = maxDurationMin
+    ? `STRICT TIME CAP: Total workout duration MUST NOT exceed ${maxDurationMin} minutes (target ${maxDurationMin - 3} to ${maxDurationMin} minutes total INCLUDING warmup, all intervals, recoveries, and cooldown). Verify the sum of every step's minutes before responding.`
+    : `DURATION: Auto — choose an appropriate total duration (typically 60–95 minutes) based on TSB, recent load, and recovery.`;
+
+  const structureDirective = maxDurationMin && maxDurationMin <= 60
+    ? `- Start with a compact 12-to-15-minute progressive warmup (e.g., 8m Z1-Z2 easy traffic roll-out + 4m Z2 steady + 2m progressive build with 2x20s spin-ups) so you still clear urban traffic without eating up the ${maxDurationMin}-minute time budget.
+- End with an 8-to-10-minute easy Z1-Z2 cooldown for riding back through traffic, leaving ~${Math.max(20, maxDurationMin - 24)} minutes for the main set.`
+    : `- Start with a 22-minute progressive warmup (e.g., 12m Z1-Z2 easy traffic roll-out + 6m Z2 steady + 4m progressive build with 2x30s spin-ups) so the rider clears urban traffic onto quiet roads before main intervals begin.
+- End with a 15-minute easy Z1-Z2 cooldown for riding back through traffic.`;
+
   const prompt = `Create a structured, adaptive cycling workout in Intervals.icu workout builder syntax for ${targetUk} (API date: ${targetDate}).
 Requested focus: ${adaptiveContext.goalFocus}.
+${durationDirective}
 
 ADAPTATION RULES (apply strictly based on the telemetry and schedule below):
 1. Existing Calendar Conflict (${hasConflict ? "CONFLICT PRESENT" : "NONE"}): If scheduleCheck.hasExistingWorkoutOnTargetDate is true, warn clearly in the workout description notes about the existing workout(s) on ${targetUk} and adapt this session so it avoids doubling up on high intensity or excessive load (e.g., keep it complementary, short/easy, or explicitly note that it replaces/adjusts the existing plan).
-2. Fatigue & Form (TSB / ATL / CTL): If TSB is deeply negative (e.g., below -20) or ATL is spiking sharply above CTL, trim total duration and reduce high-intensity interval count or power targets (favoring Z2/Z3 endurance or short, controlled efforts over max-effort repeats). If TSB is positive/fresh and recent load is manageable, keep or modestly progress the requested focus.
+2. Fatigue & Form (TSB / ATL / CTL): If TSB is deeply negative (e.g., below -20) or ATL is spiking sharply above CTL, trim intensity or interval count (favoring Z2/Z3 endurance or short, controlled efforts over max-effort repeats) while still respecting the ${maxDurationMin ? maxDurationMin + "-minute" : "auto"} time budget. If TSB is positive/fresh and recent load is manageable, keep or modestly progress the requested focus within the time cap.
 3. Sleep, HRV & Resting HR: If sleep is short (e.g., under 6.5h), HRV is depressed relative to the week, or resting HR is elevated, scale back peak intensity and keep efforts aerobic/steady so you do not dig a deeper recovery hole.
 4. Recent Ride Load: Account for all rides on the most recent ride day (including combined daily load across multiple rides) and the last 7 days' load so tomorrow's duration and intensity complement—rather than stack excessively on top of—recent fatigue.
-5. Explain the adaptation briefly in the workout description header/notes so you can see why the session was dialed up, held steady, trimmed, or adjusted for a calendar workout.
+5. Explain the adaptation and total planned duration briefly in the workout description header/notes so you can see why the session was dialed up, held steady, trimmed, or adjusted.
 
 WORKOUT STRUCTURE RULES:
-- Start with a 22-minute progressive warmup (e.g., 12m Z1-Z2 easy traffic roll-out + 6m Z2 steady + 4m progressive build with 2x30s spin-ups) so the rider clears urban traffic onto quiet roads before main intervals begin.
-- End with a 15-minute easy Z1-Z2 cooldown for riding back through traffic.
+${structureDirective}
 
 Telemetry & Context:
 ${JSON.stringify(adaptiveContext)}
