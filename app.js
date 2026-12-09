@@ -915,7 +915,7 @@ function renderConflictActions(matches, dateStr) {
   const deleteBtns = matches.map(ev => {
     const evId = ev.id != null ? String(ev.id) : "";
     const evName = ev.name || "Workout";
-    const label = `Delete "${escapeHtml(evName)}"`;
+    const label = `Delete "${escapeHtml(evName)}"${ev.load != null ? ` (Load ${ev.load})` : ""}`;
     return `<button class="secondary" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(dateStr)}', false, '${escapeHtml(evName)}')" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--red);">${label}</button>`;
   }).join("");
 
@@ -980,7 +980,7 @@ async function deleteIcuEvent(eventId, dateStr, skipConfirm = false, eventName =
     return false;
   }
 
-  let targetId = eventId && eventId !== "null" && eventId !== "undefined" ? eventId : null;
+  let targetId = eventId && eventId !== "null" && eventId !== "undefined" ? String(eventId) : null;
   const targetDate = String(dateStr || document.getElementById("workoutDate")?.value || "").trim().slice(0, 10);
 
   if (!targetId && targetDate) {
@@ -998,9 +998,13 @@ async function deleteIcuEvent(eventId, dateStr, skipConfirm = false, eventName =
   }
 
   const targetEv = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
-    .find(ev => String(ev?.id || "") === String(targetId));
+    .find(ev => ev && String(ev.id) === String(targetId));
+
   if (!skipConfirm) {
-    const label = targetEv?.name || eventName ? `"${targetEv?.name || eventName}"` : "this scheduled workout";
+    const loadInfo = targetEv?.load != null ? ` (Load ${targetEv.load})` : "";
+    const label = (targetEv?.name || eventName)
+      ? `"${targetEv?.name || eventName}"${loadInfo}`
+      : "this scheduled workout";
     if (!window.confirm(`Delete ${label} from your Intervals.icu calendar?`)) return false;
   }
 
@@ -1014,10 +1018,16 @@ async function deleteIcuEvent(eventId, dateStr, skipConfirm = false, eventName =
     );
     if (!res.ok) throw new Error("Delete HTTP " + res.status);
 
+    let removedOne = false;
     cachedFutureEvents = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
       .filter(ev => {
-        if (ev?.id != null && String(ev.id) === String(targetId)) return false;
-        if (!ev?.id && String(ev?.date || "").slice(0, 10) === targetDate && (!eventName || ev?.name === eventName)) {
+        if (!ev) return false;
+        if (ev.id != null && String(ev.id) === String(targetId)) {
+          removedOne = true;
+          return false;
+        }
+        if (!removedOne && ev.id == null && String(ev.date || "").slice(0, 10) === targetDate && (!eventName || ev.name === eventName)) {
+          removedOne = true;
           return false;
         }
         return true;
@@ -2077,51 +2087,97 @@ function parseStepDurationMinutes(text) {
 function enforceWorkoutTimeCap(descriptionText, maxDurationMin) {
   const cleanText = String(descriptionText || "").trim();
   const rawMin = parseStepDurationMinutes(cleanText);
-  if (!maxDurationMin || rawMin <= maxDurationMin) {
+  if (!maxDurationMin) {
     return { text: cleanText, actualMin: rawMin, trimmed: false };
   }
 
-  const lines = cleanText.split(/\r?\n/);
   const capSec = maxDurationMin * 60;
+  const lines = cleanText.split(/\r?\n/);
+
+  const isStructuredStep = line => {
+    const t = line.trim();
+    if (!t || t.endsWith(":")) return false;
+    return (
+      /^\d+\s*x\s*\(/i.test(t) ||
+      /^(?:-\s*)?\d+(?:\.\d+)?\s*(?:h|hr|hrs|m|min|mins|s|sec|secs)\b/i.test(t)
+    );
+  };
+
   let runningSec = 0;
   let trimmed = false;
-  const kept = [];
+  const keptSteps = [];
 
   for (const line of lines) {
-    const sec = getLineDurationSeconds(line);
-    if (sec === 0) {
-      kept.push(line);
+    const t = line.trim();
+    if (!t) continue;
+
+    if (!isStructuredStep(t)) {
+      if (t.endsWith(":")) {
+        keptSteps.push(t);
+      } else if (/\b\d+\s*(?:m|min|mins|h|hr)\b/i.test(t)) {
+        trimmed = true;
+      }
       continue;
     }
 
+    const sec = getLineDurationSeconds(t);
+    if (sec <= 0) continue;
+
     if (runningSec + sec <= capSec) {
-      kept.push(line);
+      keptSteps.push(t);
       runningSec += sec;
       continue;
     }
 
-    const repMatch = /^(\s*)(\d+)\s*x\s*\(([^)]+)\)(.*)$/i.exec(line);
+    trimmed = true;
+    const remainingSec = Math.max(0, capSec - runningSec);
+
+    const repMatch = /^(\d+)\s*x\s*\(([^)]+)\)(.*)$/i.exec(t);
     if (repMatch) {
-      const reps = Math.max(1, Number(repMatch[2]) || 1);
-      const perRepSec = (sec - getLineDurationSeconds(repMatch[4])) / reps;
-      const tailSec = getLineDurationSeconds(repMatch[4]);
-      const fitReps = perRepSec > 0 ? Math.floor((capSec - runningSec - tailSec) / perRepSec) : 0;
+      const reps = Math.max(1, Number(repMatch[1]) || 1);
+      const tailSec = getLineDurationSeconds(repMatch[3]);
+      const perRepSec = (sec - tailSec) / reps;
+      const fitReps = perRepSec > 0 ? Math.floor((remainingSec - tailSec) / perRepSec) : 0;
       if (fitReps >= 1) {
-        kept.push(`${repMatch[1]}${fitReps}x (${repMatch[3]})${repMatch[4]}`);
+        keptSteps.push(`${fitReps}x (${repMatch[2]})${repMatch[3]}`.trim());
         runningSec += fitReps * perRepSec + tailSec;
       }
+    } else if (remainingSec >= 60) {
+      const remMin = Math.floor(remainingSec / 60);
+      const replaced = t.replace(/\b(\d+(?:\.\d+)?)\s*(m|min|mins)\b/i, `${remMin}m`);
+      if (replaced !== t) {
+        keptSteps.push(replaced);
+        runningSec += remMin * 60;
+      }
     }
+  }
+
+  let finalText = keptSteps
+    .filter((line, idx, arr) => !(line.endsWith(":") && (idx === arr.length - 1 || arr[idx + 1].endsWith(":"))))
+    .join("\n")
+    .trim();
+  let finalMin = parseStepDurationMinutes(finalText);
+
+  if (!finalText || finalMin === 0 || finalMin > maxDurationMin) {
+    const warmMin = Math.max(5, Math.min(12, Math.floor(maxDurationMin * 0.2)));
+    const coolMin = Math.max(5, Math.min(10, Math.floor(maxDurationMin * 0.15)));
+    const mainMin = Math.max(5, maxDurationMin - warmMin - coolMin);
+    finalText = [
+      "Warmup:",
+      `- ${warmMin}m 55% Z1-Z2`,
+      "Main Set:",
+      `- ${mainMin}m 88% Z3-Z4`,
+      "Cooldown:",
+      `- ${coolMin}m 50% Z1`
+    ].join("\n");
+    finalMin = parseStepDurationMinutes(finalText);
     trimmed = true;
   }
 
-  const finalText = kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  const finalMin = parseStepDurationMinutes(finalText);
   return {
-    text: trimmed
-      ? `${finalText}\n\nNote: Capped to ${maxDurationMin}m limit (${finalMin}m parsed).`
-      : finalText,
+    text: finalText,
     actualMin: finalMin,
-    trimmed
+    trimmed: trimmed || rawMin > maxDurationMin
   };
 }
 
@@ -2147,12 +2203,12 @@ async function generateWorkout() {
 
   const existingOnDate = checkWorkoutDateConflict(targetDate);
   const hasConflict = existingOnDate.length > 0;
+  const conflictNames = existingOnDate
+    .map(ev => `${ev.name || "Planned Workout"}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
+    .join(", ");
 
   if (hasConflict) {
-    const names = existingOnDate
-      .map(ev => `${ev.name || "Planned Workout"}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
-      .join(", ");
-    showError(`Schedule check for ${targetUk}: workout already on calendar — ${names}. Adapting session to account for it.`);
+    showError(`Schedule check for ${targetUk}: workout already on calendar — ${conflictNames}. Adapting session to account for it.`);
   }
 
   const latestWell = cachedWellness[cachedWellness.length - 1] || {};
@@ -2245,14 +2301,14 @@ Requested focus: ${adaptiveContext.goalFocus}.
 ${durationDirective}
 
 ADAPTATION RULES (apply strictly based on the telemetry and schedule below):
-1. Existing Calendar Conflict (${hasConflict ? "CONFLICT PRESENT" : "NONE"}): If scheduleCheck.hasExistingWorkoutOnTargetDate is true, warn clearly in the workout description notes about the existing workout(s) on ${targetUk} and adapt this session so it avoids doubling up on high intensity or excessive load (e.g., keep it complementary, short/easy, or explicitly note that it replaces/adjusts the existing plan).
+1. Existing Calendar Conflict (${hasConflict ? "CONFLICT PRESENT" : "NONE"}): If scheduleCheck.hasExistingWorkoutOnTargetDate is true, warn clearly in a single short header line (without embedding extra minute numbers) about the existing workout(s) on ${targetUk} and adapt this session so it avoids doubling up on high intensity or excessive load.
 2. Fatigue & Form (TSB / ATL / CTL): If TSB is deeply negative (e.g., below -20) or ATL is spiking sharply above CTL, trim intensity or interval count (favoring Z2/Z3 endurance or short, controlled efforts over max-effort repeats) while still respecting the ${maxDurationMin ? maxDurationMin + "-minute" : "auto"} time budget. If TSB is positive/fresh and recent load is manageable, keep or modestly progress the requested focus within the time cap.
 3. Sleep, HRV & Resting HR: If sleep is short (e.g., under 6.5h), HRV is depressed relative to the week, or resting HR is elevated, scale back peak intensity and keep efforts aerobic/steady so you do not dig a deeper recovery hole.
 4. Recent Ride Load: Account for all rides on the most recent ride day (including combined daily load across multiple rides) and the last 7 days' load so tomorrow's duration and intensity complement—rather than stack excessively on top of—recent fatigue.
-5. Explain the adaptation and total planned duration briefly in the workout description header/notes so you can see why the session was dialed up, held steady, trimmed, or adjusted.
 
 WORKOUT STRUCTURE RULES:
 ${structureDirective}
+- Format each step cleanly on its own line in Intervals.icu syntax (e.g., "- 10m 55% Z1-Z2" or "3x (4m 106% Z5, 3m 50% Z1)").
 
 Telemetry & Context:
 ${JSON.stringify(adaptiveContext)}
@@ -2271,11 +2327,14 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
     if (document.getElementById("workoutEditor")) document.getElementById("workoutEditor").style.display = "block";
     updateWorkoutDurationPreview();
 
-    if (capped.trimmed) {
-      showError(`Trimmed generated steps to stay within the ${maxDurationMin}-minute limit (${capped.actualMin}m parsed).`);
-    } else if (!hasConflict) {
-      showError("");
+    const msgs = [];
+    if (hasConflict) {
+      msgs.push(`Schedule check for ${targetUk}: workout already on calendar — ${conflictNames}.`);
     }
+    if (capped.trimmed) {
+      msgs.push(`Adjusted steps to fit within ${maxDurationMin}m (${capped.actualMin}m parsed).`);
+    }
+    showError(msgs.join(" "));
   } catch (err) {
     showError("Workout generation failed: " + err.message);
   }
