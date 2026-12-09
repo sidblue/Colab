@@ -1,4 +1,9 @@
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("sw.js")
+    .then(reg => reg.update().catch(() => {}))
+    .catch(() => {});
+}
 
 let cachedWellness = [];
 let cachedRides = [];
@@ -1250,8 +1255,10 @@ function switchCoachTab(tab) {
   if (briefView) briefView.style.display = tab === "brief" ? "block" : "none";
   if (climbView) climbView.style.display = tab === "climb" ? "block" : "none";
   if (tab === "climb") {
-    if (activeClimbPlot) drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt);
-    else if (cachedRides.length) analyzeLatestClimb();
+    requestAnimationFrame(() => {
+      if (activeClimbPlot) drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt);
+      else if (cachedRides.length) analyzeLatestClimb();
+    });
   }
 }
 
@@ -1613,6 +1620,10 @@ function handleCanvasTouch(cx) {
 
 window.addEventListener("resize", () => {
   drawTrendChart();
+  drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
+  drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
+  drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
+  drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
   if (typeof drawPdcChart === "function") drawPdcChart();
   if (activeClimbPlot && activeCoachTab === "climb") drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt);
   const latestDebriefRide = cachedRides[0];
@@ -1629,6 +1640,23 @@ const GEMINI_MODELS = [
   "models/gemini-2.5-flash-lite",
   "models/gemini-flash-latest"
 ];
+
+function extractJsonObject(rawText) {
+  const cleaned = String(rawText || "")
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (_) {
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+    throw new Error("Could not parse JSON from Gemini response.");
+  }
+}
 
 async function callGemini(promptText) {
   const geminiKey = (localStorage.getItem("gemini_key") || "").replace(/[\s"']/g, "");
@@ -1894,7 +1922,7 @@ async function analyzeLatestClimb(rideIdx) {
       const c0 = report.climbs[0];
       activeClimbPlot = { splits: c0.splits10s, alt: c0.altTrace };
       renderClimbSummaryPills(report.climbs, 0);
-      drawClimbCanvas(c0.splits10s, c0.altTrace);
+      requestAnimationFrame(() => drawClimbCanvas(c0.splits10s, c0.altTrace));
     } else {
       activeClimbPlot = null;
       drawClimbCanvas([], []);
@@ -2078,60 +2106,63 @@ function renderDashboard() {
   if (document.getElementById("weightVal")) document.getElementById("weightVal").textContent = weight ? Number(weight.val).toFixed(1) : "--";
   if (document.getElementById("weightTag")) document.getElementById("weightTag").textContent = weight && weight.date !== todayStr ? `kg (${formatUkShortDate(weight.date)})` : "kg";
 
-  drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
-  drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
-  drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
-  drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
-  drawTrendChart();
-  if (typeof drawPdcChart === "function") drawPdcChart();
   renderMallorcaPlanCard();
   renderNutritionPlanCard();
 
   const listEl = document.getElementById("ridesList");
-  if (!listEl) return;
-  if (!cachedRides.length) {
-    listEl.textContent = "No rides recorded in the last 7 days.";
-    return;
+  if (listEl) {
+    if (!cachedRides.length) {
+      listEl.textContent = "No rides recorded in the last 7 days.";
+    } else {
+      const hiddenRides = getHiddenRideIds();
+      const indexedRides = cachedRides.map((r, idx) => ({
+        ride: r,
+        idx,
+        key: String(r.id ?? `${r.date}_${r.name}_${idx}`)
+      }));
+      const visibleRides = indexedRides.filter(item => !hiddenRides[item.key]);
+      const hiddenRideCount = indexedRides.length - visibleRides.length;
+
+      const headerBar = hiddenRideCount > 0
+        ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
+            <button class="secondary" onclick="unhideAllRides()" style="padding:3px 8px; font-size:10px; color:var(--amber);">Show Hidden (${hiddenRideCount})</button>
+          </div>`
+        : "";
+
+      const rowsHtml = visibleRides.length
+        ? visibleRides.map(({ ride: r, idx, key }) => {
+            const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
+            const stravaBtn = stravaNum
+              ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
+              : "";
+            return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
+              <div>
+                <div style="font-weight:600; color:var(--text);">${escapeHtml(r.name)}</div>
+                <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                <div style="text-align:right;">
+                  <div style="font-weight:700; color:var(--accent);">${r.np ? escapeHtml(r.np) + "W NP" : "--"}</div>
+                  <div class="sub">${r.load ? "Load " + escapeHtml(r.load) : "Tap for climbs"}</div>
+                </div>
+                <button class="secondary" onclick="toggleRideHidden('${escapeHtml(key)}', event)" style="padding:3px 7px; font-size:10px; color:var(--muted);">Hide</button>
+              </div>
+            </div>`;
+          }).join("")
+        : `<div class="sub" style="padding:4px 0;">All rides hidden. Tap <strong>Show Hidden (${hiddenRideCount})</strong> above to restore them.</div>`;
+
+      listEl.innerHTML = headerBar + rowsHtml;
+    }
   }
 
-  const hiddenRides = getHiddenRideIds();
-  const indexedRides = cachedRides.map((r, idx) => ({
-    ride: r,
-    idx,
-    key: String(r.id ?? `${r.date}_${r.name}_${idx}`)
-  }));
-  const visibleRides = indexedRides.filter(item => !hiddenRides[item.key]);
-  const hiddenRideCount = indexedRides.length - visibleRides.length;
-
-  const headerBar = hiddenRideCount > 0
-    ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
-        <button class="secondary" onclick="unhideAllRides()" style="padding:3px 8px; font-size:10px; color:var(--amber);">Show Hidden (${hiddenRideCount})</button>
-      </div>`
-    : "";
-
-  const rowsHtml = visibleRides.length
-    ? visibleRides.map(({ ride: r, idx, key }) => {
-        const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
-        const stravaBtn = stravaNum
-          ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
-          : "";
-        return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
-          <div>
-            <div style="font-weight:600; color:var(--text);">${escapeHtml(r.name)}</div>
-            <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <div style="text-align:right;">
-              <div style="font-weight:700; color:var(--accent);">${r.np ? escapeHtml(r.np) + "W NP" : "--"}</div>
-              <div class="sub">${r.load ? "Load " + escapeHtml(r.load) : "Tap for climbs"}</div>
-            </div>
-            <button class="secondary" onclick="toggleRideHidden('${escapeHtml(key)}', event)" style="padding:3px 7px; font-size:10px; color:var(--muted);">Hide</button>
-          </div>
-        </div>`;
-      }).join("")
-    : `<div class="sub" style="padding:4px 0;">All rides hidden. Tap <strong>Show Hidden (${hiddenRideCount})</strong> above to restore them.</div>`;
-
-  listEl.innerHTML = headerBar + rowsHtml;
+  requestAnimationFrame(() => {
+    drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
+    drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
+    drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
+    drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
+    drawTrendChart();
+    if (typeof drawPdcChart === "function") drawPdcChart();
+  });
 }
 
 async function runGemini(forceRefresh = false) {
@@ -2489,9 +2520,8 @@ ${JSON.stringify(adaptiveContext)}
 Return ONLY JSON with keys "name" and "description". No markdown fences.`;
 
   try {
-    let raw = await callGemini(prompt);
-    raw = raw.replace(/^```json\s*/i, "").replace(/```\s*$/, "").trim();
-    const parsed = JSON.parse(raw);
+    const raw = await callGemini(prompt);
+    const parsed = extractJsonObject(raw);
     const capped = enforceWorkoutTimeCap(parsed.description || "", maxDurationMin);
 
     if (document.getElementById("workoutName")) document.getElementById("workoutName").value = parsed.name || "Gemini Adaptive Workout";
@@ -2535,13 +2565,18 @@ async function pushWorkoutToIcu() {
     const created = await res.json().catch(() => ({}));
     const createdId = created?.id ?? await resolveEventIdOnDate(athleteId, icuKey, dateStr, name).catch(() => null);
 
-    cachedFutureEvents.push({
-      id: createdId,
-      date: dateStr,
-      name,
-      type,
-      load: created?.icu_training_load != null ? Number(created.icu_training_load) : null
-    });
+    cachedFutureEvents = [
+      ...(Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).filter(
+        ev => !(ev && createdId != null && String(ev.id) === String(createdId))
+      ),
+      {
+        id: createdId,
+        date: dateStr,
+        name,
+        type,
+        load: created?.icu_training_load != null ? Number(created.icu_training_load) : null
+      }
+    ];
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
     checkWorkoutDateConflict(dateStr);
     setPushStatus(`Pushed "${name}" to ${formatUkDate(dateStr)} on Intervals.icu.`, 5000);
