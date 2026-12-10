@@ -469,7 +469,114 @@ function renderRidesSummary() {
     </div>
   `;
 }
+const WEATHER_CODES = {
+  0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+  45: "Fog", 48: "Rime fog",
+  51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
+  61: "Light rain", 63: "Rain", 65: "Heavy rain",
+  71: "Light snow", 73: "Snow", 75: "Heavy snow",
+  80: "Rain showers", 81: "Mod. showers", 82: "Heavy showers",
+  95: "Thunderstorm", 96: "Storm + hail", 99: "Heavy hail storm"
+};
 
+function degToCompass(deg) {
+  if (deg == null || isNaN(deg)) return "";
+  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return dirs[Math.round(deg / 45) % 8];
+}
+
+function getWeatherCoords() {
+  return new Promise(resolve => {
+    const fallback = { lat: 51.4545, lon: -2.5879, label: "Bristol" };
+    if (!navigator.geolocation) return resolve(fallback);
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve({
+        lat: Number(pos.coords.latitude.toFixed(4)),
+        lon: Number(pos.coords.longitude.toFixed(4)),
+        label: "Local GPS"
+      }),
+      () => resolve(fallback),
+      { timeout: 3500, maximumAge: 600000 }
+    );
+  });
+}
+
+async function fetchAndRenderWeather(forceRefresh = false) {
+  const host = document.getElementById("weatherCard");
+  if (!host) return;
+
+  const cacheKey = "icu_cached_weather_v1";
+  if (!forceRefresh) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (cached && Date.now() - cached.ts < 30 * 60 * 1000) {
+        renderWeatherHtml(host, cached.data, cached.label);
+        return;
+      }
+    } catch (_) {}
+  }
+
+  host.innerHTML = `<div class="card"><div class="kpi-label">Ride Weather</div><div class="sub" style="margin-top:4px;">Loading forecast...</div></div>`;
+
+  try {
+    const loc = await getWeatherCoords();
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,precipitation_probability,precipitation,wind_speed_10m&wind_speed_unit=mph&timezone=auto&forecast_days=2`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Weather HTTP " + res.status);
+    const data = await res.json();
+    localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), label: loc.label, data }));
+    renderWeatherHtml(host, data, loc.label);
+  } catch (err) {
+    host.innerHTML = `<div class="card"><div class="kpi-label">Ride Weather</div><div class="sub" style="color:var(--red); margin-top:4px;">${escapeHtml(err.message)}</div></div>`;
+  }
+}
+
+function renderWeatherHtml(host, data, locLabel) {
+  const cur = data?.current || {};
+  const hourly = data?.hourly || {};
+  const temp = cur.temperature_2m != null ? `${Math.round(cur.temperature_2m)}°C` : "--";
+  const feels = cur.apparent_temperature != null ? `${Math.round(cur.apparent_temperature)}°C` : "--";
+  const wind = cur.wind_speed_10m != null ? `${Math.round(cur.wind_speed_10m)} mph ${degToCompass(cur.wind_direction_10m)}` : "--";
+  const gusts = cur.wind_gusts_10m != null ? `${Math.round(cur.wind_gusts_10m)} mph` : "--";
+  const cond = WEATHER_CODES[cur.weather_code] || "Conditions";
+
+  const nowIso = String(cur.time || "").slice(0, 13);
+  const times = Array.isArray(hourly.time) ? hourly.time : [];
+  let startIdx = times.findIndex(t => t.startsWith(nowIso));
+  if (startIdx < 0) startIdx = 0;
+
+  const slots = [];
+  for (let i = startIdx + 1; i <= startIdx + 6 && i < times.length; i += 2) {
+    const hrLabel = times[i].slice(11, 16);
+    const tVal = hourly.temperature_2m?.[i] != null ? `${Math.round(hourly.temperature_2m[i])}°` : "--";
+    const pop = hourly.precipitation_probability?.[i] != null ? `${hourly.precipitation_probability[i]}%` : "0%";
+    const wVal = hourly.wind_speed_10m?.[i] != null ? `${Math.round(hourly.wind_speed_10m[i])}mph` : "--";
+    slots.push(`
+      <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:7px; text-align:center;">
+        <div class="kpi-label">${escapeHtml(hrLabel)}</div>
+        <div style="font-size:14px; font-weight:700; color:var(--text); margin-top:2px;">${tVal}</div>
+        <div class="sub" style="font-size:11px;">${pop} rain &bull; ${wVal}</div>
+      </div>
+    `);
+  }
+
+  host.innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="kpi-label">Ride Weather (${escapeHtml(locLabel)})</div>
+        <button class="secondary" style="padding:4px 9px; font-size:11px;" onclick="fetchAndRenderWeather(true)">Refresh</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+        <div style="font-size:20px; font-weight:800; color:var(--accent);">${temp} <span style="font-size:13px; font-weight:600; color:var(--text);">(${escapeHtml(cond)})</span></div>
+        <div class="sub">Feels ${feels}</div>
+      </div>
+      <div class="sub" style="margin-top:4px; color:var(--text);">
+        Wind <strong style="color:var(--amber);">${wind}</strong> (gusts ${gusts})
+      </div>
+      ${slots.length ? `<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px;">${slots.join("")}</div>` : ""}
+    </div>
+  `;
+}
 function renderOverviewSnapshots() {
   const host = document.getElementById("overviewSnapshotCards");
   if (!host) return;
