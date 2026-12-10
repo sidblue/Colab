@@ -35,6 +35,7 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.45;
+      overflow-x: hidden;
     }
 
     header {
@@ -254,7 +255,7 @@
       margin-bottom: 8px;
     }
 
-   .pages-viewport {
+    .pages-viewport {
       overflow: hidden;
       width: 100%;
     }
@@ -348,232 +349,236 @@
 
     <div id="errorBox"></div>
 
-    <!-- PAGE 0: OVERVIEW -->
-    <section id="page0" class="page-section active">
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Fitness (CTL)</div>
-          <div id="ctlVal" class="kpi-val" style="color:var(--accent);">--</div>
-          <div class="sub">42d load</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Fatigue (ATL)</div>
-          <div id="atlVal" class="kpi-val" style="color:var(--purple);">--</div>
-          <div class="sub">7d load</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Form (TSB)</div>
-          <div id="tsbVal" class="kpi-val">--</div>
-          <div id="tsbTag" class="sub">--</div>
-        </div>
-      </div>
-
-      <div class="kpi-grid-2">
-        <div class="kpi-card">
-          <div class="kpi-label">Sleep</div>
-          <div id="sleepVal" class="kpi-val" style="color:#60a5fa;">--</div>
-          <div id="sleepTag" class="sub">last night</div>
-          <canvas id="spSleep" class="spark"></canvas>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">HRV</div>
-          <div id="hrvVal" class="kpi-val" style="color:var(--green);">--</div>
-          <div id="hrvTag" class="sub">ms</div>
-          <canvas id="spHrv" class="spark"></canvas>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Resting HR</div>
-          <div id="rhrVal" class="kpi-val" style="color:var(--pink);">--</div>
-          <div id="rhrTag" class="sub">bpm</div>
-          <canvas id="spRhr" class="spark"></canvas>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Weight</div>
-          <div id="weightVal" class="kpi-val" style="color:var(--amber);">--</div>
-          <div id="weightTag" class="sub">kg</div>
-          <canvas id="spWeight" class="spark"></canvas>
-        </div>
-      </div>
-
-      <div id="weatherCard"></div>
-      <div id="overviewSnapshotCards"></div>
-    </section>
-
-    <!-- PAGE 1: TRENDS -->
-    <section id="page1" class="page-section">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <div class="kpi-label">14-Day Telemetry Trends</div>
-          <div id="chartReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
-        </div>
-        <div class="tab-bar" style="margin-bottom:10px;">
-          <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Load</button>
-          <button id="tabSleep" class="tab-btn" onclick="setChartMode('sleep')">Sleep</button>
-          <button id="tabHrv" class="tab-btn" onclick="setChartMode('hrv')">HRV</button>
-          <button id="tabRhr" class="tab-btn" onclick="setChartMode('rhr')">RHR</button>
-          <button id="tabWeight" class="tab-btn" onclick="setChartMode('weight')">Weight</button>
-        </div>
-        <canvas id="trendCanvas" style="width:100%; height:220px; display:block;"></canvas>
-        <div id="chartLegend" class="legend"></div>
-      </div>
-    </section>
-
-    <!-- PAGE 2: PLAN & FUEL -->
-    <section id="page2" class="page-section">
-      <div id="mallorcaPlanCard"></div>
-      <div id="nutritionPlanCard"></div>
-    </section>
-
-    <!-- PAGE 3: AI COACH -->
-    <section id="page3" class="page-section">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-          <div class="tab-bar" style="flex:1;">
-            <button id="coachTabBrief" class="tab-btn active" onclick="switchCoachTab('brief')">Daily Brief</button>
-            <button id="coachTabClimb" class="tab-btn" onclick="switchCoachTab('climb')">Climb Pacing</button>
-          </div>
-          <button class="secondary" onclick="refreshActiveCoach()">Refresh</button>
-        </div>
-
-        <div id="briefView">
-          <div id="coachOutput" style="font-size:14px; line-height:1.55; white-space:pre-wrap;">Tap Sync or Refresh to generate today's coaching brief.</div>
-
-          <div id="coachChatThread" style="display:none; gap:8px; margin-top:12px; max-height:320px; overflow-y:auto;"></div>
-
-          <div style="margin-top:12px; display:flex; gap:8px; align-items:flex-end;">
-            <textarea id="customQuestion" rows="2" placeholder="Ask Gemini Coach (e.g. 'Give me a 60m 4-min VO2 session for tomorrow')"></textarea>
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              <button id="askCoachBtn" onclick="runGemini()">Ask</button>
-              <button id="clearChatBtn" class="secondary" onclick="clearCoachChat()" style="display:none; padding:6px 10px; font-size:12px;">Clear</button>
+    <div class="pages-viewport">
+      <div id="pagesTrack" class="pages-track">
+        <!-- PAGE 0: OVERVIEW -->
+        <section id="page0" class="page-section active">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Fitness (CTL)</div>
+              <div id="ctlVal" class="kpi-val" style="color:var(--accent);">--</div>
+              <div class="sub">42d load</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Fatigue (ATL)</div>
+              <div id="atlVal" class="kpi-val" style="color:var(--purple);">--</div>
+              <div class="sub">7d load</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Form (TSB)</div>
+              <div id="tsbVal" class="kpi-val">--</div>
+              <div id="tsbTag" class="sub">--</div>
             </div>
           </div>
-        </div>
 
-        <div id="climbView" style="display:none;">
-          <div id="climbSummaryBox"></div>
-          <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
-            <canvas id="climbCanvas" style="width:100%; height:160px; display:block;"></canvas>
-            <div class="legend">
-              <span><i class="dot" style="background:var(--accent);"></i>Power (W)</span>
-              <span><i class="dot" style="background:var(--pink);"></i>HR (bpm)</span>
-              <span><i class="dot" style="background:#64748b;"></i>Elevation</span>
+          <div class="kpi-grid-2">
+            <div class="kpi-card">
+              <div class="kpi-label">Sleep</div>
+              <div id="sleepVal" class="kpi-val" style="color:#60a5fa;">--</div>
+              <div id="sleepTag" class="sub">last night</div>
+              <canvas id="spSleep" class="spark"></canvas>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">HRV</div>
+              <div id="hrvVal" class="kpi-val" style="color:var(--green);">--</div>
+              <div id="hrvTag" class="sub">ms</div>
+              <canvas id="spHrv" class="spark"></canvas>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Resting HR</div>
+              <div id="rhrVal" class="kpi-val" style="color:var(--pink);">--</div>
+              <div id="rhrTag" class="sub">bpm</div>
+              <canvas id="spRhr" class="spark"></canvas>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Weight</div>
+              <div id="weightVal" class="kpi-val" style="color:var(--amber);">--</div>
+              <div id="weightTag" class="sub">kg</div>
+              <canvas id="spWeight" class="spark"></canvas>
             </div>
           </div>
-          <div id="climbOutput" class="sub" style="font-size:14px; color:var(--text); white-space:pre-wrap;">Select a ride on the Rides tab to inspect climb streams.</div>
-        </div>
-      </div>
-    </section>
 
-    <!-- PAGE 4: WORKOUTS -->
-    <section id="page4" class="page-section">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div class="kpi-label">Readiness &amp; Target Zones</div>
-          <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:700;">FTP 280W</span>
-        </div>
-        <div id="workoutReadinessBody"></div>
-      </div>
+          <div id="weatherCard"></div>
+          <div id="overviewSnapshotCards"></div>
+        </section>
 
-      <div class="card">
-        <div class="kpi-label" style="margin-bottom:8px;">Adaptive Workout Builder</div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-          <button class="secondary" onclick="applyWorkoutPreset('4-minute VO2 max climbing repeats')">4m VO2 Climb</button>
-          <button class="secondary" onclick="applyWorkoutPreset('Sweet Spot climbing endurance')">Sweet Spot</button>
-          <button class="secondary" onclick="applyWorkoutPreset('Zone 2 aerobic endurance')">Z2 Endurance</button>
-          <button class="secondary" onclick="applyWorkoutPreset('Active recovery spin')">Recovery</button>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <div class="field">
-            <label for="workoutDate">Target Date</label>
-            <input id="workoutDate" type="date" />
+        <!-- PAGE 1: TRENDS -->
+        <section id="page1" class="page-section">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div class="kpi-label">14-Day Telemetry Trends</div>
+              <div id="chartReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
+            </div>
+            <div class="tab-bar" style="margin-bottom:10px;">
+              <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Load</button>
+              <button id="tabSleep" class="tab-btn" onclick="setChartMode('sleep')">Sleep</button>
+              <button id="tabHrv" class="tab-btn" onclick="setChartMode('hrv')">HRV</button>
+              <button id="tabRhr" class="tab-btn" onclick="setChartMode('rhr')">RHR</button>
+              <button id="tabWeight" class="tab-btn" onclick="setChartMode('weight')">Weight</button>
+            </div>
+            <canvas id="trendCanvas" style="width:100%; height:220px; display:block;"></canvas>
+            <div id="chartLegend" class="legend"></div>
           </div>
-          <div class="field">
-            <label for="workoutDuration">Duration Cap (mins)</label>
-            <select id="workoutDuration">
-              <option value="auto">Auto</option>
-              <option value="45">45 min</option>
-              <option value="60">60 min</option>
-              <option value="75">75 min</option>
-              <option value="90">90 min</option>
-              <option value="120">120 min</option>
-            </select>
+        </section>
+
+        <!-- PAGE 2: PLAN & FUEL -->
+        <section id="page2" class="page-section">
+          <div id="mallorcaPlanCard"></div>
+          <div id="nutritionPlanCard"></div>
+        </section>
+
+        <!-- PAGE 3: AI COACH -->
+        <section id="page3" class="page-section">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+              <div class="tab-bar" style="flex:1;">
+                <button id="coachTabBrief" class="tab-btn active" onclick="switchCoachTab('brief')">Daily Brief</button>
+                <button id="coachTabClimb" class="tab-btn" onclick="switchCoachTab('climb')">Climb Pacing</button>
+              </div>
+              <button class="secondary" onclick="refreshActiveCoach()">Refresh</button>
+            </div>
+
+            <div id="briefView">
+              <div id="coachOutput" style="font-size:14px; line-height:1.55; white-space:pre-wrap;">Tap Sync or Refresh to generate today's coaching brief.</div>
+
+              <div id="coachChatThread" style="display:none; gap:8px; margin-top:12px; max-height:320px; overflow-y:auto;"></div>
+
+              <div style="margin-top:12px; display:flex; gap:8px; align-items:flex-end;">
+                <textarea id="customQuestion" rows="2" placeholder="Ask Gemini Coach (e.g. 'Give me a 60m 4-min VO2 session for tomorrow')"></textarea>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  <button id="askCoachBtn" onclick="runGemini()">Ask</button>
+                  <button id="clearChatBtn" class="secondary" onclick="clearCoachChat()" style="display:none; padding:6px 10px; font-size:12px;">Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="climbView" style="display:none;">
+              <div id="climbSummaryBox"></div>
+              <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
+                <canvas id="climbCanvas" style="width:100%; height:160px; display:block;"></canvas>
+                <div class="legend">
+                  <span><i class="dot" style="background:var(--accent);"></i>Power (W)</span>
+                  <span><i class="dot" style="background:var(--pink);"></i>HR (bpm)</span>
+                  <span><i class="dot" style="background:#64748b;"></i>Elevation</span>
+                </div>
+              </div>
+              <div id="climbOutput" class="sub" style="font-size:14px; color:var(--text); white-space:pre-wrap;">Select a ride on the Rides tab to inspect climb streams.</div>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div class="field">
-          <label for="workoutGoal">Session Focus</label>
-          <input id="workoutGoal" type="text" placeholder="e.g. 4-minute climbing power and aerobic endurance" />
-        </div>
+        <!-- PAGE 4: WORKOUTS -->
+        <section id="page4" class="page-section">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div class="kpi-label">Readiness &amp; Target Zones</div>
+              <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:700;">FTP 280W</span>
+            </div>
+            <div id="workoutReadinessBody"></div>
+          </div>
 
-        <div id="conflictNotice" class="sub" style="color:var(--amber); font-weight:600;"></div>
-        <div id="conflictActions" style="display:none;"></div>
+          <div class="card">
+            <div class="kpi-label" style="margin-bottom:8px;">Adaptive Workout Builder</div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+              <button class="secondary" onclick="applyWorkoutPreset('4-minute VO2 max climbing repeats')">4m VO2 Climb</button>
+              <button class="secondary" onclick="applyWorkoutPreset('Sweet Spot climbing endurance')">Sweet Spot</button>
+              <button class="secondary" onclick="applyWorkoutPreset('Zone 2 aerobic endurance')">Z2 Endurance</button>
+              <button class="secondary" onclick="applyWorkoutPreset('Active recovery spin')">Recovery</button>
+            </div>
 
-        <div style="margin-top:10px;">
-          <button onclick="generateWorkout()">Generate Adaptive Workout</button>
-        </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="field">
+                <label for="workoutDate">Target Date</label>
+                <input id="workoutDate" type="date" />
+              </div>
+              <div class="field">
+                <label for="workoutDuration">Duration Cap (mins)</label>
+                <select id="workoutDuration">
+                  <option value="auto">Auto</option>
+                  <option value="45">45 min</option>
+                  <option value="60">60 min</option>
+                  <option value="75">75 min</option>
+                  <option value="90">90 min</option>
+                  <option value="120">120 min</option>
+                </select>
+              </div>
+            </div>
 
-        <div id="workoutEditor" style="display:none; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
-          <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px;">
             <div class="field">
-              <label for="workoutName">Workout Title</label>
-              <input id="workoutName" type="text" />
+              <label for="workoutGoal">Session Focus</label>
+              <input id="workoutGoal" type="text" placeholder="e.g. 4-minute climbing power and aerobic endurance" />
             </div>
-            <div class="field">
-              <label for="workoutType">Sport</label>
-              <select id="workoutType">
-                <option value="Ride">Ride</option>
-                <option value="VirtualRide">VirtualRide</option>
-              </select>
+
+            <div id="conflictNotice" class="sub" style="color:var(--amber); font-weight:600;"></div>
+            <div id="conflictActions" style="display:none;"></div>
+
+            <div style="margin-top:10px;">
+              <button onclick="generateWorkout()">Generate Adaptive Workout</button>
+            </div>
+
+            <div id="workoutEditor" style="display:none; margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+              <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px;">
+                <div class="field">
+                  <label for="workoutName">Workout Title</label>
+                  <input id="workoutName" type="text" />
+                </div>
+                <div class="field">
+                  <label for="workoutType">Sport</label>
+                  <select id="workoutType">
+                    <option value="Ride">Ride</option>
+                    <option value="VirtualRide">VirtualRide</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="workoutSteps">Intervals.icu Steps</label>
+                <textarea id="workoutSteps" rows="7"></textarea>
+              </div>
+              <div id="pushStatus" class="sub" style="color:var(--green); margin-bottom:8px; display:none;"></div>
+              <button onclick="pushWorkoutToIcu()">Push to Intervals.icu</button>
             </div>
           </div>
-          <div class="field">
-            <label for="workoutSteps">Intervals.icu Steps</label>
-            <textarea id="workoutSteps" rows="7"></textarea>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <div class="kpi-label">Upcoming Scheduled Workouts</div>
+              <span id="upcomingCountBadge" class="sub">0 planned</span>
+            </div>
+            <div id="upcomingWorkoutsList" class="sub">No upcoming workouts scheduled on Intervals.icu.</div>
           </div>
-          <div id="pushStatus" class="sub" style="color:var(--green); margin-bottom:8px; display:none;"></div>
-          <button onclick="pushWorkoutToIcu()">Push to Intervals.icu</button>
-        </div>
-      </div>
+        </section>
 
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <div class="kpi-label">Upcoming Scheduled Workouts</div>
-          <span id="upcomingCountBadge" class="sub">0 planned</span>
-        </div>
-        <div id="upcomingWorkoutsList" class="sub">No upcoming workouts scheduled on Intervals.icu.</div>
-      </div>
-    </section>
+        <!-- PAGE 5: RIDES & DEBRIEF -->
+        <section id="page5" class="page-section">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div class="kpi-label">7-Day Ride Volume</div>
+              <span id="ridesSummaryBadge" class="sub">0 rides</span>
+            </div>
+            <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;"></div>
+          </div>
 
-    <!-- PAGE 5: RIDES & DEBRIEF -->
-    <section id="page5" class="page-section">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div class="kpi-label">7-Day Ride Volume</div>
-          <span id="ridesSummaryBadge" class="sub">0 rides</span>
-        </div>
-        <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;"></div>
-      </div>
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <div class="kpi-label">Latest Ride Debrief</div>
+              <button class="secondary" style="padding:5px 10px; font-size:12px;" onclick="generatePostRideDebrief(true)">Regenerate</button>
+            </div>
+            <div id="postRideMeta" class="sub" style="color:var(--text); font-weight:600; margin-bottom:8px;"></div>
+            <div id="postRideRpeBox" style="margin-bottom:10px;"></div>
+            <div id="postRideZoneSummary" class="sub" style="margin-bottom:6px;"></div>
+            <div id="postRideZoneWrap" style="display:none; margin-bottom:10px;">
+              <canvas id="postRideZoneCanvas" style="width:100%; height:150px; display:block;"></canvas>
+            </div>
+            <div id="postRideDebriefBody" style="font-size:14px; line-height:1.55; white-space:pre-wrap;">Sync rides to see your post-ride debrief.</div>
+          </div>
 
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <div class="kpi-label">Latest Ride Debrief</div>
-          <button class="secondary" style="padding:5px 10px; font-size:12px;" onclick="generatePostRideDebrief(true)">Regenerate</button>
-        </div>
-        <div id="postRideMeta" class="sub" style="color:var(--text); font-weight:600; margin-bottom:8px;"></div>
-        <div id="postRideRpeBox" style="margin-bottom:10px;"></div>
-        <div id="postRideZoneSummary" class="sub" style="margin-bottom:6px;"></div>
-        <div id="postRideZoneWrap" style="display:none; margin-bottom:10px;">
-          <canvas id="postRideZoneCanvas" style="width:100%; height:150px; display:block;"></canvas>
-        </div>
-        <div id="postRideDebriefBody" style="font-size:14px; line-height:1.55; white-space:pre-wrap;">Sync rides to see your post-ride debrief.</div>
+          <div class="card">
+            <div class="kpi-label" style="margin-bottom:6px;">Recent Rides (Tap for Climb Analysis)</div>
+            <div id="ridesList" class="sub">No rides recorded in the last 7 days.</div>
+          </div>
+        </section>
       </div>
-
-      <div class="card">
-        <div class="kpi-label" style="margin-bottom:6px;">Recent Rides (Tap for Climb Analysis)</div>
-        <div id="ridesList" class="sub">No rides recorded in the last 7 days.</div>
-      </div>
-    </section>
+    </div>
   </div>
 
   <nav class="bottom-nav">
@@ -588,12 +593,28 @@
   <script>
     let currentPageIdx = 0;
 
-    function goToPage(idx) {
+    function goToPage(idx, instant = false) {
       const clamped = Math.max(0, Math.min(5, Number(idx) || 0));
+      const changed = clamped !== currentPageIdx;
       currentPageIdx = clamped;
+
+      const track = document.getElementById("pagesTrack");
+      if (track) {
+        if (instant) track.classList.add("dragging");
+        track.style.transform = `translate3d(-${clamped * 100}%, 0, 0)`;
+        if (instant) {
+          track.offsetHeight;
+          track.classList.remove("dragging");
+        }
+      }
+
       for (let i = 0; i < 6; i++) {
         document.getElementById("page" + i)?.classList.toggle("active", i === clamped);
         document.getElementById("navBtn" + i)?.classList.toggle("active", i === clamped);
+      }
+
+      if (changed) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
       if (clamped === 1 && typeof drawTrendChart === "function") {
         requestAnimationFrame(() => drawTrendChart());
@@ -604,36 +625,89 @@
     }
 
     (function enablePageSwipe() {
+      const track = document.getElementById("pagesTrack");
+      if (!track) return;
+
       let startX = 0;
       let startY = 0;
-      let tracking = false;
+      let startTime = 0;
+      let deltaX = 0;
+      let lockAxis = null;
+      let active = false;
 
       document.addEventListener("touchstart", e => {
         if (!e.touches || e.touches.length !== 1) return;
-        const target = e.target;
-        if (target.closest("canvas, input, textarea, select, .tab-bar, #coachChatThread")) {
-          tracking = false;
+        const x = e.touches[0].clientX;
+        const vw = window.innerWidth || document.documentElement.clientWidth;
+
+        if (x < 28 || x > vw - 28) {
+          active = false;
           return;
         }
-        startX = e.touches[0].clientX;
+        if (e.target.closest("canvas, input, textarea, select, .tab-bar, #coachChatThread")) {
+          active = false;
+          return;
+        }
+
+        startX = x;
         startY = e.touches[0].clientY;
-        tracking = true;
+        startTime = Date.now();
+        deltaX = 0;
+        lockAxis = null;
+        active = true;
       }, { passive: true });
 
-      document.addEventListener("touchend", e => {
-        if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
-        tracking = false;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
+      document.addEventListener("touchmove", e => {
+        if (!active || !e.touches || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
 
-        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-          if (dx < 0 && currentPageIdx < 5) {
-            goToPage(currentPageIdx + 1);
-          } else if (dx > 0 && currentPageIdx > 0) {
-            goToPage(currentPageIdx - 1);
+        if (!lockAxis) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          lockAxis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+          if (lockAxis === "x") {
+            track.classList.add("dragging");
+          } else {
+            active = false;
+            return;
           }
         }
+
+        if (lockAxis === "x") {
+          const atStart = currentPageIdx === 0 && dx > 0;
+          const atEnd = currentPageIdx === 5 && dx < 0;
+          deltaX = (atStart || atEnd) ? dx * 0.28 : dx;
+
+          const vw = track.parentElement?.clientWidth || window.innerWidth || 1;
+          const pct = -currentPageIdx * 100 + (deltaX / vw) * 100;
+          track.style.transform = `translate3d(${pct}%, 0, 0)`;
+        }
       }, { passive: true });
+
+      const finishSwipe = () => {
+        if (!active) return;
+        active = false;
+        track.classList.remove("dragging");
+
+        if (lockAxis !== "x") return;
+
+        const vw = track.parentElement?.clientWidth || window.innerWidth || 360;
+        const elapsed = Math.max(1, Date.now() - startTime);
+        const velocity = Math.abs(deltaX) / elapsed;
+
+        const shouldAdvance = Math.abs(deltaX) > vw * 0.22 || (velocity > 0.45 && Math.abs(deltaX) > 30);
+
+        if (shouldAdvance && deltaX < 0 && currentPageIdx < 5) {
+          goToPage(currentPageIdx + 1);
+        } else if (shouldAdvance && deltaX > 0 && currentPageIdx > 0) {
+          goToPage(currentPageIdx - 1);
+        } else {
+          goToPage(currentPageIdx);
+        }
+      };
+
+      document.addEventListener("touchend", finishSwipe, { passive: true });
+      document.addEventListener("touchcancel", finishSwipe, { passive: true });
     })();
   </script>
   <script src="app.js"></script>
