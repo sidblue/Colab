@@ -16,6 +16,7 @@ let activeClimbIdx = 0;
 let chartMode = "load";
 let pdcUnit = "w";
 let selectedIndex = null;
+let selectedLoadIdx = null;
 let activeCoachTab = "brief";
 let pdcStatusMsg = "";
 let hasBooted = false;
@@ -448,12 +449,15 @@ function renderRidesSummary() {
   const grid = document.getElementById("ridesSummaryGrid");
   if (!grid) return;
 
-  const totalKm = cachedRides.reduce((s, r) => s + (Number(r.km) || 0), 0);
-  const totalMin = cachedRides.reduce((s, r) => s + (Number(r.min) || 0), 0);
-  const totalElev = cachedRides.reduce((s, r) => s + (Number(r.elevM) || 0), 0);
-  const totalLoad = cachedRides.reduce((s, r) => s + (Number(r.load) || 0), 0);
+  const recent7Cutoff = formatLocalIsoDate(new Date(), -6);
+  const recent7Rides = cachedRides.filter(r => r.date >= recent7Cutoff);
 
-  if (badge) badge.textContent = `${cachedRides.length} ride${cachedRides.length === 1 ? "" : "s"} • Load ${Math.round(totalLoad)}`;
+  const totalKm = recent7Rides.reduce((s, r) => s + (Number(r.km) || 0), 0);
+  const totalMin = recent7Rides.reduce((s, r) => s + (Number(r.min) || 0), 0);
+  const totalElev = recent7Rides.reduce((s, r) => s + (Number(r.elevM) || 0), 0);
+  const totalLoad = recent7Rides.reduce((s, r) => s + (Number(r.load) || 0), 0);
+
+  if (badge) badge.textContent = `${recent7Rides.length} ride${recent7Rides.length === 1 ? "" : "s"} • Load ${Math.round(totalLoad)}`;
   grid.innerHTML = `
     <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px;">
       <div class="kpi-label">Distance</div>
@@ -469,6 +473,7 @@ function renderRidesSummary() {
     </div>
   `;
 }
+
 const WEATHER_CODES = {
   0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
   45: "Fog", 48: "Rime fog",
@@ -577,6 +582,7 @@ function renderWeatherHtml(host, data, locLabel) {
     </div>
   `;
 }
+
 function renderOverviewSnapshots() {
   fetchAndRenderWeather(false);
   const host = document.getElementById("overviewSnapshotCards");
@@ -644,14 +650,16 @@ function renderOverviewSnapshots() {
       </div>`
     : "";
 
-  const totalKm = cachedRides.reduce((s, r) => s + (Number(r.km) || 0), 0);
-  const totalMin = cachedRides.reduce((s, r) => s + (Number(r.min) || 0), 0);
-  const totalElev = cachedRides.reduce((s, r) => s + (Number(r.elevM) || 0), 0);
-  const totalLoad = cachedRides.reduce((s, r) => s + (Number(r.load) || 0), 0);
+  const recent7Cutoff = formatLocalIsoDate(new Date(), -6);
+  const recent7Rides = cachedRides.filter(r => r.date >= recent7Cutoff);
+  const totalKm = recent7Rides.reduce((s, r) => s + (Number(r.km) || 0), 0);
+  const totalMin = recent7Rides.reduce((s, r) => s + (Number(r.min) || 0), 0);
+  const totalElev = recent7Rides.reduce((s, r) => s + (Number(r.elevM) || 0), 0);
+  const totalLoad = recent7Rides.reduce((s, r) => s + (Number(r.load) || 0), 0);
 
   const dayDotsHtml = Array.from({ length: 7 }, (_, i) => {
     const dStr = formatLocalIsoDate(new Date(), i - 6);
-    const rode = cachedRides.some(r => r.date === dStr);
+    const rode = recent7Rides.some(r => r.date === dStr);
     const dayLetter = new Date(dStr + "T12:00:00").toLocaleDateString("en-GB", { weekday: "narrow" });
     return `<div style="flex:1; text-align:center;">
       <div style="height:8px; border-radius:999px; background:${rode ? "var(--accent)" : "#0f172a"}; border:1px solid ${rode ? "var(--accent)" : "var(--border)"};"></div>
@@ -663,7 +671,7 @@ function renderOverviewSnapshots() {
     <div class="card" onclick="goToPage(5)" style="cursor:pointer;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <div class="kpi-label">7-Day Volume &amp; Consistency</div>
-        <span class="sub" style="color:var(--accent); font-weight:700;">${cachedRides.length} ride${cachedRides.length === 1 ? "" : "s"} &bull; Load ${Math.round(totalLoad)}</span>
+        <span class="sub" style="color:var(--accent); font-weight:700;">${recent7Rides.length} ride${recent7Rides.length === 1 ? "" : "s"} &bull; Load ${Math.round(totalLoad)}</span>
       </div>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;">
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px;">
@@ -2016,6 +2024,125 @@ function drawTrendChart() {
   });
 }
 
+function buildDailyLoadSeries() {
+  const days = cachedWellness.length
+    ? cachedWellness.map(w => w.date)
+    : Array.from({ length: 14 }, (_, i) => formatLocalIsoDate(new Date(), i - 13));
+
+  const loadByDate = {};
+  const ridesByDate = {};
+  cachedRides.forEach(r => {
+    if (!r?.date) return;
+    loadByDate[r.date] = (loadByDate[r.date] || 0) + (Number(r.load) || 0);
+    if (!ridesByDate[r.date]) ridesByDate[r.date] = [];
+    ridesByDate[r.date].push(r.name);
+  });
+
+  return days.map(date => ({
+    date,
+    load: Math.round(loadByDate[date] || 0),
+    rides: ridesByDate[date] || []
+  }));
+}
+
+function drawDailyLoadChart() {
+  const canvas = document.getElementById("dailyLoadCanvas");
+  const readout = document.getElementById("dailyLoadReadout");
+  if (!canvas) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  const W = rect.width;
+  const H = rect.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const series = buildDailyLoadSeries();
+  const n = series.length;
+  if (!n) return;
+
+  if (selectedLoadIdx == null || selectedLoadIdx >= n) selectedLoadIdx = n - 1;
+
+  const pad = { top: 12, right: 12, bottom: 24, left: 36 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+  const maxLoad = Math.max(100, Math.ceil(Math.max(...series.map(d => d.load)) / 25) * 25);
+  const yFor = v => pad.top + ((maxLoad - v) / maxLoad) * plotH;
+
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1;
+  ctx.font = "12px -apple-system,sans-serif";
+  ctx.fillStyle = "#94a3b8";
+  ctx.textAlign = "right";
+  [maxLoad, Math.round(maxLoad / 2), 0].forEach(val => {
+    const y = yFor(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(W - pad.right, y);
+    ctx.stroke();
+    ctx.fillText(String(val), pad.left - 6, y + 4);
+  });
+
+  const slotW = plotW / n;
+  const barW = Math.max(6, slotW * 0.62);
+
+  series.forEach((d, i) => {
+    const xCenter = pad.left + slotW * i + slotW / 2;
+    const isSel = i === selectedLoadIdx;
+
+    if (isSel) {
+      ctx.fillStyle = "rgba(248,250,252,0.06)";
+      ctx.fillRect(pad.left + slotW * i, pad.top, slotW, plotH);
+    }
+
+    if (d.load > 0) {
+      const topY = yFor(d.load);
+      const barH = Math.max(3, pad.top + plotH - topY);
+      ctx.fillStyle = isSel
+        ? "#ffffff"
+        : d.load >= 120
+          ? "#f472b6"
+          : d.load >= 75
+            ? "#f59e0b"
+            : "#38bdf8";
+      ctx.fillRect(xCenter - barW / 2, topY, barW, barH);
+    } else {
+      ctx.fillStyle = "rgba(148,163,184,0.28)";
+      ctx.fillRect(xCenter - barW / 2, pad.top + plotH - 2, barW, 2);
+    }
+  });
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "12px -apple-system,sans-serif";
+  ctx.textAlign = "center";
+  [...new Set(n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, n - 1])].forEach(idx => {
+    const xCenter = pad.left + slotW * idx + slotW / 2;
+    ctx.fillText(formatUkShortDate(series[idx].date), xCenter, H - 5);
+  });
+
+  const sel = series[selectedLoadIdx];
+  if (readout && sel) {
+    const label = sel.rides.length ? sel.rides.join(" + ") : "Rest day";
+    readout.textContent = `${formatUkShortDate(sel.date)}: ${sel.load} Load (${label})`;
+  }
+}
+
+function handleLoadCanvasTouch(cx) {
+  const canvas = document.getElementById("dailyLoadCanvas");
+  if (!canvas) return;
+  const series = buildDailyLoadSeries();
+  if (!series.length) return;
+  const rect = canvas.getBoundingClientRect();
+  const relX = Math.max(0, Math.min(rect.width - 48, cx - rect.left - 36));
+  selectedLoadIdx = Math.min(series.length - 1, Math.floor((relX / Math.max(1, rect.width - 48)) * series.length));
+  drawDailyLoadChart();
+}
+
 function drawClimbCanvas(splits, altSlice) {
   const wrap = document.getElementById("climbVisualWrap");
   const canvas = document.getElementById("climbCanvas");
@@ -2118,6 +2245,7 @@ function handleCanvasTouch(cx) {
 
 window.addEventListener("resize", () => {
   drawTrendChart();
+  drawDailyLoadChart();
   drawSparkline("spSleep", cachedWellness.map(d => d.sleepHours), "#60a5fa", true);
   drawSparkline("spHrv", cachedWellness.map(d => d.hrv), "#22c55e");
   drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
@@ -2524,7 +2652,7 @@ async function syncAll(forceBrief = false) {
   try {
     const [wRes, aRes, pdc, evRes] = await Promise.all([
       fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
-      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers }),
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
       typeof fetchPowerCurves === "function" ? fetchPowerCurves(athleteId, headers) : Promise.resolve(null),
       fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events?oldest=${oldest7Str}&newest=${goalDate}`, { headers })
     ]);
@@ -2550,6 +2678,7 @@ async function syncAll(forceBrief = false) {
       weight: w.weight
     }));
     selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+    selectedLoadIdx = cachedWellness.length ? cachedWellness.length - 1 : null;
 
     const plannedByDate = {};
     if (evRes.ok) {
@@ -2661,12 +2790,16 @@ function renderDashboard() {
   renderRidesSummary();
   renderOverviewSnapshots();
 
+  const recent7Cutoff = formatLocalIsoDate(new Date(), -6);
+  const recent7Rides = cachedRides.filter(r => r.date >= recent7Cutoff);
+
   const listEl = document.getElementById("ridesList");
   if (listEl) {
-    if (!cachedRides.length) {
+    if (!recent7Rides.length) {
       listEl.textContent = "No rides recorded in the last 7 days.";
     } else {
-      listEl.innerHTML = cachedRides.map((r, idx) => {
+      listEl.innerHTML = recent7Rides.map(r => {
+        const fullIdx = cachedRides.findIndex(item => String(item.id) === String(r.id));
         const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
         const stravaBtn = stravaNum
           ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:700;">Strava &#8599;</a>`
@@ -2676,7 +2809,7 @@ function renderDashboard() {
           fb.rpe ? `RPE ${fb.rpe}/10` : null,
           fb.feel ? FEEL_OPTIONS.find(f => f.val === fb.feel)?.label : null
         ].filter(Boolean).join(" • ");
-        return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
+        return `<div class="ride-row" onclick="analyzeLatestClimb(${fullIdx >= 0 ? fullIdx : 0})">
           <div>
             <div style="font-weight:700; color:var(--text);">${escapeHtml(r.name)}</div>
             <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
@@ -2697,6 +2830,7 @@ function renderDashboard() {
     drawSparkline("spRhr", cachedWellness.map(d => d.restingHR), "#f472b6");
     drawSparkline("spWeight", cachedWellness.map(d => d.weight), "#f59e0b");
     drawTrendChart();
+    drawDailyLoadChart();
     if (typeof drawPdcChart === "function") drawPdcChart();
   });
 }
@@ -2714,6 +2848,7 @@ async function runGemini(forceRefresh = false) {
   const cachedDate = localStorage.getItem("icu_briefing_date");
   const ftpWatts = getAthleteFtp();
   const ftpSource = getFtpProvenance();
+  const recent7Cutoff = formatLocalIsoDate(new Date(), -6);
 
   const telemetryContext = {
     today: todayUk,
@@ -2722,14 +2857,16 @@ async function runGemini(forceRefresh = false) {
     weightTarget: { goalKg: WEIGHT_PLAN.goalKg, goalDate: goalUk },
     wellness14d: cachedWellness.slice(-14),
     powerCurve: cachedPdc,
-    recentRides7d: cachedRides.map(r => {
-      const fb = getRideFeedback(r);
-      return {
-        ...r,
-        rpe: fb.rpe,
-        feelLabel: fb.feel ? FEEL_OPTIONS.find(f => f.val === fb.feel)?.label || null : null
-      };
-    }),
+    recentRides7d: cachedRides
+      .filter(r => r.date >= recent7Cutoff)
+      .map(r => {
+        const fb = getRideFeedback(r);
+        return {
+          ...r,
+          rpe: fb.rpe,
+          feelLabel: fb.feel ? FEEL_OPTIONS.find(f => f.val === fb.feel)?.label || null : null
+        };
+      }),
     upcomingScheduledWorkouts: (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).slice(0, 10),
     activeClimbSummary: activeClimbReport?.climbs
       ? activeClimbReport.climbs.map(({ splits10s, altTrace, ...rest }) => rest)
@@ -2973,7 +3110,10 @@ async function generateWorkout() {
   const sameDayLoad = sameDayRides.reduce((sum, r) => sum + (Number(r.load) || 0), 0);
   const sameDayMin = sameDayRides.reduce((sum, r) => sum + (Number(r.min) || 0), 0);
   const sameDayKm = sameDayRides.reduce((sum, r) => sum + (Number(r.km) || 0), 0);
-  const recent7Load = cachedRides.reduce((sum, r) => sum + (Number(r.load) || 0), 0);
+  const recent7Cutoff = formatLocalIsoDate(new Date(), -6);
+  const recent7Load = cachedRides
+    .filter(r => r.date >= recent7Cutoff)
+    .reduce((sum, r) => sum + (Number(r.load) || 0), 0);
 
   const adaptiveContext = {
     targetDate: targetUk,
@@ -3216,6 +3356,7 @@ function hydrateCachedData() {
     if (chatHist) coachChatHistory = JSON.parse(chatHist);
     if (cachedWellness.length || cachedRides.length) {
       selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
+      selectedLoadIdx = cachedWellness.length ? cachedWellness.length - 1 : null;
       renderDashboard();
       if (cachedRides[0]) {
         renderPostRideRpeBox(cachedRides[0]);
@@ -3292,12 +3433,20 @@ function initApp() {
     workoutDurEl.addEventListener("change", updateWorkoutDurationPreview);
   }
   setChartMode("load");
+  drawDailyLoadChart();
 
   const trendCanvas = document.getElementById("trendCanvas");
   if (trendCanvas && !trendCanvas.dataset.bound) {
     trendCanvas.dataset.bound = "1";
     trendCanvas.addEventListener("click", e => handleCanvasTouch(e.clientX));
     trendCanvas.addEventListener("touchmove", e => e.touches.length && handleCanvasTouch(e.touches[0].clientX), { passive: true });
+  }
+
+  const loadCanvas = document.getElementById("dailyLoadCanvas");
+  if (loadCanvas && !loadCanvas.dataset.bound) {
+    loadCanvas.dataset.bound = "1";
+    loadCanvas.addEventListener("click", e => handleLoadCanvasTouch(e.clientX));
+    loadCanvas.addEventListener("touchmove", e => e.touches.length && handleLoadCanvasTouch(e.touches[0].clientX), { passive: true });
   }
 
   if (!localStorage.getItem("icu_key") || !localStorage.getItem("gemini_key")) {
