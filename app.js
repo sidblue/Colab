@@ -850,6 +850,7 @@ function simulatePlanDayClimb(km, elevM) {
   } else if (typeof renderClimbSimulator === "function") {
     renderClimbSimulator();
   }
+  if (typeof goToPage === "function") goToPage(2);
   document.getElementById("climbSimCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -1854,6 +1855,7 @@ function applyChatWorkoutToBuilder(msgIdx) {
   }
   if (dateEl?.value) checkWorkoutDateConflict(dateEl.value);
 
+  if (typeof goToPage === "function") goToPage(4);
   editor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -1975,6 +1977,7 @@ async function analyzeLatestClimb(rideIdx) {
   activeClimbRideIdx = rideIdx != null ? rideIdx : 0;
   activeClimbIdx = 0;
   switchCoachTab("climb");
+  if (typeof goToPage === "function") goToPage(3);
   const target = cachedRides[activeClimbRideIdx];
   const icuKey = localStorage.getItem("icu_key");
   const outEl = document.getElementById("climbOutput");
