@@ -249,6 +249,119 @@ function setPushStatus(msg, autoHideMs = 0) {
   }
 }
 
+function applyWorkoutPreset(focusText) {
+  const goalEl = document.getElementById("workoutGoal");
+  if (goalEl) goalEl.value = focusText;
+  generateWorkout();
+}
+
+function renderWorkoutsPageExtras() {
+  const ftp = getAthleteFtp();
+  const ftpBadge = document.getElementById("workoutFtpBadge");
+  if (ftpBadge) ftpBadge.textContent = `FTP ${ftp}W`;
+
+  const readinessEl = document.getElementById("workoutReadinessBody");
+  if (readinessEl) {
+    const latest = cachedWellness[cachedWellness.length - 1] || {};
+    const tsb = latest.tsb;
+    const sleep = latestMetric(cachedWellness, "sleepSecs");
+    const hrv = latestMetric(cachedWellness, "hrv");
+    let advice = "Sync telemetry to tailor intensity.";
+    let badgeColor = "var(--accent)";
+
+    if (tsb != null) {
+      if (tsb > 5) {
+        advice = `Form is Fresh (+${tsb}). Ideal window for 4-minute VO2 climbs (${Math.round(ftp * 1.06)}–${Math.round(ftp * 1.18)}W) or threshold repeats.`;
+        badgeColor = "var(--green)";
+      } else if (tsb < -20) {
+        advice = `High fatigue (TSB ${tsb}). Keep today aerobic Z2 (${Math.round(ftp * 0.56)}–${Math.round(ftp * 0.74)}W) or an active recovery spin.`;
+        badgeColor = "var(--red)";
+      } else {
+        advice = `Productive load (TSB ${tsb}). Sweet Spot (${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W) or controlled tempo fits well.`;
+        badgeColor = "var(--amber)";
+      }
+    }
+
+    const z2 = `${Math.round(ftp * 0.56)}–${Math.round(ftp * 0.75)}W`;
+    const ss = `${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W`;
+    const vo2 = `${Math.round(ftp * 1.06)}–${Math.round(ftp * 1.20)}W`;
+    const metaBits = [
+      sleep ? `Sleep ${formatSleep(sleep.val)}` : null,
+      hrv ? `HRV ${Math.round(hrv.val)}ms` : null
+    ].filter(Boolean).join(" • ");
+
+    readinessEl.innerHTML = `
+      <div style="color:${badgeColor}; font-weight:600; margin-bottom:6px;">${escapeHtml(advice)}</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">Z2 Endurance</div>
+          <div style="font-size:12px; font-weight:700; color:var(--accent); margin-top:2px;">${z2}</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">Sweet Spot</div>
+          <div style="font-size:12px; font-weight:700; color:var(--green); margin-top:2px;">${ss}</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">4m VO2 Climb</div>
+          <div style="font-size:12px; font-weight:700; color:var(--amber); margin-top:2px;">${vo2}</div>
+        </div>
+      </div>
+      ${metaBits ? `<div class="sub" style="margin-top:6px;">Recovery snapshot: ${escapeHtml(metaBits)}</div>` : ""}
+    `;
+  }
+
+  const upcomingHost = document.getElementById("upcomingWorkoutsList");
+  const countBadge = document.getElementById("upcomingCountBadge");
+  const events = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
+    .slice()
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+
+  if (countBadge) countBadge.textContent = `${events.length} planned`;
+  if (upcomingHost) {
+    if (!events.length) {
+      upcomingHost.textContent = "No upcoming workouts scheduled on Intervals.icu.";
+    } else {
+      upcomingHost.innerHTML = events.slice(0, 8).map(ev => {
+        const evId = ev.id != null ? String(ev.id) : "";
+        return `<div class="ride-row" style="cursor:default; align-items:center; gap:8px;">
+          <div>
+            <div style="font-weight:600; color:var(--text);">${escapeHtml(ev.name || "Planned Workout")}</div>
+            <div class="sub">${escapeHtml(formatUkLongDate(ev.date))} &bull; ${escapeHtml(ev.type || "Ride")}${ev.load != null ? ` &bull; Load ${escapeHtml(ev.load)}` : ""}</div>
+          </div>
+          <button class="secondary" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--border); flex-shrink:0;" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(ev.date)}', true, '${escapeHtml(ev.name || "")}')">Delete</button>
+        </div>`;
+      }).join("");
+    }
+  }
+}
+
+function renderRidesSummary() {
+  const badge = document.getElementById("ridesSummaryBadge");
+  const grid = document.getElementById("ridesSummaryGrid");
+  if (!grid) return;
+
+  const totalKm = cachedRides.reduce((s, r) => s + (Number(r.km) || 0), 0);
+  const totalMin = cachedRides.reduce((s, r) => s + (Number(r.min) || 0), 0);
+  const totalElev = cachedRides.reduce((s, r) => s + (Number(r.elevM) || 0), 0);
+  const totalLoad = cachedRides.reduce((s, r) => s + (Number(r.load) || 0), 0);
+
+  if (badge) badge.textContent = `${cachedRides.length} ride${cachedRides.length === 1 ? "" : "s"} • Load ${Math.round(totalLoad)}`;
+  grid.innerHTML = `
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="kpi-label">Distance</div>
+      <div style="font-size:16px; font-weight:800; color:var(--accent); margin-top:2px;">${totalKm.toFixed(1)} km</div>
+    </div>
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="kpi-label">Time</div>
+      <div style="font-size:16px; font-weight:800; color:var(--green); margin-top:2px;">${formatDurationShort(totalMin * 60)}</div>
+    </div>
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="kpi-label">Climbing</div>
+      <div style="font-size:16px; font-weight:800; color:var(--amber); margin-top:2px;">${Math.round(totalElev)} m</div>
+    </div>
+  `;
+}
+
 function getNutritionChecklistState() {
   const todayStr = formatLocalIsoDate();
   try {
@@ -1132,6 +1245,7 @@ async function deleteIcuEvent(eventId, dateStr, _skipConfirm = true, eventName =
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
 
     showError("");
+    renderWorkoutsPageExtras();
     const remaining = checkWorkoutDateConflict(targetDate);
     setPushStatus(
       remaining.length
@@ -1174,6 +1288,7 @@ async function clearAllWorkoutsOnDate(dateStr) {
     cachedFutureEvents = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
       .filter(ev => ev && String(ev.date || "").slice(0, 10) !== cleanDate);
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
+    renderWorkoutsPageExtras();
     checkWorkoutDateConflict(cleanDate);
     setPushStatus(`No workouts found on ${formatUkDate(cleanDate)}.`, 5000);
     return;
@@ -2164,35 +2279,12 @@ function renderDashboard() {
 
   renderMallorcaPlanCard();
   renderNutritionPlanCard();
+  renderWorkoutsPageExtras();
+  renderRidesSummary();
 
   const listEl = document.getElementById("ridesList");
   if (listEl) {
-    const cardEl = listEl.closest(".card");
-    const labelEl = cardEl?.querySelector(".kpi-label");
-    if (cardEl && labelEl) {
-      let headerRow = cardEl.querySelector(".rides-card-header");
-      if (!headerRow) {
-        headerRow = document.createElement("div");
-        headerRow.className = "rides-card-header";
-        headerRow.style.cssText = "display:flex; justify-content:space-between; align-items:center;";
-        labelEl.style.marginBottom = "0";
-        const btn = document.createElement("button");
-        btn.id = "toggleRidesBtn";
-        btn.className = "secondary";
-        btn.style.cssText = "padding:4px 8px; font-size:11px; flex-shrink:0;";
-        btn.onclick = toggleRecentRides;
-        labelEl.parentNode.insertBefore(headerRow, labelEl);
-        headerRow.appendChild(labelEl);
-        headerRow.appendChild(btn);
-      }
-      headerRow.style.marginBottom = showRecentRides ? "8px" : "0";
-      const toggleBtn = document.getElementById("toggleRidesBtn");
-      if (toggleBtn) toggleBtn.textContent = showRecentRides ? "Hide" : "Show";
-    }
-
-    if (!showRecentRides) {
-      listEl.innerHTML = "";
-    } else if (!cachedRides.length) {
+    if (!cachedRides.length) {
       listEl.textContent = "No rides recorded in the last 7 days.";
     } else {
       listEl.innerHTML = cachedRides.map((r, idx) => {
@@ -2642,6 +2734,7 @@ async function pushWorkoutToIcu() {
       }
     ];
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
+    renderWorkoutsPageExtras();
     checkWorkoutDateConflict(dateStr);
     setPushStatus(`Pushed "${name}" to ${formatUkDate(dateStr)} on Intervals.icu.`, 5000);
   } catch (err) {
@@ -2758,6 +2851,8 @@ function initApp() {
   hydrateCachedData();
   renderMallorcaPlanCard();
   renderNutritionPlanCard();
+  renderWorkoutsPageExtras();
+  renderRidesSummary();
   renderCoachChatThread();
 
   const customQEl = document.getElementById("customQuestion");
