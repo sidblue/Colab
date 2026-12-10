@@ -568,20 +568,56 @@
     <button id="navBtn5" onclick="goToPage(5)">Rides</button>
   </nav>
 
-  <script>
+<script>
+    let currentPageIdx = 0;
+
     function goToPage(idx) {
+      const clamped = Math.max(0, Math.min(5, Number(idx) || 0));
+      currentPageIdx = clamped;
       for (let i = 0; i < 6; i++) {
-        document.getElementById("page" + i)?.classList.toggle("active", i === idx);
-        document.getElementById("navBtn" + i)?.classList.toggle("active", i === idx);
+        document.getElementById("page" + i)?.classList.toggle("active", i === clamped);
+        document.getElementById("navBtn" + i)?.classList.toggle("active", i === clamped);
       }
-      if (idx === 1 && typeof drawTrendChart === "function") {
+      if (clamped === 1 && typeof drawTrendChart === "function") {
         requestAnimationFrame(() => drawTrendChart());
       }
-      if (idx === 5 && typeof cachedRides !== "undefined" && cachedRides[0] && typeof renderLastRidePowerZones === "function") {
+      if (clamped === 5 && typeof cachedRides !== "undefined" && cachedRides[0] && typeof renderLastRidePowerZones === "function") {
         requestAnimationFrame(() => renderLastRidePowerZones(cachedRides[0], false));
       }
     }
+
+    (function enablePageSwipe() {
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+
+      document.addEventListener("touchstart", e => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const target = e.target;
+        // Avoid hijacking horizontal drags on canvases, inputs, textareas, or horizontal scroll strips
+        if (target.closest("canvas, input, textarea, select, .tab-bar, #coachChatThread")) {
+          tracking = false;
+          return;
+        }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        tracking = true;
+      }, { passive: true });
+
+      document.addEventListener("touchend", e => {
+        if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+        tracking = false;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+
+        // Require a clear horizontal swipe (> 65px) with minimal vertical drift
+        if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          if (dx < 0 && currentPageIdx < 5) {
+            goToPage(currentPageIdx + 1);
+          } else if (dx > 0 && currentPageIdx > 0) {
+            goToPage(currentPageIdx - 1);
+          }
+        }
+      }, { passive: true });
+    })();
   </script>
-  <script src="app.js"></script>
-</body>
-</html>
