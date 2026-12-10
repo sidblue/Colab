@@ -30,7 +30,7 @@
 
     body {
       margin: 0;
-      padding: 0 0 84px 0;
+      padding: 0 0 28px 0;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -42,7 +42,7 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(11, 17, 32, 0.92);
+      background: rgba(11, 17, 32, 0.94);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       padding: 12px 14px;
@@ -279,37 +279,37 @@
       padding: 0 2px;
     }
 
-    nav.bottom-nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 40;
-      background: rgba(11, 17, 32, 0.96);
+    nav.top-nav {
+      position: sticky;
+      top: 58px;
+      z-index: 29;
+      background: rgba(11, 17, 32, 0.94);
       backdrop-filter: blur(10px);
-      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
       display: grid;
       grid-template-columns: repeat(6, 1fr);
-      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      gap: 4px;
+      padding: 6px 8px;
     }
 
-    nav.bottom-nav button {
-      background: transparent;
+    nav.top-nav button {
+      background: #0f172a;
       color: var(--muted);
-      border: none;
+      border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 6px 2px;
+      padding: 7px 4px;
       font-size: 11px;
       font-weight: 700;
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 2px;
+      justify-content: center;
+      white-space: nowrap;
     }
 
-    nav.bottom-nav button.active {
+    nav.top-nav button.active {
       color: var(--accent);
-      background: rgba(56, 189, 248, 0.1);
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent);
     }
   </style>
 </head>
@@ -324,6 +324,15 @@
       <button id="syncBtn" onclick="syncAll(false)">Sync</button>
     </div>
   </header>
+
+  <nav class="top-nav">
+    <button id="navBtn0" class="active" onclick="goToPage(0)">Overview</button>
+    <button id="navBtn1" onclick="goToPage(1)">Trends</button>
+    <button id="navBtn2" onclick="goToPage(2)">Plan</button>
+    <button id="navBtn3" onclick="goToPage(3)">Coach</button>
+    <button id="navBtn4" onclick="goToPage(4)">Workouts</button>
+    <button id="navBtn5" onclick="goToPage(5)">Rides</button>
+  </nav>
 
   <div class="container">
     <!-- API Keys Drawer -->
@@ -580,15 +589,6 @@
       </div>
     </div>
   </div>
-
-  <nav class="bottom-nav">
-    <button id="navBtn0" class="active" onclick="goToPage(0)">Overview</button>
-    <button id="navBtn1" onclick="goToPage(1)">Trends</button>
-    <button id="navBtn2" onclick="goToPage(2)">Plan</button>
-    <button id="navBtn3" onclick="goToPage(3)">Coach</button>
-    <button id="navBtn4" onclick="goToPage(4)">Workouts</button>
-    <button id="navBtn5" onclick="goToPage(5)">Rides</button>
-  </nav>
 
   <script>
     let currentPageIdx = 0;
