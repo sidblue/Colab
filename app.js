@@ -362,6 +362,112 @@ function renderRidesSummary() {
   `;
 }
 
+function renderOverviewSnapshots() {
+  const host = document.getElementById("overviewSnapshotCards");
+  if (!host) return;
+
+  const latest = cachedWellness[cachedWellness.length - 1] || {};
+  const todayStr = formatLocalIsoDate();
+  const ftp = getAthleteFtp();
+  const tsb = latest.tsb;
+
+  let readinessHeadline = "Sync telemetry to assess readiness";
+  let readinessColor = "var(--accent)";
+  let sessionHint = "Tap Workouts to generate an adaptive session.";
+  if (tsb != null) {
+    if (tsb > 5) {
+      readinessHeadline = `Fresh Form (+${tsb}) — Green Light for Intensity`;
+      readinessColor = "var(--green)";
+      sessionHint = `Prime window for 4m VO2 climbs (${Math.round(ftp * 1.06)}–${Math.round(ftp * 1.18)}W).`;
+    } else if (tsb < -20) {
+      readinessHeadline = `High Fatigue (TSB ${tsb}) — Prioritize Recovery`;
+      readinessColor = "var(--red)";
+      sessionHint = `Keep today easy Z1–Z2 (${Math.round(ftp * 0.55)}–${Math.round(ftp * 0.72)}W) or rest.`;
+    } else {
+      readinessHeadline = `Productive Load (TSB ${tsb}) — Steady Aerobic / Tempo`;
+      readinessColor = "var(--amber)";
+      sessionHint = `Good day for Sweet Spot (${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W) or Z2 volume.`;
+    }
+  }
+
+  const nextEv = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [])
+    .slice()
+    .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))[0] || null;
+
+  const nextEvHtml = nextEv
+    ? `<div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div class="kpi-label">Next Scheduled</div>
+          <div style="font-size:12px; font-weight:700; color:var(--text);">${escapeHtml(nextEv.name)}</div>
+          <div class="sub">${escapeHtml(formatUkLongDate(nextEv.date))}${nextEv.load != null ? ` &bull; Load ${escapeHtml(nextEv.load)}` : ""}</div>
+        </div>
+        <button class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="goToPage(4)">Workouts &rarr;</button>
+      </div>`
+    : `<div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div class="sub">No upcoming workout scheduled on Intervals.icu.</div>
+        <button class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="goToPage(4)">Build &rarr;</button>
+      </div>`;
+
+  const goalMs = new Date(WEIGHT_PLAN.goalDate + "T00:00:00Z").getTime();
+  const nowMs = new Date(todayStr + "T00:00:00Z").getTime();
+  const daysLeft = Math.max(0, Math.round((goalMs - nowMs) / 86400000));
+  const latestW = latestMetric(cachedWellness, "weight");
+  const curKg = latestW ? Number(latestW.val) : null;
+  const targetKgToday = getTargetWeightForDate(todayStr);
+  const deltaGoal = curKg != null ? (curKg - WEIGHT_PLAN.goalKg).toFixed(1) : null;
+  const peak4m = cachedPdc?.peaks?.["240"]?.w || cachedPdc?.p4m || null;
+  const wkg4m = (peak4m && curKg) ? (peak4m / curKg).toFixed(2) : null;
+
+  const lastRide = cachedRides[0] || null;
+  const rideHtml = lastRide
+    ? `<div class="card" onclick="goToPage(5)" style="cursor:pointer;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <div class="kpi-label">Latest Ride</div>
+          <span class="sub">${escapeHtml(formatUkDate(lastRide.date))} &bull; Rides &rarr;</span>
+        </div>
+        <div style="font-size:13px; font-weight:700; color:var(--text);">${escapeHtml(lastRide.name)}</div>
+        <div class="sub" style="margin-top:2px; color:var(--accent); font-weight:600;">
+          ${escapeHtml(lastRide.km)} km &bull; ${escapeHtml(lastRide.min)} min &bull; ${escapeHtml(lastRide.elevM)}m${lastRide.np ? ` &bull; ${escapeHtml(lastRide.np)}W NP` : ""}${lastRide.load ? ` &bull; Load ${escapeHtml(lastRide.load)}` : ""}
+        </div>
+      </div>`
+    : "";
+
+  host.innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <div class="kpi-label">Today's Readiness</div>
+        <button class="secondary" style="padding:3px 8px; font-size:10px;" onclick="goToPage(3)">AI Brief &rarr;</button>
+      </div>
+      <div style="font-size:13px; font-weight:700; color:${readinessColor};">${escapeHtml(readinessHeadline)}</div>
+      <div class="sub" style="margin-top:2px; color:var(--text);">${escapeHtml(sessionHint)}</div>
+      ${nextEvHtml}
+    </div>
+
+    <div class="card" onclick="goToPage(2)" style="cursor:pointer;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="kpi-label">Mallorca Goal Track (26 Apr 2027)</div>
+        <span class="sub" style="color:var(--accent); font-weight:700;">${daysLeft} days to go</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">Current / Plan</div>
+          <div style="font-size:12px; font-weight:700; color:var(--amber); margin-top:2px;">${curKg != null ? curKg.toFixed(1) : "--"} / ${targetKgToday.toFixed(1)}kg</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">To 78.0 kg</div>
+          <div style="font-size:12px; font-weight:700; color:var(--green); margin-top:2px;">${deltaGoal != null ? (deltaGoal > 0 ? "-" + deltaGoal + " kg" : "On Goal") : "--"}</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">4m Climb W/kg</div>
+          <div style="font-size:12px; font-weight:700; color:var(--accent); margin-top:2px;">${wkg4m ? wkg4m + " W/kg" : (peak4m ? peak4m + "W" : "--")}</div>
+        </div>
+      </div>
+    </div>
+
+    ${rideHtml}
+  `;
+}
+
 function getNutritionChecklistState() {
   const todayStr = formatLocalIsoDate();
   try {
@@ -1246,6 +1352,7 @@ async function deleteIcuEvent(eventId, dateStr, _skipConfirm = true, eventName =
 
     showError("");
     renderWorkoutsPageExtras();
+    renderOverviewSnapshots();
     const remaining = checkWorkoutDateConflict(targetDate);
     setPushStatus(
       remaining.length
@@ -1289,6 +1396,7 @@ async function clearAllWorkoutsOnDate(dateStr) {
       .filter(ev => ev && String(ev.date || "").slice(0, 10) !== cleanDate);
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
     renderWorkoutsPageExtras();
+    renderOverviewSnapshots();
     checkWorkoutDateConflict(cleanDate);
     setPushStatus(`No workouts found on ${formatUkDate(cleanDate)}.`, 5000);
     return;
@@ -2281,6 +2389,7 @@ function renderDashboard() {
   renderNutritionPlanCard();
   renderWorkoutsPageExtras();
   renderRidesSummary();
+  renderOverviewSnapshots();
 
   const listEl = document.getElementById("ridesList");
   if (listEl) {
@@ -2735,6 +2844,7 @@ async function pushWorkoutToIcu() {
     ];
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
     renderWorkoutsPageExtras();
+    renderOverviewSnapshots();
     checkWorkoutDateConflict(dateStr);
     setPushStatus(`Pushed "${name}" to ${formatUkDate(dateStr)} on Intervals.icu.`, 5000);
   } catch (err) {
@@ -2853,6 +2963,7 @@ function initApp() {
   renderNutritionPlanCard();
   renderWorkoutsPageExtras();
   renderRidesSummary();
+  renderOverviewSnapshots();
   renderCoachChatThread();
 
   const customQEl = document.getElementById("customQuestion");
