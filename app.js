@@ -371,6 +371,7 @@ function renderOverviewSnapshots() {
   if (!host) return;
 
   const latest = cachedWellness[cachedWellness.length - 1] || {};
+  const todayStr = formatLocalIsoDate();
   const ftp = getAthleteFtp();
   const tsb = latest.tsb;
   const sleep = latestMetric(cachedWellness, "sleepSecs");
@@ -431,6 +432,76 @@ function renderOverviewSnapshots() {
       </div>`
     : "";
 
+  const totalKm = cachedRides.reduce((s, r) => s + (Number(r.km) || 0), 0);
+  const totalMin = cachedRides.reduce((s, r) => s + (Number(r.min) || 0), 0);
+  const totalElev = cachedRides.reduce((s, r) => s + (Number(r.elevM) || 0), 0);
+  const totalLoad = cachedRides.reduce((s, r) => s + (Number(r.load) || 0), 0);
+
+  const dayDotsHtml = Array.from({ length: 7 }, (_, i) => {
+    const dStr = formatLocalIsoDate(new Date(), i - 6);
+    const rode = cachedRides.some(r => r.date === dStr);
+    const dayLetter = new Date(dStr + "T12:00:00").toLocaleDateString("en-GB", { weekday: "narrow" });
+    return `<div style="flex:1; text-align:center;">
+      <div style="height:6px; border-radius:999px; background:${rode ? "var(--accent)" : "#0f172a"}; border:1px solid ${rode ? "var(--accent)" : "var(--border)"};"></div>
+      <div class="sub" style="font-size:9px; margin-top:3px; color:${dStr === todayStr ? "var(--text)" : "var(--muted)"}; font-weight:${dStr === todayStr ? "700" : "400"};">${dayLetter}</div>
+    </div>`;
+  }).join("");
+
+  const weekSummaryHtml = `
+    <div class="card" onclick="goToPage(5)" style="cursor:pointer;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="kpi-label">7-Day Volume &amp; Consistency</div>
+        <span class="sub" style="color:var(--accent); font-weight:700;">${cachedRides.length} ride${cachedRides.length === 1 ? "" : "s"} &bull; Load ${Math.round(totalLoad)}</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin-bottom:8px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">Distance</div>
+          <div style="font-size:13px; font-weight:700; color:var(--accent); margin-top:2px;">${totalKm.toFixed(1)} km</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">Time</div>
+          <div style="font-size:13px; font-weight:700; color:var(--green); margin-top:2px;">${formatDurationShort(totalMin * 60)}</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+          <div class="kpi-label">Climbing</div>
+          <div style="font-size:13px; font-weight:700; color:var(--amber); margin-top:2px;">${Math.round(totalElev)} m</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:5px; align-items:center;">${dayDotsHtml}</div>
+    </div>
+  `;
+
+  const recent7 = cachedWellness.slice(-7);
+  const avgOf = field => {
+    const vals = recent7.map(w => w[field]).filter(v => v != null && Number.isFinite(Number(v)));
+    return vals.length ? vals.reduce((a, b) => a + Number(b), 0) / vals.length : null;
+  };
+  const avgSleep = avgOf("sleepSecs");
+  const avgHrv = avgOf("hrv");
+  const avgRhr = avgOf("restingHR");
+  const wVals = cachedWellness.map(w => w.weight).filter(v => v != null);
+  const wDelta = wVals.length >= 2 ? Number(wVals[wVals.length - 1]) - Number(wVals[0]) : null;
+
+  const sleepTagEl = document.getElementById("sleepTag");
+  if (sleepTagEl && avgSleep != null) {
+    sleepTagEl.textContent = `${sleep && sleep.date !== todayStr ? formatUkShortDate(sleep.date) : "last night"} • avg ${formatSleep(avgSleep)}`;
+  }
+  const hrvTagEl = document.getElementById("hrvTag");
+  if (hrvTagEl && avgHrv != null) {
+    hrvTagEl.textContent = `ms • 7d avg ${Math.round(avgHrv)}`;
+  }
+  const rhrTagEl = document.getElementById("rhrTag");
+  if (rhrTagEl && avgRhr != null) {
+    rhrTagEl.textContent = `bpm • 7d avg ${Math.round(avgRhr)}`;
+  }
+  const weightTagEl = document.getElementById("weightTag");
+  if (weightTagEl) {
+    const latestW = latestMetric(cachedWellness, "weight");
+    const datePart = latestW && latestW.date !== todayStr ? ` (${formatUkShortDate(latestW.date)})` : "";
+    const deltaPart = wDelta != null ? ` • ${wDelta > 0 ? "+" : ""}${wDelta.toFixed(1)} kg (14d)` : "";
+    weightTagEl.textContent = `kg${datePart}${deltaPart}`;
+  }
+
   host.innerHTML = `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
@@ -443,6 +514,7 @@ function renderOverviewSnapshots() {
     </div>
 
     ${rideHtml}
+    ${weekSummaryHtml}
   `;
 }
 
