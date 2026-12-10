@@ -31,7 +31,7 @@
       margin: 0;
       padding: 0;
       min-height: 100%;
-      overscroll-behavior-y: auto;
+      overscroll-behavior-y: contain;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -104,6 +104,23 @@
       color: #0f172a;
     }
 
+    .ptr-indicator {
+      height: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.2px;
+      transition: height 0.18s ease, opacity 0.18s ease;
+      opacity: 0;
+    }
+    .ptr-indicator.ready {
+      color: var(--green);
+    }
+
     .pages-track {
       display: flex;
       align-items: flex-start;
@@ -113,6 +130,7 @@
       scroll-snap-type: x mandatory;
       scroll-behavior: smooth;
       scrollbar-width: none;
+      transition: transform 0.18s ease;
     }
     .pages-track::-webkit-scrollbar { display: none; }
     .page {
@@ -121,7 +139,6 @@
       scroll-snap-align: start;
       scroll-snap-stop: always;
       padding: 6px 12px 28px;
-      overscroll-behavior-y: auto;
     }
 
     .card {
@@ -300,7 +317,7 @@
         <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="toggleHelp()">Close</button>
       </div>
       <div class="sub" style="line-height:1.5; color:var(--text);">
-        Swipe left/right or tap the top bar to switch screens:<br/>
+        Swipe left/right or tap the top bar to switch screens. Pull down at the top to sync:<br/>
         <strong>1. Overview:</strong> CTL/ATL/TSB load, Today's Readiness, Recovery sparklines &amp; Mallorca summary.<br/>
         <strong>2. Charts:</strong> 14-day interactive charts &amp; Power Duration Curve.<br/>
         <strong>3. Goals:</strong> Mallorca Peak &amp; Taper tracker, Climb Simulator, 5-Day Route Plan &amp; Fueling.<br/>
@@ -321,6 +338,8 @@
       <button class="nav-btn" onclick="goToPage(5)">Rides</button>
     </nav>
   </div>
+
+  <div id="ptrIndicator" class="ptr-indicator">&#8595; Pull down to sync</div>
 
   <main class="pages-track" id="pagesTrack">
     <!-- Slide 0: Overview -->
@@ -612,9 +631,91 @@
     redrawPageCanvases(clamped);
   }
 
+  function initPullToRefresh() {
+    const track = document.getElementById("pagesTrack");
+    const ptr = document.getElementById("ptrIndicator");
+    if (!track || !ptr) return;
+
+    const TRIGGER_PX = 72;
+    let startX = 0;
+    let startY = 0;
+    let pulling = false;
+    let pullDist = 0;
+
+    const resetPtr = () => {
+      pulling = false;
+      pullDist = 0;
+      ptr.style.height = "0px";
+      ptr.style.opacity = "0";
+      ptr.classList.remove("ready");
+      ptr.innerHTML = "&#8595; Pull down to sync";
+    };
+
+    track.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1) return;
+      if (window.scrollY > 2) return;
+      if (e.target.closest("canvas, textarea, input, select")) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      pulling = true;
+      pullDist = 0;
+    }, { passive: true });
+
+    track.addEventListener("touchmove", e => {
+      if (!pulling || e.touches.length !== 1) return;
+      if (window.scrollY > 2) {
+        resetPtr();
+        return;
+      }
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+
+      if (Math.abs(dx) > Math.abs(dy) && pullDist === 0) {
+        pulling = false;
+        return;
+      }
+
+      if (dy > 8) {
+        pullDist = Math.min(110, (dy - 8) * 0.55);
+        ptr.style.height = `${Math.round(pullDist)}px`;
+        ptr.style.opacity = String(Math.min(1, pullDist / 45));
+        if (pullDist >= TRIGGER_PX) {
+          ptr.classList.add("ready");
+          ptr.innerHTML = "&#8593; Release to sync";
+        } else {
+          ptr.classList.remove("ready");
+          ptr.innerHTML = "&#8595; Pull down to sync";
+        }
+      }
+    }, { passive: true });
+
+    track.addEventListener("touchend", () => {
+      if (!pulling) return;
+      const shouldSync = pullDist >= TRIGGER_PX;
+      if (shouldSync) {
+        ptr.style.height = "36px";
+        ptr.style.opacity = "1";
+        ptr.innerHTML = "Syncing...";
+        if (typeof syncAll === "function") {
+          Promise.resolve(syncAll(true)).finally(() => setTimeout(resetPtr, 450));
+        } else {
+          setTimeout(resetPtr, 450);
+        }
+      } else {
+        resetPtr();
+      }
+      pulling = false;
+      pullDist = 0;
+    }, { passive: true });
+
+    track.addEventListener("touchcancel", resetPtr, { passive: true });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const track = document.getElementById("pagesTrack");
     if (!track) return;
+    initPullToRefresh();
+
     let scrollTimer = null;
     track.addEventListener("scroll", () => {
       clearTimeout(scrollTimer);
