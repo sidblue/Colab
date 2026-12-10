@@ -418,7 +418,18 @@
               <div class="kpi-label">14-Day Telemetry Trends</div>
               <div id="chartReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
             </div>
-            <div class="card">
+            <div class="tab-bar" style="margin-bottom:10px;">
+              <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Load</button>
+              <button id="tabSleep" class="tab-btn" onclick="setChartMode('sleep')">Sleep</button>
+              <button id="tabHrv" class="tab-btn" onclick="setChartMode('hrv')">HRV</button>
+              <button id="tabRhr" class="tab-btn" onclick="setChartMode('rhr')">RHR</button>
+              <button id="tabWeight" class="tab-btn" onclick="setChartMode('weight')">Weight</button>
+            </div>
+            <canvas id="trendCanvas" style="width:100%; height:220px; display:block;"></canvas>
+            <div id="chartLegend" class="legend"></div>
+          </div>
+
+          <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
               <div class="kpi-label">Daily Training Load (14d)</div>
               <div id="dailyLoadReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
@@ -429,16 +440,6 @@
               <span><i class="dot" style="background:var(--amber);"></i>Solid (75–119)</span>
               <span><i class="dot" style="background:var(--pink);"></i>Big Day (120+)</span>
             </div>
-          </div>
-            <div class="tab-bar" style="margin-bottom:10px;">
-              <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Load</button>
-              <button id="tabSleep" class="tab-btn" onclick="setChartMode('sleep')">Sleep</button>
-              <button id="tabHrv" class="tab-btn" onclick="setChartMode('hrv')">HRV</button>
-              <button id="tabRhr" class="tab-btn" onclick="setChartMode('rhr')">RHR</button>
-              <button id="tabWeight" class="tab-btn" onclick="setChartMode('weight')">Weight</button>
-            </div>
-            <canvas id="trendCanvas" style="width:100%; height:220px; display:block;"></canvas>
-            <div id="chartLegend" class="legend"></div>
           </div>
         </section>
 
@@ -628,8 +629,11 @@
       if (changed) {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
-      if (clamped === 1 && typeof drawTrendChart === "function") {
-        requestAnimationFrame(() => drawTrendChart());
+      if (clamped === 1) {
+        requestAnimationFrame(() => {
+          if (typeof drawTrendChart === "function") drawTrendChart();
+          if (typeof drawDailyLoadChart === "function") drawDailyLoadChart();
+        });
       }
       if (clamped === 5 && typeof cachedRides !== "undefined" && cachedRides[0] && typeof renderLastRidePowerZones === "function") {
         requestAnimationFrame(() => renderLastRidePowerZones(cachedRides[0], false));
