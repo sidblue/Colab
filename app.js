@@ -266,16 +266,20 @@ function renderWorkoutsPageExtras() {
     const tsb = latest.tsb;
     const sleep = latestMetric(cachedWellness, "sleepSecs");
     const hrv = latestMetric(cachedWellness, "hrv");
+    const shortSleep = sleep && sleep.val < 6 * 3600;
     let advice = "Sync telemetry to tailor intensity.";
     let badgeColor = "var(--accent)";
 
     if (tsb != null) {
-      if (tsb > 5) {
-        advice = `Form is Fresh (+${tsb}). Ideal window for 4-minute VO2 climbs (${Math.round(ftp * 1.06)}–${Math.round(ftp * 1.18)}W) or threshold repeats.`;
-        badgeColor = "var(--green)";
-      } else if (tsb < -20) {
+      if (tsb < -20) {
         advice = `High fatigue (TSB ${tsb}). Keep today aerobic Z2 (${Math.round(ftp * 0.56)}–${Math.round(ftp * 0.74)}W) or an active recovery spin.`;
         badgeColor = "var(--red)";
+      } else if (shortSleep) {
+        advice = `Fresh form (+${tsb}), but short sleep (${formatSleep(sleep.val)}). Favor Sweet Spot (${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W) or Z2 over max VO2 repeats.`;
+        badgeColor = "var(--amber)";
+      } else if (tsb > 5) {
+        advice = `Form is Fresh (+${tsb}). Ideal window for 4-minute VO2 climbs (${Math.round(ftp * 1.06)}–${Math.round(ftp * 1.18)}W) or threshold repeats.`;
+        badgeColor = "var(--green)";
       } else {
         advice = `Productive load (TSB ${tsb}). Sweet Spot (${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W) or controlled tempo fits well.`;
         badgeColor = "var(--amber)";
@@ -370,19 +374,25 @@ function renderOverviewSnapshots() {
   const todayStr = formatLocalIsoDate();
   const ftp = getAthleteFtp();
   const tsb = latest.tsb;
+  const sleep = latestMetric(cachedWellness, "sleepSecs");
+  const shortSleep = sleep && sleep.val < 6 * 3600;
 
   let readinessHeadline = "Sync telemetry to assess readiness";
   let readinessColor = "var(--accent)";
   let sessionHint = "Tap Workouts to generate an adaptive session.";
   if (tsb != null) {
-    if (tsb > 5) {
-      readinessHeadline = `Fresh Form (+${tsb}) — Green Light for Intensity`;
-      readinessColor = "var(--green)";
-      sessionHint = `Prime window for 4m VO2 climbs (${Math.round(ftp * 1.06)}–${Math.round(ftp * 1.18)}W).`;
-    } else if (tsb < -20) {
+    if (tsb < -20) {
       readinessHeadline = `High Fatigue (TSB ${tsb}) — Prioritize Recovery`;
       readinessColor = "var(--red)";
       sessionHint = `Keep today easy Z1–Z2 (${Math.round(ftp * 0.55)}–${Math.round(ftp * 0.72)}W) or rest.`;
+    } else if (shortSleep) {
+      readinessHeadline = `Fresh Form (+${tsb}) • Short Sleep (${formatSleep(sleep.val)})`;
+      readinessColor = "var(--amber)";
+      sessionHint = `Keep efforts controlled at Sweet Spot (${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W) or Z2.`;
+    } else if (tsb > 5) {
+      readinessHeadline = `Fresh Form (+${tsb}) — Green Light for Intensity`;
+      readinessColor = "var(--green)";
+      sessionHint = `Prime window for 4m VO2 climbs (${Math.round(ftp * 1.06)}–${Math.round(ftp * 1.18)}W).`;
     } else {
       readinessHeadline = `Productive Load (TSB ${tsb}) — Steady Aerobic / Tempo`;
       readinessColor = "var(--amber)";
@@ -415,7 +425,8 @@ function renderOverviewSnapshots() {
   const curKg = latestW ? Number(latestW.val) : null;
   const targetKgToday = getTargetWeightForDate(todayStr);
   const deltaGoal = curKg != null ? (curKg - WEIGHT_PLAN.goalKg).toFixed(1) : null;
-  const peak4m = cachedPdc?.peaks?.["240"]?.w || cachedPdc?.p4m || null;
+  const p4Obj = Array.isArray(cachedPdc) ? cachedPdc.find(d => d.sec === 240) : null;
+  const peak4m = p4Obj?.w42 || p4Obj?.wAll || null;
   const wkg4m = (peak4m && curKg) ? (peak4m / curKg).toFixed(2) : null;
 
   const lastRide = cachedRides[0] || null;
@@ -565,15 +576,17 @@ function renderNutritionPlanCard() {
 function getAthleteFtp() {
   const saved = Number(localStorage.getItem("icu_ftp"));
   if (saved > 50) return saved;
-  const est = cachedPdc?.ftp || cachedPdc?.eFtp;
-  return est && est > 50 ? Math.round(est) : 280;
+  const p20Obj = Array.isArray(cachedPdc) ? cachedPdc.find(d => d.sec === 1200) : null;
+  const p20W = p20Obj?.w42 || p20Obj?.wAll;
+  if (p20W && p20W > 50) return Math.round(p20W * 0.95);
+  return 280;
 }
 
 function getFtpProvenance() {
   const saved = Number(localStorage.getItem("icu_ftp"));
   if (saved > 50) return "manual_localStorage_icu_ftp";
-  const est = Number(cachedPdc?.ftp || cachedPdc?.eFtp);
-  if (est > 50) return "power_curve_pdc";
+  const p20Obj = Array.isArray(cachedPdc) ? cachedPdc.find(d => d.sec === 1200) : null;
+  if ((p20Obj?.w42 || p20Obj?.wAll) > 50) return "power_curve_pdc_95pct_20m";
   return "app_default_fallback_280";
 }
 
@@ -2466,7 +2479,7 @@ async function runGemini(forceRefresh = false) {
     const systemInstruction = `You are an endurance cycling coach. Today is ${todayUk}.
 Answer concisely in plain text with no markdown asterisks, using UK date format (DD/MM/YYYY or DD MMM YYYY).
 Base your answers on the athlete's live telemetry below and maintain context across the conversation.
-FTP provenance rule: ftpWatts (${ftpWatts}W) has ftpSource="${ftpSource}". "app_default_fallback_280" means a hardcoded fallback in this web app when no saved or PDC FTP is present, NOT synced from Intervals.icu athlete settings. "power_curve_pdc" means from cached power curve data, and "manual_localStorage_icu_ftp" means manually saved in the browser. Never claim FTP was synced from Intervals.icu unless ftpSource explicitly says so.
+FTP provenance rule: ftpWatts (${ftpWatts}W) has ftpSource="${ftpSource}". "app_default_fallback_280" means a hardcoded fallback in this web app when no saved or PDC FTP is present, NOT synced from Intervals.icu athlete settings. "power_curve_pdc_95pct_20m" means derived from cached power curve data, and "manual_localStorage_icu_ftp" means manually saved in the browser. Never claim FTP was synced from Intervals.icu unless ftpSource explicitly says so.
 If prescribing a structured workout, format each step cleanly on its own line (e.g., "10m 55% Z1-Z2", "4x (4m 108% Z5, 3m 50% Z1)", "10m 50% Z1") so it can be loaded directly into the workout builder.
 Telemetry: ${JSON.stringify(telemetryContext)}`;
 
@@ -2748,11 +2761,7 @@ async function generateWorkout() {
         restingHR: w.restingHR ?? null
       }))
     },
-    powerCurveSummary: cachedPdc ? {
-      ftp: cachedPdc.ftp || cachedPdc.eFtp || null,
-      wPrime: cachedPdc.wPrime || null,
-      peaks: cachedPdc.peaks || cachedPdc
-    } : null
+    powerCurveSummary: Array.isArray(cachedPdc) ? cachedPdc : null
   };
 
   const durationDirective = maxDurationMin
