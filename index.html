@@ -23,7 +23,7 @@
       --pink: #f472b6;
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -378,8 +378,9 @@
           <canvas id="spWeight" class="spark"></canvas>
         </div>
       </div>
-<div id="weatherCard"></div>
-            <div id="overviewSnapshotCards"></div>
+
+      <div id="weatherCard"></div>
+      <div id="overviewSnapshotCards"></div>
     </section>
 
     <!-- PAGE 1: TRENDS -->
@@ -568,7 +569,7 @@
     <button id="navBtn5" onclick="goToPage(5)">Rides</button>
   </nav>
 
-<script>
+  <script>
     let currentPageIdx = 0;
 
     function goToPage(idx) {
@@ -594,7 +595,6 @@
       document.addEventListener("touchstart", e => {
         if (!e.touches || e.touches.length !== 1) return;
         const target = e.target;
-        // Avoid hijacking horizontal drags on canvases, inputs, textareas, or horizontal scroll strips
         if (target.closest("canvas, input, textarea, select, .tab-bar, #coachChatThread")) {
           tracking = false;
           return;
@@ -610,7 +610,6 @@
         const dx = e.changedTouches[0].clientX - startX;
         const dy = e.changedTouches[0].clientY - startY;
 
-        // Require a clear horizontal swipe (> 65px) with minimal vertical drift
         if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           if (dx < 0 && currentPageIdx < 5) {
             goToPage(currentPageIdx + 1);
@@ -621,3 +620,6 @@
       }, { passive: true });
     })();
   </script>
+  <script src="app.js"></script>
+</body>
+</html>
