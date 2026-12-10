@@ -64,6 +64,7 @@
     <button class="page-pill" onclick="goToPage(2)">Goals</button>
     <button class="page-pill" onclick="goToPage(3)">Coach</button>
     <button class="page-pill" onclick="goToPage(4)">Workouts</button>
+    <button class="page-pill" onclick="goToPage(5)">Rides</button>
   </nav>
 
   <main class="swipe-deck" id="swipeDeck">
@@ -113,7 +114,7 @@
           <canvas id="spWeight" class="spark"></canvas>
         </div>
       </div>
-      <div class="sub" style="text-align:center; margin-top:8px;">Swipe left &rarr; for Charts, Goals, Coach &amp; Workouts</div>
+      <div class="sub" style="text-align:center; margin-top:8px;">Swipe left &rarr; for Charts, Goals, Coach, Workouts &amp; Rides</div>
     </section>
 
     <!-- PAGE 2: TELEMETRY & POWER CURVE -->
@@ -191,7 +192,7 @@
             <div class="canvas-wrap" style="height:155px;"><canvas id="climbCanvas"></canvas></div>
           </div>
           <div id="climbSummaryBox"></div>
-          <div id="climbOutput" class="coach-box">Tap Refresh above or tap any ride below to analyze climb streams.</div>
+          <div id="climbOutput" class="coach-box">Tap Refresh above or tap any ride on the Rides page to analyze climb streams.</div>
         </div>
       </div>
 
@@ -209,12 +210,26 @@
       </div>
     </section>
 
-    <!-- PAGE 5: WORKOUT BUILDER & RECENT RIDES -->
+    <!-- PAGE 5: WORKOUT BUILDER & UPCOMING SCHEDULE -->
     <section class="swipe-page">
+      <div class="card" id="workoutReadinessCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div class="kpi-label">Session Readiness &amp; Target Zones</div>
+          <span class="sub" id="workoutFtpBadge">FTP --W</span>
+        </div>
+        <div id="workoutReadinessBody" class="sub" style="color:var(--text); line-height:1.45;">Sync telemetry to see readiness guidance and target power zones.</div>
+      </div>
+
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">Build &amp; Push Structured Workout</div>
           <button id="genWorkoutBtn" style="padding:6px 10px; font-size:12px;" onclick="generateWorkout()">Generate Session</button>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;">
+          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('4-minute VO2 climb repeats')">4m Climbs</button>
+          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('Sweet spot sustained tempo')">Sweet Spot</button>
+          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('Zone 2 aerobic endurance')">Z2 Endurance</button>
+          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('Active recovery flush spin')">Recovery</button>
         </div>
         <div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-bottom:8px;">
           <input id="workoutGoal" style="margin-bottom:0;" placeholder="Optional focus (e.g., sweet spot, 4-min climbs, endurance)" />
@@ -246,6 +261,25 @@
           <div id="conflictNotice" class="sub" style="margin-top:6px; color:var(--amber);"></div>
           <div id="conflictActions" style="display:none;"></div>
         </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div class="kpi-label">Upcoming Scheduled Workouts</div>
+          <span class="sub" id="upcomingCountBadge">0 planned</span>
+        </div>
+        <div id="upcomingWorkoutsList" class="sub">No upcoming workouts scheduled.</div>
+      </div>
+    </section>
+
+    <!-- PAGE 6: RECENT RIDES -->
+    <section class="swipe-page">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div class="kpi-label">7-Day Riding Summary</div>
+          <span class="sub" id="ridesSummaryBadge">--</span>
+        </div>
+        <div id="ridesSummaryGrid" class="grid-3" style="margin-bottom:0;"></div>
       </div>
 
       <div class="card">
