@@ -1,4 +1,4 @@
-const CACHE_NAME = "colab-v124";
+const CACHE_NAME = "colab-v125";
 const ASSETS = ["./", "./index.html", "./style.css", "./pdc.js", "./app.js", "./manifest.json", "./icon.jpg"];
 
 self.addEventListener("install", (e) => {
