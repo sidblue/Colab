@@ -5,16 +5,6 @@ if ("serviceWorker" in navigator) {
     .catch(() => {});
 }
 
-const PAGE_META = [
-  { index: 0, id: "page-overview",  key: "overview",  label: "Overview" },
-  { index: 1, id: "page-charts",    key: "charts",    label: "Charts" },
-  { index: 2, id: "page-goals",     key: "goals",     label: "Goals" },
-  { index: 3, id: "page-coach",     key: "coach",     label: "Coach" },
-  { index: 4, id: "page-workouts",  key: "workouts",  label: "Workouts" },
-  { index: 5, id: "page-rides",     key: "rides",     label: "Rides" }
-];
-
-let activePage = 0;
 let cachedWellness = [];
 let cachedRides = [];
 let cachedPdc = null;
@@ -35,8 +25,6 @@ let showMallorcaPlan = true;
 let showNutritionPlan = true;
 let showRecentRides = true;
 let nutritionDayMode = "baseline"; // "baseline" | "hard"
-let mallorcaWeatherCache = null;
-let mallorcaWeatherError = "";
 
 const WEIGHT_PLAN = {
   startDate: "2026-12-07",
@@ -109,6 +97,14 @@ const PERIODIZED_NUTRITION = {
     }
   }
 };
+
+const FEEL_OPTIONS = [
+  { val: 1, label: "Strong" },
+  { val: 2, label: "Good" },
+  { val: 3, label: "Normal" },
+  { val: 4, label: "Tired" },
+  { val: 5, label: "Drained" }
+];
 
 const POWER_ZONES = [
   { key: "Z1", name: "Active Recovery", minPct: 0.0,  maxPct: 0.55, color: "#64748b" },
@@ -225,111 +221,6 @@ const MALLORCA_5DAY_PLAN = [
   }
 ];
 
-function findPagerContainer() {
-  return (
-    document.getElementById("pagePager") ||
-    document.getElementById("pagesContainer") ||
-    document.querySelector("[data-pager]") ||
-    null
-  );
-}
-
-function syncSixTabUi(pageIdx) {
-  const clamped = Math.max(0, Math.min(PAGE_META.length - 1, Number(pageIdx) || 0));
-  activePage = clamped;
-
-  PAGE_META.forEach((meta, idx) => {
-    const isActive = idx === clamped;
-    const el = document.getElementById(meta.id);
-    if (el) {
-      el.classList.toggle("active", isActive);
-      el.setAttribute("aria-selected", String(isActive));
-    }
-
-    document.querySelectorAll(`[data-page="${idx}"], [data-nav-page="${idx}"], #navPage${idx}, #pageDot${idx}, #tabPage${idx}`).forEach(btn => {
-      btn.classList.toggle("active", isActive);
-      btn.setAttribute("aria-current", isActive ? "page" : "false");
-    });
-  });
-
-  if (clamped === 0) {
-    renderOverviewSnapshots();
-  } else if (clamped === 1) {
-    requestAnimationFrame(() => {
-      drawTrendChart();
-      if (typeof drawPdcChart === "function") drawPdcChart();
-    });
-  } else if (clamped === 2) {
-    renderMallorcaPlanCard();
-    renderNutritionPlanCard();
-  } else if (clamped === 3) {
-    requestAnimationFrame(() => {
-      if (activeClimbPlot) drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt);
-    });
-  } else if (clamped === 4) {
-    renderWorkoutsPageExtras();
-  } else if (clamped === 5) {
-    renderRidesSummary();
-    if (cachedRides[0]) renderLastRidePowerZones(cachedRides[0], false);
-  }
-}
-
-function goToPage(pageIdx, opts = {}) {
-  const clamped = Math.max(0, Math.min(PAGE_META.length - 1, Number(pageIdx) || 0));
-  const shouldScroll = opts.scroll !== false;
-  const shouldSync = opts.sync !== false;
-
-  if (shouldSync) {
-    syncSixTabUi(clamped);
-  } else {
-    activePage = clamped;
-  }
-
-  if (shouldScroll) {
-    const pager = findPagerContainer();
-    const targetEl = document.getElementById(PAGE_META[clamped].id);
-    if (pager && pager.scrollWidth > pager.clientWidth) {
-      pager.scrollTo({
-        left: clamped * pager.clientWidth,
-        behavior: opts.instant ? "auto" : "smooth"
-      });
-    } else if (targetEl && typeof targetEl.scrollIntoView === "function") {
-      targetEl.scrollIntoView({ behavior: opts.instant ? "auto" : "smooth", block: "nearest", inline: "start" });
-    }
-  }
-}
-
-function bindSixTabNavigation() {
-  const pager = findPagerContainer();
-  if (pager && !pager.dataset.sixTabBound) {
-    pager.dataset.sixTabBound = "1";
-    let scrollTimer = null;
-    pager.addEventListener("scroll", () => {
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        const width = pager.clientWidth || 1;
-        const idx = Math.max(0, Math.min(PAGE_META.length - 1, Math.round(pager.scrollLeft / width)));
-        if (idx !== activePage) {
-          syncSixTabUi(idx);
-        }
-      }, 60);
-    }, { passive: true });
-  }
-
-  document.querySelectorAll("[data-page], [data-nav-page]").forEach(el => {
-    if (el.dataset.sixTabClickBound) return;
-    el.dataset.sixTabClickBound = "1";
-    const raw = el.getAttribute("data-page") ?? el.getAttribute("data-nav-page");
-    const targetIdx = Number(raw);
-    if (Number.isInteger(targetIdx) && targetIdx >= 0 && targetIdx < PAGE_META.length) {
-      el.addEventListener("click", e => {
-        if (el.tagName === "A") e.preventDefault();
-        goToPage(targetIdx);
-      });
-    }
-  });
-}
-
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -345,6 +236,102 @@ function formatLocalIsoDate(dateObj = new Date(), offsetDays = 0) {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function getRideFeedbackMap() {
+  try {
+    return JSON.parse(localStorage.getItem("icu_ride_feedback") || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function getRideFeedback(ride) {
+  if (!ride) return { rpe: null, feel: null };
+  const saved = getRideFeedbackMap()[String(ride.id)] || {};
+  return {
+    rpe: saved.rpe ?? ride.rpe ?? null,
+    feel: saved.feel ?? ride.feel ?? null
+  };
+}
+
+function renderPostRideRpeBox(ride, statusMsg = "") {
+  const box = document.getElementById("postRideRpeBox");
+  if (!box) return;
+  if (!ride?.id) {
+    box.innerHTML = "";
+    return;
+  }
+
+  const fb = getRideFeedback(ride);
+  const rpeButtons = Array.from({ length: 10 }, (_, i) => {
+    const val = i + 1;
+    const active = fb.rpe === val;
+    return `<button type="button" class="tab-btn ${active ? "active" : ""}" style="flex:0 0 auto; min-width:34px; padding:6px 8px;" onclick="setRideFeedback('${escapeHtml(ride.id)}', 'rpe', ${val})">${val}</button>`;
+  }).join("");
+
+  const feelButtons = FEEL_OPTIONS.map(opt => {
+    const active = fb.feel === opt.val;
+    return `<button type="button" class="tab-btn ${active ? "active" : ""}" style="flex:0 0 auto; padding:6px 10px;" onclick="setRideFeedback('${escapeHtml(ride.id)}', 'feel', ${opt.val})">${opt.label}</button>`;
+  }).join("");
+
+  box.innerHTML = `
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+        <span class="kpi-label">RPE (1–10)</span>
+        <span class="sub" style="color:var(--accent); font-weight:700;">${fb.rpe ? `RPE ${fb.rpe}/10` : "Not logged"}</span>
+      </div>
+      <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:10px;">${rpeButtons}</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+        <span class="kpi-label">How It Felt</span>
+        <span class="sub" style="color:var(--green); font-weight:700;">${fb.feel ? escapeHtml(FEEL_OPTIONS.find(f => f.val === fb.feel)?.label || "") : "Not logged"}</span>
+      </div>
+      <div style="display:flex; gap:5px; flex-wrap:wrap;">${feelButtons}</div>
+      ${statusMsg ? `<div class="sub" style="margin-top:8px; color:var(--green);">${escapeHtml(statusMsg)}</div>` : ""}
+    </div>
+  `;
+}
+
+async function setRideFeedback(rideId, field, value) {
+  const ride = cachedRides.find(r => String(r.id) === String(rideId));
+  if (!ride) return;
+
+  const map = getRideFeedbackMap();
+  const current = { ...(map[String(rideId)] || { rpe: ride.rpe ?? null, feel: ride.feel ?? null }) };
+  current[field] = current[field] === value ? null : value;
+  map[String(rideId)] = current;
+  localStorage.setItem("icu_ride_feedback", JSON.stringify(map));
+
+  ride.rpe = current.rpe;
+  ride.feel = current.feel;
+  localStorage.setItem("icu_cached_rides", JSON.stringify(cachedRides));
+
+  renderPostRideRpeBox(ride, "Saved locally • syncing to Intervals.icu...");
+
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
+  if (!icuKey) {
+    renderPostRideRpeBox(ride, "Saved locally (add Intervals.icu key to sync)");
+    return;
+  }
+
+  const payload = {};
+  if (current.rpe != null) payload.icu_rpe = current.rpe;
+  if (current.feel != null) payload.feel = current.feel;
+
+  try {
+    const res = await fetch(`https://intervals.icu/api/v1/activity/${encodeURIComponent(ride.id)}`, {
+      method: "PUT",
+      headers: {
+        Authorization: "Basic " + btoa("API_KEY:" + icuKey),
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    renderPostRideRpeBox(ride, "Synced RPE & feel to Intervals.icu");
+  } catch (err) {
+    renderPostRideRpeBox(ride, `Saved locally (${err.message})`);
+  }
 }
 
 function setPushStatus(msg, autoHideMs = 0) {
@@ -483,45 +470,9 @@ function renderRidesSummary() {
   `;
 }
 
-function buildWeatherBannerHtml(compact = false) {
-  const curW = mallorcaWeatherCache?.current;
-  const dailyW = mallorcaWeatherCache?.daily;
-
-  if (curW) {
-    const rainNow = (Number(curW.rain) || 0) + (Number(curW.showers) || 0);
-    const todayMax = dailyW?.temperature_2m_max?.[0];
-    const todayMin = dailyW?.temperature_2m_min?.[0];
-    const rainProb = dailyW?.precipitation_probability_max?.[0];
-    const hiLo = todayMax != null && todayMin != null ? ` (${Math.round(todayMin)}–${Math.round(todayMax)}&deg;C)` : "";
-    const rainTxt = rainNow > 0
-      ? ` &bull; Rain ${rainNow.toFixed(1)}mm`
-      : (rainProb != null ? ` &bull; Rain ${rainProb}%` : "");
-
-    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:${compact ? "9px 11px" : "8px 11px"}; margin-bottom:${compact ? "0" : "10px"}; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-      <div style="font-size:13px; color:var(--text);">
-        <strong>Port d'Alcúdia:</strong> ${Math.round(curW.temperature_2m)}&deg;C${hiLo} &bull; Wind ${Math.round(curW.wind_speed_10m)} km/h ${compassFromDeg(curW.wind_direction_10m)}${rainTxt}
-      </div>
-      <button class="secondary" onclick="event.stopPropagation(); fetchMallorcaWeather(true)" style="padding:4px 9px; font-size:11px;">Refresh Wx</button>
-    </div>`;
-  }
-
-  if (mallorcaWeatherError) {
-    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px 11px; margin-bottom:${compact ? "0" : "10px"}; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-      <div class="sub" style="color:var(--amber);">Weather unavailable (${escapeHtml(mallorcaWeatherError)})</div>
-      <button class="secondary" onclick="event.stopPropagation(); fetchMallorcaWeather(true)" style="padding:4px 9px; font-size:11px;">Retry</button>
-    </div>`;
-  }
-
-  return `<div class="sub" style="margin-bottom:${compact ? "0" : "8px"};">Loading Port d'Alcúdia weather...</div>`;
-}
-
 function renderOverviewSnapshots() {
   const host = document.getElementById("overviewSnapshotCards");
   if (!host) return;
-
-  if (!mallorcaWeatherCache && !mallorcaWeatherError) {
-    fetchMallorcaWeather(false);
-  }
 
   const latest = cachedWellness[cachedWellness.length - 1] || {};
   const todayStr = formatLocalIsoDate();
@@ -624,16 +575,6 @@ function renderOverviewSnapshots() {
     </div>
   `;
 
-  const weatherCardHtml = `
-    <div class="card" onclick="goToPage(2)" style="cursor:pointer;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div class="kpi-label">Mallorca Route Weather</div>
-        <span class="sub" style="color:var(--accent); font-weight:600;">5-Day Plan &rarr;</span>
-      </div>
-      ${buildWeatherBannerHtml(true)}
-    </div>
-  `;
-
   const recent7 = cachedWellness.slice(-7);
   const avgOf = field => {
     const vals = recent7.map(w => w[field]).filter(v => v != null && Number.isFinite(Number(v)));
@@ -678,7 +619,6 @@ function renderOverviewSnapshots() {
 
     ${rideHtml}
     ${weekSummaryHtml}
-    ${weatherCardHtml}
   `;
 }
 
@@ -936,7 +876,7 @@ async function renderLastRidePowerZones(ride, forceRefresh = false) {
     }
   }
 
-  const icuKey = localStorage.getItem("icu_key");
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
   if (!icuKey) return;
 
   try {
@@ -1285,138 +1225,8 @@ function simulatePlanDayClimb(km, elevM) {
   } else if (typeof renderClimbSimulator === "function") {
     renderClimbSimulator();
   }
-  goToPage(2);
+  if (typeof goToPage === "function") goToPage(2);
   document.getElementById("climbSimCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
-
-function compassFromDeg(deg) {
-  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return dirs[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
-}
-
-function getRouteOutboundBearing(pts) {
-  if (!Array.isArray(pts) || pts.length < 2) return 0;
-  const start = pts[0];
-  let farthest = pts[1];
-  let maxDistSq = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const dLat = pts[i].lat - start.lat;
-    const dLon = (pts[i].lon - start.lon) * Math.cos((start.lat * Math.PI) / 180);
-    const distSq = dLat * dLat + dLon * dLon;
-    if (distSq > maxDistSq) {
-      maxDistSq = distSq;
-      farthest = pts[i];
-    }
-  }
-  const y = Math.sin(((farthest.lon - start.lon) * Math.PI) / 180) * Math.cos((farthest.lat * Math.PI) / 180);
-  const x =
-    Math.cos((start.lat * Math.PI) / 180) * Math.sin((farthest.lat * Math.PI) / 180) -
-    Math.sin((start.lat * Math.PI) / 180) *
-      Math.cos((farthest.lat * Math.PI) / 180) *
-      Math.cos(((farthest.lon - start.lon) * Math.PI) / 180);
-  return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
-}
-
-function analyzeRouteWindSplit(pts, windFromDeg, windKmh) {
-  if (windFromDeg == null || windKmh == null) return null;
-  const outboundBearing = getRouteOutboundBearing(pts);
-  const diff = Math.abs((((windFromDeg - outboundBearing) + 540) % 360) - 180);
-  if (windKmh < 10) {
-    return { label: `Light ${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)}`, color: "var(--green)" };
-  }
-  if (diff <= 50) {
-    return {
-      label: `Headwind out / Tailwind back (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
-      color: "var(--amber)"
-    };
-  }
-  if (diff >= 130) {
-    return {
-      label: `Tailwind out / Headwind back (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
-      color: "var(--red)"
-    };
-  }
-  return {
-    label: `Crosswind (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
-    color: "var(--accent)"
-  };
-}
-
-function buildRouteElevationSvg(pts) {
-  if (!Array.isArray(pts) || pts.length < 2) return "";
-  const eles = pts.map(p => Number(p.ele) || 0);
-  const minE = Math.min(...eles);
-  const maxE = Math.max(...eles);
-  const span = Math.max(20, maxE - minE);
-  const W = 280;
-  const H = 38;
-  const padY = 4;
-
-  const coords = eles.map((e, i) => {
-    const x = (i / (eles.length - 1)) * W;
-    const y = H - padY - ((e - minE) / span) * (H - padY * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-
-  const linePts = coords.join(" ");
-  const areaPts = `0,${H} ${linePts} ${W},${H}`;
-
-  return `
-    <div style="margin-top:8px; padding-left:24px;">
-      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:2px;">
-        <span>Elevation Profile</span>
-        <span>${Math.round(minE)}m &rarr; <strong style="color:var(--text);">${Math.round(maxE)}m</strong></span>
-      </div>
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%; height:34px; display:block; background:#090e1a; border:1px solid var(--border); border-radius:6px;">
-        <polygon points="${areaPts}" fill="rgba(56,189,248,0.18)" />
-        <polyline points="${linePts}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
-      </svg>
-    </div>
-  `;
-}
-
-async function fetchMallorcaWeather(forceRefresh = false) {
-  if (!forceRefresh && mallorcaWeatherCache && Date.now() - mallorcaWeatherCache.fetchedAt < 3600 * 1000) {
-    return mallorcaWeatherCache;
-  }
-  try {
-    const savedRaw = localStorage.getItem("icu_mallorca_weather");
-    if (!forceRefresh && savedRaw) {
-      const parsed = JSON.parse(savedRaw);
-      if (parsed && parsed.current && Date.now() - parsed.fetchedAt < 3600 * 1000) {
-        mallorcaWeatherCache = parsed;
-        mallorcaWeatherError = "";
-        return parsed;
-      }
-    }
-  } catch (_) {}
-
-  try {
-    const url =
-      "https://api.open-meteo.com/v1/forecast?latitude=39.8407&longitude=3.1286" +
-      "&current=temperature_2m,wind_speed_10m,wind_direction_10m,rain,showers" +
-      "&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_probability_max" +
-      "&forecast_days=5&timezone=Europe%2FMadrid";
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("Weather HTTP " + res.status);
-    const data = await res.json();
-    const payload = {
-      fetchedAt: Date.now(),
-      current: data.current || null,
-      daily: data.daily || null
-    };
-    mallorcaWeatherCache = payload;
-    mallorcaWeatherError = "";
-    localStorage.setItem("icu_mallorca_weather", JSON.stringify(payload));
-    renderMallorcaPlanCard();
-    renderOverviewSnapshots();
-    return payload;
-  } catch (err) {
-    mallorcaWeatherError = err?.message || "Weather unavailable";
-    renderMallorcaPlanCard();
-    renderOverviewSnapshots();
-    return mallorcaWeatherCache;
-  }
 }
 
 function renderMallorcaPlanCard() {
@@ -1427,19 +1237,11 @@ function renderMallorcaPlanCard() {
   const komootUrls = getSavedRouteUrls("komoot");
   const stravaUrls = getSavedRouteUrls("strava");
 
-  if (!mallorcaWeatherCache && !mallorcaWeatherError) {
-    fetchMallorcaWeather(false);
-  }
-
   const visibleDays = MALLORCA_5DAY_PLAN.filter(d => !hiddenMap[d.id]);
   const hiddenCount = MALLORCA_5DAY_PLAN.length - visibleDays.length;
   const completedCount = MALLORCA_5DAY_PLAN.filter(d => !!doneMap[d.id]).length;
   const totalKm = visibleDays.reduce((s, d) => s + d.km, 0);
   const totalElev = visibleDays.reduce((s, d) => s + d.elevM, 0);
-
-  const curW = mallorcaWeatherCache?.current;
-  const dailyW = mallorcaWeatherCache?.daily;
-  const weatherBannerHtml = buildWeatherBannerHtml(false);
 
   host.innerHTML = `<div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:${showMallorcaPlan ? "10px" : "0"};">
@@ -1456,27 +1258,12 @@ function renderMallorcaPlanCard() {
         <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:6px 10px; font-size:13px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
       </div>
     </div>
-    ${showMallorcaPlan ? weatherBannerHtml : ""}
     <div id="mallorcaPlanToast" class="sub" style="color:var(--green); margin-bottom:${showMallorcaPlan ? "8px" : "0"};"></div>
     ${showMallorcaPlan ? `<div style="display:grid; gap:8px;">
       ${visibleDays.length ? visibleDays.map(d => {
         const isDone = !!doneMap[d.id];
         const hasKomoot = !!komootUrls[d.id];
         const hasStrava = !!stravaUrls[d.id];
-
-        const dayIdx = MALLORCA_5DAY_PLAN.findIndex(item => item.id === d.id);
-        const dayMaxTemp = dailyW?.temperature_2m_max?.[dayIdx];
-        const dayWindSpd = dailyW?.wind_speed_10m_max?.[dayIdx] ?? curW?.wind_speed_10m;
-        const dayWindDir = dailyW?.wind_direction_10m_dominant?.[dayIdx] ?? curW?.wind_direction_10m;
-        const dayRainProb = dailyW?.precipitation_probability_max?.[dayIdx];
-        const windSplit = analyzeRouteWindSplit(d.pts, dayWindDir, dayWindSpd);
-
-        const weatherLine = windSplit
-          ? `<div class="sub" style="margin-top:4px; padding-left:24px; color:${windSplit.color}; font-weight:600;">
-              ${dayMaxTemp != null ? `${Math.round(dayMaxTemp)}&deg;C &bull; ` : ""}${escapeHtml(windSplit.label)}${dayRainProb != null ? ` &bull; Rain ${dayRainProb}%` : ""}
-            </div>`
-          : "";
-
         return `<div style="background:#0f172a; border:1px solid ${isDone ? "var(--green)" : "var(--border)"}; border-radius:9px; padding:10px 12px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <label style="display:flex; align-items:flex-start; gap:8px; margin:0; cursor:pointer; color:var(--text); font-size:14px; font-weight:700;">
@@ -1490,9 +1277,7 @@ function renderMallorcaPlanCard() {
           </div>
           <div class="sub" style="margin-top:4px; padding-left:24px;">${escapeHtml(d.route)}</div>
           <div class="sub" style="margin-top:3px; padding-left:24px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${escapeHtml(d.zone)}</div>
-          ${weatherLine}
           <div class="sub" style="margin-top:3px; padding-left:24px;">${escapeHtml(d.notes)}</div>
-          ${buildRouteElevationSvg(d.pts)}
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; padding-left:24px;">
             <button class="secondary" onclick="downloadPlanDayGpx('${escapeHtml(d.id)}')" style="padding:5px 10px; font-size:12px; color:var(--green);">GPX &#11015;</button>
             <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'strava')" style="padding:5px 10px; font-size:12px; color:#fc4c02;">${hasStrava ? "Strava Route" : "Strava"} &#8599;</button>
@@ -2449,7 +2234,7 @@ function applyChatWorkoutToBuilder(msgIdx) {
   }
   if (dateEl?.value) checkWorkoutDateConflict(dateEl.value);
 
-  goToPage(4);
+  if (typeof goToPage === "function") goToPage(4);
   editor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -2568,12 +2353,13 @@ function extractClimbsFromStreams(streamsArr, rideMeta) {
 
 async function analyzeLatestClimb(rideIdx) {
   if (!cachedRides.length) { showError("Sync rides first to inspect climb streams."); return; }
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
+  if (!icuKey) { showError("Tap Keys to enter your Intervals.icu API key."); return; }
   activeClimbRideIdx = rideIdx != null ? rideIdx : 0;
   activeClimbIdx = 0;
   switchCoachTab("climb");
-  goToPage(3);
+  if (typeof goToPage === "function") goToPage(3);
   const target = cachedRides[activeClimbRideIdx];
-  const icuKey = localStorage.getItem("icu_key");
   const outEl = document.getElementById("climbOutput");
   const summaryBox = document.getElementById("climbSummaryBox");
   if (outEl) outEl.textContent = `Fetching stream for "${target.name}"...`;
@@ -2609,7 +2395,7 @@ async function analyzeLatestClimb(rideIdx) {
 
 async function syncAll(forceBrief = false) {
   const athleteId = localStorage.getItem("icu_athlete") || "i304327";
-  const icuKey = localStorage.getItem("icu_key");
+  const icuKey = (localStorage.getItem("icu_key") || "").trim();
   if (!icuKey) {
     showError("Tap Keys to enter your Intervals.icu and Gemini API keys.");
     return;
@@ -2623,7 +2409,7 @@ async function syncAll(forceBrief = false) {
   const now = new Date();
   const newestStr = formatLocalIsoDate(now, 0);
   const oldest14Str = formatLocalIsoDate(now, -13);
-  const oldest7Str = formatLocalIsoDate(now, -7);
+  const oldest7Str = formatLocalIsoDate(now, -6);
   const goalDate = localStorage.getItem("icu_goal_date") || "2027-04-26";
   const headers = { Authorization: "Basic " + btoa("API_KEY:" + icuKey) };
 
@@ -2632,8 +2418,7 @@ async function syncAll(forceBrief = false) {
       fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
       fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers }),
       typeof fetchPowerCurves === "function" ? fetchPowerCurves(athleteId, headers) : Promise.resolve(null),
-      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events?oldest=${oldest7Str}&newest=${goalDate}`, { headers }),
-      fetchMallorcaWeather(forceBrief)
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events?oldest=${oldest7Str}&newest=${goalDate}`, { headers })
     ]);
     if (!wRes.ok) throw new Error("Wellness HTTP " + wRes.status);
     if (!aRes.ok) throw new Error("Activities HTTP " + aRes.status);
@@ -2678,12 +2463,14 @@ async function syncAll(forceBrief = false) {
       localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
     }
 
+    const savedFeedback = getRideFeedbackMap();
     cachedRides = activitiesRaw
       .filter(a => a && (a.name || a.type || a.workout_name) && (a.distance > 0 || a.moving_time > 0))
       .map(a => {
         const rideDate = a.start_date_local?.slice(0, 10);
         const workoutTitle = a.workout_name || (rideDate ? plannedByDate[rideDate] : null);
         const isGeneric = !a.name || /^(morning|afternoon|evening|night)\s+(ride|run|workout)$/i.test(a.name.trim());
+        const localFb = savedFeedback[String(a.id)] || {};
         return {
           id: a.id,
           stravaId: a.strava_id || a.external_id || null,
@@ -2693,7 +2480,9 @@ async function syncAll(forceBrief = false) {
           km: a.distance ? (a.distance / 1000).toFixed(1) : "0",
           elevM: a.total_elevation_gain || 0,
           np: a.icu_weighted_avg_watts || null,
-          load: a.icu_training_load || null
+          load: a.icu_training_load || null,
+          rpe: localFb.rpe ?? a.icu_rpe ?? null,
+          feel: localFb.feel ?? a.feel ?? null
         };
       });
 
@@ -2773,10 +2562,16 @@ function renderDashboard() {
         const stravaBtn = stravaNum
           ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:700;">Strava &#8599;</a>`
           : "";
+        const fb = getRideFeedback(r);
+        const fbBits = [
+          fb.rpe ? `RPE ${fb.rpe}/10` : null,
+          fb.feel ? FEEL_OPTIONS.find(f => f.val === fb.feel)?.label : null
+        ].filter(Boolean).join(" • ");
         return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
           <div>
             <div style="font-weight:700; color:var(--text);">${escapeHtml(r.name)}</div>
             <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
+            ${fbBits ? `<div class="sub" style="color:var(--green); margin-top:2px;">${escapeHtml(fbBits)}</div>` : ""}
           </div>
           <div style="text-align:right; flex-shrink:0;">
             <div style="font-weight:700; color:var(--accent);">${r.np ? escapeHtml(r.np) + "W NP" : "--"}</div>
@@ -2818,7 +2613,14 @@ async function runGemini(forceRefresh = false) {
     weightTarget: { goalKg: WEIGHT_PLAN.goalKg, goalDate: goalUk },
     wellness14d: cachedWellness.slice(-14),
     powerCurve: cachedPdc,
-    recentRides7d: cachedRides,
+    recentRides7d: cachedRides.map(r => {
+      const fb = getRideFeedback(r);
+      return {
+        ...r,
+        rpe: fb.rpe,
+        feelLabel: fb.feel ? FEEL_OPTIONS.find(f => f.val === fb.feel)?.label || null : null
+      };
+    }),
     upcomingScheduledWorkouts: (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).slice(0, 10),
     activeClimbSummary: activeClimbReport?.climbs
       ? activeClimbReport.climbs.map(({ splits10s, altTrace, ...rest }) => rest)
@@ -3048,10 +2850,6 @@ async function generateWorkout() {
     .map(ev => `${ev.name || "Planned Workout"}${ev.load != null ? ` (Load ${ev.load})` : ""}`)
     .join(", ");
 
-  if (hasConflict) {
-    showError(`Schedule check for ${targetUk}: workout already on calendar — ${conflictNames}. Adapting session to account for it.`);
-  }
-
   const latestWell = cachedWellness[cachedWellness.length - 1] || {};
   const recent7Well = cachedWellness.slice(-7);
   const latestSleep = latestMetric(cachedWellness, "sleepSecs");
@@ -3100,7 +2898,8 @@ async function generateWorkout() {
         min: lastRide.min,
         elevM: lastRide.elevM,
         np: lastRide.np,
-        load: lastRide.load
+        load: lastRide.load,
+        ...getRideFeedback(lastRide)
       } : null,
       mostRecentRideDayTotals: lastRideDate ? {
         date: formatUkDate(lastRideDate),
@@ -3163,14 +2962,11 @@ Return ONLY JSON with keys "name" and "description". No markdown fences.`;
     if (document.getElementById("workoutEditor")) document.getElementById("workoutEditor").style.display = "block";
     updateWorkoutDurationPreview();
 
-    const msgs = [];
-    if (hasConflict) {
-      msgs.push(`Schedule check for ${targetUk}: workout already on calendar — ${conflictNames}.`);
+    const noticeEl = document.getElementById("conflictNotice");
+    if (hasConflict && noticeEl) {
+      noticeEl.textContent = `Schedule check for ${targetUk}: workout already scheduled — ${conflictNames}. Session adapted to avoid doubling up.`;
     }
-    if (capped.trimmed) {
-      msgs.push(`Adjusted steps to fit within ${maxDurationMin}m (${capped.actualMin}m parsed).`);
-    }
-    showError(msgs.join(" "));
+    showError(capped.trimmed ? `Adjusted steps to fit within ${maxDurationMin}m (${capped.actualMin}m parsed).` : "");
   } catch (err) {
     showError("Workout generation failed: " + err.message);
   }
@@ -3211,6 +3007,7 @@ async function pushWorkoutToIcu() {
       }
     ];
     localStorage.setItem("icu_cached_future_events", JSON.stringify(cachedFutureEvents));
+    showError("");
     renderWorkoutsPageExtras();
     renderOverviewSnapshots();
     checkWorkoutDateConflict(dateStr);
@@ -3226,11 +3023,13 @@ async function generatePostRideDebrief(forceRefresh = false) {
   if (!metaEl || !bodyEl) return;
   if (!cachedRides.length) {
     bodyEl.textContent = "Sync rides to see your post-ride debrief.";
+    renderPostRideRpeBox(null);
     renderLastRidePowerZones(null);
     return;
   }
 
   const latest = cachedRides[0];
+  const fb = getRideFeedback(latest);
   const sameDayRides = cachedRides.filter(r => r.date === latest.date);
   const dayTotalLoad = sameDayRides.reduce((sum, r) => sum + (Number(r.load) || 0), 0);
   const dayTotalMin = sameDayRides.reduce((sum, r) => sum + (Number(r.min) || 0), 0);
@@ -3242,9 +3041,10 @@ async function generatePostRideDebrief(forceRefresh = false) {
     : (latest.load ? ` • Load ${latest.load}` : "");
 
   metaEl.textContent = `${latest.name} • ${formatUkDate(latest.date)} • ${latest.km} km • ${latest.min}m${latest.np ? " • " + latest.np + "W NP" : ""}${dayLoadSuffix}`;
+  renderPostRideRpeBox(latest);
   renderLastRidePowerZones(latest, forceRefresh);
 
-  const cacheKey = `icu_debrief_${latest.id}_${sameDayRides.length}_${dayTotalLoad}`;
+  const cacheKey = `icu_debrief_${latest.id}_${sameDayRides.length}_${dayTotalLoad}_${fb.rpe || ""}_${fb.feel || ""}`;
   const cachedText = localStorage.getItem(cacheKey);
   if (!forceRefresh && cachedText) {
     bodyEl.textContent = cachedText;
@@ -3253,8 +3053,21 @@ async function generatePostRideDebrief(forceRefresh = false) {
 
   const dayWellness = cachedWellness.find(w => w.date === latest.date) || cachedWellness[cachedWellness.length - 1] || null;
   const debriefPayload = {
-    latestRide: { ...latest, date: formatUkDate(latest.date) },
-    sameDayRides: sameDayRides.map(r => ({ ...r, date: formatUkDate(r.date) })),
+    latestRide: {
+      ...latest,
+      date: formatUkDate(latest.date),
+      rpe: fb.rpe,
+      feelLabel: fb.feel ? FEEL_OPTIONS.find(f => f.val === fb.feel)?.label || null : null
+    },
+    sameDayRides: sameDayRides.map(r => {
+      const rFb = getRideFeedback(r);
+      return {
+        ...r,
+        date: formatUkDate(r.date),
+        rpe: rFb.rpe,
+        feelLabel: rFb.feel ? FEEL_OPTIONS.find(f => f.val === rFb.feel)?.label || null : null
+      };
+    }),
     sameDaySummary: {
       rideCount: sameDayRides.length,
       totalLoad: dayTotalLoad || null,
@@ -3268,7 +3081,7 @@ async function generatePostRideDebrief(forceRefresh = false) {
 
   try {
     const reply = await callGemini(
-      `Write a plain-text post-ride debrief (no markdown asterisks, UK date format DD/MM/YYYY) with Execution Verdict, Pacing Check, and Recovery & Next Step. Account for ALL rides on that date and the combined daily load so recovery advice reflects the full day, not just the final short ride if multiple rides were done:\n${JSON.stringify(debriefPayload)}`
+      `Write a plain-text post-ride debrief (no markdown asterisks, UK date format DD/MM/YYYY) with Execution Verdict, Pacing Check, and Recovery & Next Step. Factor in subjective RPE (1–10) and how it felt when provided, and account for ALL rides on that date and the combined daily load so recovery advice reflects the full day, not just the final short ride if multiple rides were done:\n${JSON.stringify(debriefPayload)}`
     );
     localStorage.setItem(cacheKey, reply);
     bodyEl.textContent = reply;
@@ -3287,20 +3100,18 @@ function hydrateCachedData() {
     const c = localStorage.getItem("icu_cached_climb");
     const s = localStorage.getItem("icu_last_sync");
     const chatHist = localStorage.getItem("icu_coach_chat_history");
-    const wx = localStorage.getItem("icu_mallorca_weather");
     if (w) cachedWellness = JSON.parse(w);
     if (r) cachedRides = JSON.parse(r);
     if (p) cachedPdc = JSON.parse(p);
     if (fe) cachedFutureEvents = JSON.parse(fe);
     if (chatHist) coachChatHistory = JSON.parse(chatHist);
-    if (wx) {
-      const parsedWx = JSON.parse(wx);
-      if (parsedWx?.current) mallorcaWeatherCache = parsedWx;
-    }
     if (cachedWellness.length || cachedRides.length) {
       selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
       renderDashboard();
-      if (cachedRides[0]) renderLastRidePowerZones(cachedRides[0], false);
+      if (cachedRides[0]) {
+        renderPostRideRpeBox(cachedRides[0]);
+        renderLastRidePowerZones(cachedRides[0], false);
+      }
     }
     if (b && document.getElementById("coachOutput")) document.getElementById("coachOutput").textContent = b;
     renderCoachChatThread();
@@ -3325,9 +3136,6 @@ function hydrateCachedData() {
 }
 
 function initApp() {
-  bindSixTabNavigation();
-  syncSixTabUi(activePage);
-
   const athleteEl = document.getElementById("athleteIdInput");
   const icuEl = document.getElementById("icuKeyInput");
   const gemEl = document.getElementById("geminiKeyInput");
@@ -3335,7 +3143,6 @@ function initApp() {
   if (icuEl) icuEl.value = localStorage.getItem("icu_key") || "";
   if (gemEl) gemEl.value = localStorage.getItem("gemini_key") || "";
   hydrateCachedData();
-  fetchMallorcaWeather(false);
   renderMallorcaPlanCard();
   renderNutritionPlanCard();
   renderWorkoutsPageExtras();
@@ -3366,13 +3173,13 @@ function initApp() {
     checkWorkoutDateConflict(workoutDateEl.value);
   }
   const workoutStepsEl = document.getElementById("workoutSteps");
-  if (workoutStepsEl && !workoutStepsEl.dataset.durBound) {
-    workoutStepsEl.dataset.durBound = "1";
+  if (workoutStepsEl && !workoutStepsEl.dataset.stepsDurBound) {
+    workoutStepsEl.dataset.stepsDurBound = "1";
     workoutStepsEl.addEventListener("input", updateWorkoutDurationPreview);
   }
   const workoutDurEl = document.getElementById("workoutDuration");
-  if (workoutDurEl && !workoutDurEl.dataset.durBound) {
-    workoutDurEl.dataset.durBound = "1";
+  if (workoutDurEl && !workoutDurEl.dataset.durCapBound) {
+    workoutDurEl.dataset.durCapBound = "1";
     workoutDurEl.addEventListener("change", updateWorkoutDurationPreview);
   }
   setChartMode("load");
