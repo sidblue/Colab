@@ -371,7 +371,6 @@ function renderOverviewSnapshots() {
   if (!host) return;
 
   const latest = cachedWellness[cachedWellness.length - 1] || {};
-  const todayStr = formatLocalIsoDate();
   const ftp = getAthleteFtp();
   const tsb = latest.tsb;
   const sleep = latestMetric(cachedWellness, "sleepSecs");
@@ -418,22 +417,6 @@ function renderOverviewSnapshots() {
         <button class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="goToPage(4)">Build &rarr;</button>
       </div>`;
 
-  const goalMs = new Date(WEIGHT_PLAN.goalDate + "T00:00:00Z").getTime();
-  const nowMs = new Date(todayStr + "T00:00:00Z").getTime();
-  const daysLeft = Math.max(0, Math.round((goalMs - nowMs) / 86400000));
-  const latestW = latestMetric(cachedWellness, "weight");
-  const curKg = latestW ? Number(latestW.val) : null;
-  const targetKgToday = getTargetWeightForDate(todayStr);
-  const deltaGoal = curKg != null ? (curKg - WEIGHT_PLAN.goalKg).toFixed(1) : null;
-
-  const totalToLose = Math.max(0.1, WEIGHT_PLAN.startKg - WEIGHT_PLAN.goalKg);
-  const lostSoFar = curKg != null ? (WEIGHT_PLAN.startKg - curKg) : 0;
-  const progressPct = Math.max(0, Math.min(100, Math.round((lostSoFar / totalToLose) * 100)));
-
-  const p4Obj = Array.isArray(cachedPdc) ? cachedPdc.find(d => d.sec === 240) : null;
-  const peak4m = p4Obj?.w42 || p4Obj?.wAll || null;
-  const wkg4m = (peak4m && curKg) ? (peak4m / curKg).toFixed(2) : null;
-
   const lastRide = cachedRides[0] || null;
   const rideHtml = lastRide
     ? `<div class="card" onclick="goToPage(5)" style="cursor:pointer;">
@@ -457,30 +440,6 @@ function renderOverviewSnapshots() {
       <div style="font-size:13px; font-weight:700; color:${readinessColor};">${escapeHtml(readinessHeadline)}</div>
       <div class="sub" style="margin-top:2px; color:var(--text);">${escapeHtml(sessionHint)}</div>
       ${nextEvHtml}
-    </div>
-
-    <div class="card" onclick="goToPage(2)" style="cursor:pointer;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div class="kpi-label">Mallorca Goal (26 Apr 2027)</div>
-        <span class="sub" style="color:var(--accent); font-weight:700;">${daysLeft} days left</span>
-      </div>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center;">
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
-          <div class="kpi-label">Now / Plan</div>
-          <div style="font-size:12px; font-weight:700; color:var(--amber); margin-top:2px;">${curKg != null ? curKg.toFixed(1) : "--"} / ${targetKgToday.toFixed(1)}kg</div>
-        </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
-          <div class="kpi-label">To 78.0 kg</div>
-          <div style="font-size:12px; font-weight:700; color:var(--green); margin-top:2px;">${deltaGoal != null ? (deltaGoal > 0 ? "-" + deltaGoal + " kg" : "On Goal") : "--"}</div>
-        </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
-          <div class="kpi-label">4m Climb W/kg</div>
-          <div style="font-size:12px; font-weight:700; color:var(--accent); margin-top:2px;">${wkg4m ? wkg4m + " W/kg" : (peak4m ? peak4m + "W" : "--")}</div>
-        </div>
-      </div>
-      <div class="goal-track-bar" title="${progressPct}% of weight goal">
-        <div class="goal-track-fill" style="width:${progressPct}%;"></div>
-      </div>
     </div>
 
     ${rideHtml}
