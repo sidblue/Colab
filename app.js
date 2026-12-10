@@ -1124,7 +1124,132 @@ function simulatePlanDayClimb(km, elevM) {
   if (typeof goToPage === "function") goToPage(2);
   document.getElementById("climbSimCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
+let mallorcaWeatherCache = null;
 
+function compassFromDeg(deg) {
+  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return dirs[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+}
+
+function getRouteOutboundBearing(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return 0;
+  const start = pts[0];
+  let farthest = pts[1];
+  let maxDistSq = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dLat = pts[i].lat - start.lat;
+    const dLon = (pts[i].lon - start.lon) * Math.cos((start.lat * Math.PI) / 180);
+    const distSq = dLat * dLat + dLon * dLon;
+    if (distSq > maxDistSq) {
+      maxDistSq = distSq;
+      farthest = pts[i];
+    }
+  }
+  const y = Math.sin(((farthest.lon - start.lon) * Math.PI) / 180) * Math.cos((farthest.lat * Math.PI) / 180);
+  const x =
+    Math.cos((start.lat * Math.PI) / 180) * Math.sin((farthest.lat * Math.PI) / 180) -
+    Math.sin((start.lat * Math.PI) / 180) *
+      Math.cos((farthest.lat * Math.PI) / 180) *
+      Math.cos(((farthest.lon - start.lon) * Math.PI) / 180);
+  return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
+}
+
+function analyzeRouteWindSplit(pts, windFromDeg, windKmh) {
+  if (windFromDeg == null || windKmh == null) return null;
+  const outboundBearing = getRouteOutboundBearing(pts);
+  // windFromDeg is where wind blows FROM; headwind aligns with outboundBearing
+  const diff = Math.abs((((windFromDeg - outboundBearing) + 540) % 360) - 180);
+  if (windKmh < 10) {
+    return { label: `Light ${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)}`, color: "var(--green)" };
+  }
+  if (diff <= 50) {
+    return {
+      label: `Headwind out / Tailwind back (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
+      color: "var(--amber)"
+    };
+  }
+  if (diff >= 130) {
+    return {
+      label: `Tailwind out / Headwind back (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
+      color: "var(--red)"
+    };
+  }
+  return {
+    label: `Crosswind (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
+    color: "var(--accent)"
+  };
+}
+
+function buildRouteElevationSvg(pts) {
+  if (!Array.isArray(pts) || pts.length < 2) return "";
+  const eles = pts.map(p => Number(p.ele) || 0);
+  const minE = Math.min(...eles);
+  const maxE = Math.max(...eles);
+  const span = Math.max(20, maxE - minE);
+  const W = 280;
+  const H = 38;
+  const padY = 4;
+
+  const coords = eles.map((e, i) => {
+    const x = (i / (eles.length - 1)) * W;
+    const y = H - padY - ((e - minE) / span) * (H - padY * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const linePts = coords.join(" ");
+  const areaPts = `0,${H} ${linePts} ${W},${H}`;
+
+  return `
+    <div style="margin-top:8px; padding-left:24px;">
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:2px;">
+        <span>Elevation Profile</span>
+        <span>${Math.round(minE)}m &rarr; <strong style="color:var(--text);">${Math.round(maxE)}m</strong></span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%; height:34px; display:block; background:#090e1a; border:1px solid var(--border); border-radius:6px;">
+        <polygon points="${areaPts}" fill="rgba(56,189,248,0.18)" />
+        <polyline points="${linePts}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
+      </svg>
+    </div>
+  `;
+}
+
+async function fetchMallorcaWeather(forceRefresh = false) {
+  if (!forceRefresh && mallorcaWeatherCache && Date.now() - mallorcaWeatherCache.fetchedAt < 3600 * 1000) {
+    return mallorcaWeatherCache;
+  }
+  try {
+    const savedRaw = localStorage.getItem("icu_mallorca_weather");
+    if (!forceRefresh && savedRaw) {
+      const parsed = JSON.parse(savedRaw);
+      if (parsed && Date.now() - parsed.fetchedAt < 3600 * 1000) {
+        mallorcaWeatherCache = parsed;
+        return parsed;
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const url =
+      "https://api.open-meteo.com/v1/forecast?latitude=39.8407&longitude=3.1286" +
+      "&current=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation" +
+      "&daily=temperature_2m_max,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_probability_max" +
+      "&forecast_days=5&timezone=Europe%2FMadrid";
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Weather HTTP " + res.status);
+    const data = await res.json();
+    const payload = {
+      fetchedAt: Date.now(),
+      current: data.current || null,
+      daily: data.daily || null
+    };
+    mallorcaWeatherCache = payload;
+    localStorage.setItem("icu_mallorca_weather", JSON.stringify(payload));
+    renderMallorcaPlanCard();
+    return payload;
+  } catch (_) {
+    return mallorcaWeatherCache;
+  }
+}
 function renderMallorcaPlanCard() {
   const host = document.getElementById("mallorcaPlanCard");
   if (!host) return;
