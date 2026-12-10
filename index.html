@@ -38,7 +38,7 @@
     <button style="width:100%;" onclick="saveKeys()">Save Credentials on Device</button>
   </div>
 
-  <div id="glossaryPanel" class="card" style="display:none; font-size:12px; line-height:1.45;">
+  <div id="glossaryPanel" class="card" style="display:none; font-size:12px; line-height:1.45; flex-shrink:0; max-height:70dvh; overflow-y:auto;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
       <div class="kpi-label">Dashboard Abbreviations Key</div>
       <button class="secondary" style="padding:3px 8px; font-size:11px;" onclick="document.getElementById('glossaryPanel').style.display='none';">Close</button>
@@ -58,177 +58,223 @@
     </div>
   </div>
 
-  <div class="grid-3">
-    <div class="card">
-      <div class="kpi-label">Fitness (CTL)</div>
-      <div class="kpi-val" id="ctlVal" style="color:var(--accent);">--</div>
-      <div class="kpi-tag" style="color:var(--muted);">42-Day</div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">Fatigue (ATL)</div>
-      <div class="kpi-val" id="atlVal" style="color:var(--purple);">--</div>
-      <div class="kpi-tag" style="color:var(--muted);">7-Day</div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">Form (TSB)</div>
-      <div class="kpi-val" id="tsbVal">--</div>
-      <div class="kpi-tag" id="tsbTag" style="color:var(--muted);">--</div>
-    </div>
-  </div>
+  <nav class="page-nav" id="pageNav" aria-label="Dashboard Pages">
+    <button class="page-pill active" onclick="goToPage(0)">Overview</button>
+    <button class="page-pill" onclick="goToPage(1)">Charts</button>
+    <button class="page-pill" onclick="goToPage(2)">Goals</button>
+    <button class="page-pill" onclick="goToPage(3)">Coach</button>
+    <button class="page-pill" onclick="goToPage(4)">Workouts</button>
+  </nav>
 
-  <div class="grid-4">
-    <div class="card" onclick="setChartMode('sleep')">
-      <div class="kpi-label">Sleep</div>
-      <div class="kpi-val" id="sleepVal" style="color:#60a5fa;">--</div>
-      <div class="kpi-tag" id="sleepTag">hrs</div>
-      <canvas id="spSleep" class="spark"></canvas>
-    </div>
-    <div class="card" onclick="setChartMode('hrv')">
-      <div class="kpi-label">HRV</div>
-      <div class="kpi-val" id="hrvVal" style="color:var(--green);">--</div>
-      <div class="kpi-tag" id="hrvTag">ms</div>
-      <canvas id="spHrv" class="spark"></canvas>
-    </div>
-    <div class="card" onclick="setChartMode('rhr')">
-      <div class="kpi-label">Rest HR</div>
-      <div class="kpi-val" id="rhrVal" style="color:var(--pink);">--</div>
-      <div class="kpi-tag" id="rhrTag">bpm</div>
-      <canvas id="spRhr" class="spark"></canvas>
-    </div>
-    <div class="card" onclick="setChartMode('weight')">
-      <div class="kpi-label">Weight</div>
-      <div class="kpi-val" id="weightVal" style="color:var(--amber);">--</div>
-      <div class="kpi-tag" id="weightTag">kg</div>
-      <canvas id="spWeight" class="spark"></canvas>
-    </div>
-  </div>
-
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <div class="kpi-label">14-Day Telemetry &amp; Recovery</div>
-      <div class="sub" id="chartReadout">Tap or drag chart</div>
-    </div>
-    <div class="tab-bar">
-      <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Load</button>
-      <button id="tabSleep" class="tab-btn" onclick="setChartMode('sleep')">Sleep</button>
-      <button id="tabHrv" class="tab-btn" onclick="setChartMode('hrv')">HRV</button>
-      <button id="tabRhr" class="tab-btn" onclick="setChartMode('rhr')">Rest HR</button>
-      <button id="tabWeight" class="tab-btn" onclick="setChartMode('weight')">Weight</button>
-    </div>
-    <div class="legend" id="chartLegend"></div>
-    <div class="canvas-wrap"><canvas id="trendCanvas"></canvas></div>
-  </div>
-
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-      <div class="kpi-label">Power Duration Curve (Peak Efforts)</div>
-      <div class="tab-bar" style="margin:0; width:auto;">
-        <button id="pdcUnitW" class="tab-btn active" style="padding:3px 9px; font-size:11px;" onclick="setPdcUnit('w')">Watts</button>
-        <button id="pdcUnitWkg" class="tab-btn" style="padding:3px 9px; font-size:11px;" onclick="setPdcUnit('wkg')">W/kg</button>
+  <main class="swipe-deck" id="swipeDeck">
+    <!-- PAGE 1: OVERVIEW -->
+    <section class="swipe-page">
+      <div class="grid-3">
+        <div class="card">
+          <div class="kpi-label">Fitness (CTL)</div>
+          <div class="kpi-val" id="ctlVal" style="color:var(--accent);">--</div>
+          <div class="kpi-tag" style="color:var(--muted);">42-Day</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Fatigue (ATL)</div>
+          <div class="kpi-val" id="atlVal" style="color:var(--purple);">--</div>
+          <div class="kpi-tag" style="color:var(--muted);">7-Day</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Form (TSB)</div>
+          <div class="kpi-val" id="tsbVal">--</div>
+          <div class="kpi-tag" id="tsbTag" style="color:var(--muted);">--</div>
+        </div>
       </div>
-    </div>
-    <div class="legend">
-      <span><i class="dot" style="background:var(--accent);"></i>Last 42 Days</span>
-      <span><i class="dot" style="background:#64748b;"></i>All-Time Best</span>
-    </div>
-    <div class="canvas-wrap" style="height:150px;"><canvas id="pdcCanvas"></canvas></div>
-    <div class="grid-4" id="pdcPills" style="margin-top:8px; margin-bottom:0;"></div>
-  </div>
 
-  <div id="climbSimCard"></div>
-  <div id="eventGoalCard"></div>
-  <div id="mallorcaPlanCard"></div>
-  <div id="nutritionPlanCard"></div>
-
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-      <div class="kpi-label">Colab AI Coach</div>
-      <button id="refreshCoachBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="refreshActiveCoach()">Refresh</button>
-    </div>
-    <div class="tab-bar">
-      <button id="coachTabBrief" class="tab-btn active" onclick="switchCoachTab('brief')">Daily Brief</button>
-      <button id="coachTabClimb" class="tab-btn" onclick="switchCoachTab('climb')">Climb Pacing</button>
-    </div>
-
-    <div id="briefView">
-      <div id="coachOutput" class="coach-box">Loading telemetry...</div>
-      <div id="coachChatThread" style="display:none; margin-top:8px; max-height:260px; overflow-y:auto; display:grid; gap:6px; padding-right:2px;"></div>
-      <div class="prompt-row" style="margin-top:8px;">
-        <input id="customQuestion" placeholder="Ask follow-up questions (Enter to send)..." />
-        <button id="askCoachBtn" onclick="runGemini()">Ask</button>
-        <button id="clearChatBtn" class="secondary" style="display:none; padding:8px 10px; font-size:12px;" onclick="clearCoachChat()">Clear</button>
+      <div class="grid-4">
+        <div class="card" onclick="setChartMode('sleep'); goToPage(1);">
+          <div class="kpi-label">Sleep</div>
+          <div class="kpi-val" id="sleepVal" style="color:#60a5fa;">--</div>
+          <div class="kpi-tag" id="sleepTag">hrs</div>
+          <canvas id="spSleep" class="spark"></canvas>
+        </div>
+        <div class="card" onclick="setChartMode('hrv'); goToPage(1);">
+          <div class="kpi-label">HRV</div>
+          <div class="kpi-val" id="hrvVal" style="color:var(--green);">--</div>
+          <div class="kpi-tag" id="hrvTag">ms</div>
+          <canvas id="spHrv" class="spark"></canvas>
+        </div>
+        <div class="card" onclick="setChartMode('rhr'); goToPage(1);">
+          <div class="kpi-label">Rest HR</div>
+          <div class="kpi-val" id="rhrVal" style="color:var(--pink);">--</div>
+          <div class="kpi-tag" id="rhrTag">bpm</div>
+          <canvas id="spRhr" class="spark"></canvas>
+        </div>
+        <div class="card" onclick="setChartMode('weight'); goToPage(1);">
+          <div class="kpi-label">Weight</div>
+          <div class="kpi-val" id="weightVal" style="color:var(--amber);">--</div>
+          <div class="kpi-tag" id="weightTag">kg</div>
+          <canvas id="spWeight" class="spark"></canvas>
+        </div>
       </div>
-    </div>
+      <div class="sub" style="text-align:center; margin-top:8px;">Swipe left &rarr; for Charts, Goals, Coach &amp; Workouts</div>
+    </section>
 
-    <div id="climbView" style="display:none;">
-      <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
+    <!-- PAGE 2: TELEMETRY & POWER CURVE -->
+    <section class="swipe-page">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="kpi-label">14-Day Telemetry &amp; Recovery</div>
+          <div class="sub" id="chartReadout">Tap or drag chart</div>
+        </div>
+        <div class="tab-bar">
+          <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Load</button>
+          <button id="tabSleep" class="tab-btn" onclick="setChartMode('sleep')">Sleep</button>
+          <button id="tabHrv" class="tab-btn" onclick="setChartMode('hrv')">HRV</button>
+          <button id="tabRhr" class="tab-btn" onclick="setChartMode('rhr')">Rest HR</button>
+          <button id="tabWeight" class="tab-btn" onclick="setChartMode('weight')">Weight</button>
+        </div>
+        <div class="legend" id="chartLegend"></div>
+        <div class="canvas-wrap"><canvas id="trendCanvas"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div class="kpi-label">Power Duration Curve (Peak Efforts)</div>
+          <div class="tab-bar" style="margin:0; width:auto;">
+            <button id="pdcUnitW" class="tab-btn active" style="padding:3px 9px; font-size:11px;" onclick="setPdcUnit('w')">Watts</button>
+            <button id="pdcUnitWkg" class="tab-btn" style="padding:3px 9px; font-size:11px;" onclick="setPdcUnit('wkg')">W/kg</button>
+          </div>
+        </div>
         <div class="legend">
-          <span><i class="dot" style="background:var(--accent);"></i>Power (W)</span>
-          <span><i class="dot" style="background:var(--pink);"></i>Heart Rate (bpm)</span>
-          <span><i class="dot" style="background:#64748b;"></i>Elevation</span>
+          <span><i class="dot" style="background:var(--accent);"></i>Last 42 Days</span>
+          <span><i class="dot" style="background:#64748b;"></i>All-Time Best</span>
         </div>
-        <div class="canvas-wrap" style="height:155px;"><canvas id="climbCanvas"></canvas></div>
+        <div class="canvas-wrap" style="height:150px;"><canvas id="pdcCanvas"></canvas></div>
+        <div class="grid-4" id="pdcPills" style="margin-top:8px; margin-bottom:0;"></div>
       </div>
-      <div id="climbSummaryBox"></div>
-      <div id="climbOutput" class="coach-box">Tap Refresh above or tap any ride below to analyze climb streams.</div>
-    </div>
-  </div>
+    </section>
 
-  <div class="card" id="postRideDebriefCard">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-      <div class="kpi-label">Last Ride Debrief</div>
-      <button id="refreshDebriefBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="generatePostRideDebrief(true)">Re-analyze</button>
-    </div>
-    <div class="sub" id="postRideMeta" style="margin-bottom:8px;">Sync to evaluate your latest completed session...</div>
-    <div id="postRideDebriefBody" class="coach-box">No completed ride evaluated yet.</div>
-    <div id="postRideZoneSummary" class="sub" style="margin-top:8px; color:var(--text);"></div>
-    <div id="postRideZoneWrap" style="display:none; margin-top:6px;">
-      <canvas id="postRideZoneCanvas" style="width:100%; height:130px; display:block; border-radius:6px; background:#0f172a; border:1px solid var(--border);"></canvas>
-    </div>
-  </div>
+    <!-- PAGE 3: CLIMB SIMULATOR, GOALS & NUTRITION -->
+    <section class="swipe-page">
+      <div id="climbSimCard"></div>
+      <div id="eventGoalCard"></div>
+      <div id="mallorcaPlanCard"></div>
+      <div id="nutritionPlanCard"></div>
+    </section>
 
-  <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <div class="kpi-label">Build &amp; Push Structured Workout</div>
-      <button id="genWorkoutBtn" style="padding:6px 10px; font-size:12px;" onclick="generateWorkout()">Generate Session</button>
-    </div>
-    <div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-bottom:8px;">
-      <input id="workoutGoal" style="margin-bottom:0;" placeholder="Optional focus (e.g., sweet spot, 4-min climbs, endurance)" />
-      <select id="workoutDuration" aria-label="Target Workout Duration" style="margin-bottom:0; width:auto; min-width:86px; background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 8px; font-size:14px;">
-        <option value="auto" selected>Auto</option>
-        <option value="45">45m</option>
-        <option value="60">60m</option>
-        <option value="75">75m</option>
-        <option value="90">90m</option>
-      </select>
-    </div>
-    <div id="workoutEditor" style="display:none;">
-      <label>Workout Title</label>
-      <input id="workoutName" />
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <div>
-          <label>Date</label>
-          <input id="workoutDate" type="date" />
+    <!-- PAGE 4: AI COACH & LAST RIDE DEBRIEF -->
+    <section class="swipe-page">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div class="kpi-label">Colab AI Coach</div>
+          <button id="refreshCoachBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="refreshActiveCoach()">Refresh</button>
         </div>
-        <div>
-          <label>Sport Type</label>
-          <input id="workoutType" value="Ride" />
+        <div class="tab-bar">
+          <button id="coachTabBrief" class="tab-btn active" onclick="switchCoachTab('brief')">Daily Brief</button>
+          <button id="coachTabClimb" class="tab-btn" onclick="switchCoachTab('climb')">Climb Pacing</button>
+        </div>
+
+        <div id="briefView">
+          <div id="coachOutput" class="coach-box">Loading telemetry...</div>
+          <div id="coachChatThread" style="display:none; margin-top:8px; max-height:260px; overflow-y:auto; display:grid; gap:6px; padding-right:2px;"></div>
+          <div class="prompt-row" style="margin-top:8px;">
+            <input id="customQuestion" placeholder="Ask follow-up questions (Enter to send)..." />
+            <button id="askCoachBtn" onclick="runGemini()">Ask</button>
+            <button id="clearChatBtn" class="secondary" style="display:none; padding:8px 10px; font-size:12px;" onclick="clearCoachChat()">Clear</button>
+          </div>
+        </div>
+
+        <div id="climbView" style="display:none;">
+          <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
+            <div class="legend">
+              <span><i class="dot" style="background:var(--accent);"></i>Power (W)</span>
+              <span><i class="dot" style="background:var(--pink);"></i>Heart Rate (bpm)</span>
+              <span><i class="dot" style="background:#64748b;"></i>Elevation</span>
+            </div>
+            <div class="canvas-wrap" style="height:155px;"><canvas id="climbCanvas"></canvas></div>
+          </div>
+          <div id="climbSummaryBox"></div>
+          <div id="climbOutput" class="coach-box">Tap Refresh above or tap any ride below to analyze climb streams.</div>
         </div>
       </div>
-      <label>Intervals.icu Workout Steps</label>
-      <textarea id="workoutSteps" rows="6"></textarea>
-      <button id="pushWorkoutBtn" style="width:100%;" onclick="pushWorkoutToIcu()">Push to Intervals.icu Calendar</button>
-      <div id="pushStatus" class="sub" style="margin-top:6px; color:var(--green);"></div>
-      <div id="conflictNotice" class="sub" style="margin-top:6px; color:var(--amber);"></div>
-      <div id="conflictActions" style="display:none;"></div>
-    </div>
-  </div>
 
-  <div class="card">
-    <div class="kpi-label" style="margin-bottom:8px;">Recent Rides (Last 7 Days)</div>
-    <div id="ridesList" class="sub">No rides synced yet.</div>
-  </div>
+      <div class="card" id="postRideDebriefCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div class="kpi-label">Last Ride Debrief</div>
+          <button id="refreshDebriefBtn" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="generatePostRideDebrief(true)">Re-analyze</button>
+        </div>
+        <div class="sub" id="postRideMeta" style="margin-bottom:8px;">Sync to evaluate your latest completed session...</div>
+        <div id="postRideDebriefBody" class="coach-box">No completed ride evaluated yet.</div>
+        <div id="postRideZoneSummary" class="sub" style="margin-top:8px; color:var(--text);"></div>
+        <div id="postRideZoneWrap" style="display:none; margin-top:6px;">
+          <canvas id="postRideZoneCanvas" style="width:100%; height:130px; display:block; border-radius:6px; background:#0f172a; border:1px solid var(--border);"></canvas>
+        </div>
+      </div>
+    </section>
 
+    <!-- PAGE 5: WORKOUT BUILDER & RECENT RIDES -->
+    <section class="swipe-page">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div class="kpi-label">Build &amp; Push Structured Workout</div>
+          <button id="genWorkoutBtn" style="padding:6px 10px; font-size:12px;" onclick="generateWorkout()">Generate Session</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr auto; gap:8px; margin-bottom:8px;">
+          <input id="workoutGoal" style="margin-bottom:0;" placeholder="Optional focus (e.g., sweet spot, 4-min climbs, endurance)" />
+          <select id="workoutDuration" aria-label="Target Workout Duration" style="margin-bottom:0; width:auto; min-width:86px; background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:10px 8px; font-size:14px;">
+            <option value="auto" selected>Auto</option>
+            <option value="45">45m</option>
+            <option value="60">60m</option>
+            <option value="75">75m</option>
+            <option value="90">90m</option>
+          </select>
+        </div>
+        <div id="workoutEditor" style="display:none;">
+          <label>Workout Title</label>
+          <input id="workoutName" />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div>
+              <label>Date</label>
+              <input id="workoutDate" type="date" />
+            </div>
+            <div>
+              <label>Sport Type</label>
+              <input id="workoutType" value="Ride" />
+            </div>
+          </div>
+          <label>Intervals.icu Workout Steps</label>
+          <textarea id="workoutSteps" rows="6"></textarea>
+          <button id="pushWorkoutBtn" style="width:100%;" onclick="pushWorkoutToIcu()">Push to Intervals.icu Calendar</button>
+          <div id="pushStatus" class="sub" style="margin-top:6px; color:var(--green);"></div>
+          <div id="conflictNotice" class="sub" style="margin-top:6px; color:var(--amber);"></div>
+          <div id="conflictActions" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="kpi-label" style="margin-bottom:8px;">Recent Rides (Last 7 Days)</div>
+        <div id="ridesList" class="sub">No rides synced yet.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const swipeDeck = document.getElementById("swipeDeck");
+    const pagePills = document.querySelectorAll(".page-pill");
+    let lastPageIdx = 0;
+
+    function goToPage(idx) {
+      const pageWidth = swipeDeck.clientWidth + 16;
+      swipeDeck.scrollTo({ left: idx * pageWidth, behavior: "smooth" });
+    }
+
+    swipeDeck.addEventListener("scroll", () => {
+      const pageWidth = swipeDeck.clientWidth + 16;
+      const idx = Math.round(swipeDeck.scrollLeft / pageWidth);
+      if (idx !== lastPageIdx && pagePills[idx]) {
+        lastPageIdx = idx;
+        pagePills.forEach((btn, i) => btn.classList.toggle("active", i === idx));
+        window.dispatchEvent(new Event("resize"));
+      }
+    }, { passive: true });
+  </script>
   <script src="pdc.js"></script>
   <script src="app.js"></script>
 </body>
