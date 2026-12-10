@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -33,6 +33,7 @@
       min-height: 100%;
       overscroll-behavior-y: contain;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
       background: var(--bg);
       color: var(--text);
     }
@@ -40,11 +41,11 @@
       display: flex;
       flex-direction: column;
       min-height: 100dvh;
-      max-width: 560px;
+      max-width: 600px;
       margin: 0 auto;
     }
     .app-header {
-      padding: 10px 12px 6px;
+      padding: 12px 14px 8px;
       flex-shrink: 0;
       background: var(--bg);
       position: sticky;
@@ -55,19 +56,20 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
-    h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: -0.2px; }
-    .sub { font-size: 11px; color: var(--muted); }
-    .btn-row { display: flex; gap: 6px; }
+    h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -0.2px; }
+    .sub { font-size: 13px; color: var(--muted); }
+    .kpi-label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.3px; }
+    .btn-row { display: flex; gap: 8px; }
     button {
       background: var(--accent);
       color: #0f172a;
       border: none;
-      border-radius: 8px;
-      padding: 7px 12px;
+      border-radius: 9px;
+      padding: 9px 14px;
       font-weight: 700;
-      font-size: 12px;
+      font-size: 14px;
       cursor: pointer;
     }
     button.secondary {
@@ -79,11 +81,11 @@
 
     .nav-bar {
       display: flex;
-      gap: 4px;
+      gap: 5px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
+      border-radius: 11px;
+      padding: 4px;
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -91,10 +93,10 @@
     .nav-btn {
       flex: 1;
       white-space: nowrap;
-      padding: 6px 8px;
-      font-size: 11px;
+      padding: 8px 10px;
+      font-size: 13px;
       font-weight: 700;
-      border-radius: 7px;
+      border-radius: 8px;
       background: transparent;
       color: var(--muted);
       border: none;
@@ -110,7 +112,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--accent);
       letter-spacing: 0.2px;
@@ -138,24 +140,24 @@
       width: 100%;
       scroll-snap-align: start;
       scroll-snap-stop: always;
-      padding: 6px 12px 28px;
+      padding: 8px 14px 32px;
     }
 
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 10px;
+      border-radius: 13px;
+      padding: 14px;
+      margin-bottom: 12px;
     }
     .goal-track-bar {
       width: 100%;
-      height: 6px;
+      height: 8px;
       background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 999px;
       overflow: hidden;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     .goal-track-fill {
       height: 100%;
@@ -166,37 +168,37 @@
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 9px;
     }
     .recovery-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 9px;
     }
-    .recovery-grid .card { padding: 11px 12px; }
+    .recovery-grid .card { padding: 13px 14px; }
     .kpi-val {
-      font-size: 21px;
+      font-size: 24px;
       font-weight: 800;
-      margin-top: 2px;
-      line-height: 1.1;
+      margin-top: 3px;
+      line-height: 1.15;
     }
     .sparkline {
       width: 100%;
-      height: 30px;
+      height: 34px;
       display: block;
-      margin-top: 6px;
+      margin-top: 7px;
     }
     .tab-bar {
       display: flex;
-      gap: 5px;
-      margin-bottom: 8px;
+      gap: 6px;
+      margin-bottom: 10px;
     }
     .tab-btn {
       flex: 1;
-      padding: 5px 4px;
-      font-size: 11px;
+      padding: 7px 6px;
+      font-size: 13px;
       font-weight: 600;
-      border-radius: 7px;
+      border-radius: 8px;
       background: #0f172a;
       color: var(--muted);
       border: 1px solid var(--border);
@@ -209,7 +211,7 @@
     .chart-wrap {
       position: relative;
       width: 100%;
-      height: 175px;
+      height: 195px;
       touch-action: pan-y;
     }
     canvas#trendCanvas, canvas#pdcCanvas {
@@ -219,22 +221,22 @@
     }
     .legend {
       display: flex;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--muted);
-      margin-top: 4px;
+      margin-top: 6px;
     }
     .dot {
       display: inline-block;
-      width: 8px;
-      height: 8px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
-      margin-right: 4px;
+      margin-right: 5px;
     }
     .coach-box {
-      font-size: 13px;
-      line-height: 1.48;
+      font-size: 15px;
+      line-height: 1.55;
       white-space: pre-wrap;
       color: #e2e8f0;
     }
@@ -242,9 +244,9 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 0;
+      padding: 10px 0;
       border-bottom: 1px solid var(--border);
-      font-size: 12px;
+      font-size: 14px;
       cursor: pointer;
     }
     .ride-row:last-child { border-bottom: none; }
@@ -252,32 +254,32 @@
     .settings-panel.open { display: block; }
     label {
       display: block;
-      font-size: 11px;
+      font-size: 13px;
       color: var(--muted);
-      margin: 8px 0 3px;
+      margin: 10px 0 4px;
     }
     input, textarea, select {
       width: 100%;
       background: #0f172a;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px;
+      border-radius: 9px;
+      padding: 10px;
       color: var(--text);
-      font-size: 13px;
+      font-size: 15px;
       font-family: inherit;
     }
     .error {
       color: var(--red);
-      font-size: 12px;
+      font-size: 14px;
       margin-bottom: 8px;
     }
     .climb-pill {
       background: #0f172a;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px;
-      margin-bottom: 6px;
-      font-size: 12px;
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 8px;
+      font-size: 14px;
     }
   </style>
 </head>
@@ -297,7 +299,7 @@
     </header>
 
     <div id="settingsPanel" class="card settings-panel">
-      <div style="font-weight:700; font-size:13px; margin-bottom:2px;">API Credentials (Stored Locally)</div>
+      <div style="font-weight:700; font-size:15px; margin-bottom:2px;">API Credentials (Stored Locally)</div>
       <div class="sub">Saved only in your phone's browser localStorage.</div>
       <label>Intervals.icu Athlete ID</label>
       <input id="athleteIdInput" placeholder="e.g. i304327" />
@@ -305,7 +307,7 @@
       <input id="icuKeyInput" type="password" placeholder="Paste API key" />
       <label>Gemini API Key</label>
       <input id="geminiKeyInput" type="password" placeholder="Paste AI Studio key" />
-      <div style="margin-top:10px; display:flex; gap:8px;">
+      <div style="margin-top:12px; display:flex; gap:8px;">
         <button onclick="saveKeys()">Save &amp; Sync</button>
         <button class="secondary" onclick="toggleSettings()">Close</button>
       </div>
@@ -313,10 +315,10 @@
 
     <div id="helpPanel" class="card settings-panel">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div style="font-weight:700; font-size:13px; color:var(--accent);">Quick Navigation Guide</div>
-        <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="toggleHelp()">Close</button>
+        <div style="font-weight:700; font-size:15px; color:var(--accent);">Quick Navigation Guide</div>
+        <button class="secondary" style="padding:5px 10px; font-size:13px;" onclick="toggleHelp()">Close</button>
       </div>
-      <div class="sub" style="line-height:1.5; color:var(--text);">
+      <div class="sub" style="line-height:1.55; color:var(--text);">
         Swipe left/right or tap the top bar to switch screens. Pull down at the top to sync:<br/>
         <strong>1. Overview:</strong> CTL/ATL/TSB load, Today's Readiness, Recovery sparklines &amp; Mallorca summary.<br/>
         <strong>2. Charts:</strong> 14-day interactive charts &amp; Power Duration Curve.<br/>
@@ -367,25 +369,25 @@
       <div class="recovery-grid">
         <div class="card">
           <div class="kpi-label">Sleep</div>
-          <div id="sleepVal" class="kpi-val" style="font-size:18px; color:#60a5fa;">--</div>
+          <div id="sleepVal" class="kpi-val" style="font-size:21px; color:#60a5fa;">--</div>
           <div id="sleepTag" class="sub">last night</div>
           <canvas id="spSleep" class="sparkline"></canvas>
         </div>
         <div class="card">
           <div class="kpi-label">HRV</div>
-          <div id="hrvVal" class="kpi-val" style="font-size:18px; color:var(--green);">--</div>
+          <div id="hrvVal" class="kpi-val" style="font-size:21px; color:var(--green);">--</div>
           <div id="hrvTag" class="sub">ms</div>
           <canvas id="spHrv" class="sparkline"></canvas>
         </div>
         <div class="card">
           <div class="kpi-label">Rest HR</div>
-          <div id="rhrVal" class="kpi-val" style="font-size:18px; color:var(--pink);">--</div>
+          <div id="rhrVal" class="kpi-val" style="font-size:21px; color:var(--pink);">--</div>
           <div id="rhrTag" class="sub">bpm</div>
           <canvas id="spRhr" class="sparkline"></canvas>
         </div>
         <div class="card">
           <div class="kpi-label">Weight</div>
-          <div id="weightVal" class="kpi-val" style="font-size:18px; color:var(--amber);">--</div>
+          <div id="weightVal" class="kpi-val" style="font-size:21px; color:var(--amber);">--</div>
           <div id="weightTag" class="sub">kg</div>
           <canvas id="spWeight" class="sparkline"></canvas>
         </div>
@@ -395,7 +397,7 @@
     <!-- Slide 1: Charts -->
     <section class="page" data-page="1">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">14-Day Telemetry</div>
           <div id="chartReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
         </div>
@@ -413,18 +415,18 @@
       </div>
 
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">Power Duration Curve</div>
-          <div style="display:flex; gap:4px;">
-            <button id="pdcUnitW" class="tab-btn active" style="padding:3px 8px;" onclick="setPdcUnit('w')">Watts</button>
-            <button id="pdcUnitWkg" class="tab-btn" style="padding:3px 8px;" onclick="setPdcUnit('wkg')">W/kg</button>
+          <div style="display:flex; gap:5px;">
+            <button id="pdcUnitW" class="tab-btn active" style="padding:5px 10px;" onclick="setPdcUnit('w')">Watts</button>
+            <button id="pdcUnitWkg" class="tab-btn" style="padding:5px 10px;" onclick="setPdcUnit('wkg')">W/kg</button>
           </div>
         </div>
-        <div class="chart-wrap" style="height:150px;">
+        <div class="chart-wrap" style="height:170px;">
           <canvas id="pdcCanvas"></canvas>
         </div>
-        <div id="pdcPills" style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-top:8px;"></div>
-        <div class="legend" style="margin-top:6px;">
+        <div id="pdcPills" style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:10px;"></div>
+        <div class="legend" style="margin-top:8px;">
           <span><i class="dot" style="background:var(--accent);"></i>42-Day Peak</span>
           <span><i class="dot" style="background:#64748b;"></i>All-Time Best</span>
         </div>
@@ -442,28 +444,28 @@
     <!-- Slide 3: AI Coach & Debrief -->
     <section class="page" data-page="3">
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <div style="display:flex; gap:6px;">
-            <button id="coachTabBrief" class="tab-btn active" style="padding:5px 10px;" onclick="switchCoachTab('brief')">Coach Brief</button>
-            <button id="coachTabClimb" class="tab-btn" style="padding:5px 10px;" onclick="switchCoachTab('climb')">Climb Pacing</button>
+            <button id="coachTabBrief" class="tab-btn active" style="padding:6px 12px;" onclick="switchCoachTab('brief')">Coach Brief</button>
+            <button id="coachTabClimb" class="tab-btn" style="padding:6px 12px;" onclick="switchCoachTab('climb')">Climb Pacing</button>
           </div>
-          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="refreshActiveCoach()">Refresh</button>
+          <button class="secondary" style="padding:5px 10px; font-size:13px;" onclick="refreshActiveCoach()">Refresh</button>
         </div>
 
         <div id="briefView">
           <div id="coachOutput" class="coach-box">Sync your data to generate today's coaching briefing.</div>
-          <div id="coachChatThread" style="display:none; gap:8px; margin-top:10px; max-height:240px; overflow-y:auto;"></div>
-          <div style="margin-top:10px; display:flex; gap:6px;">
+          <div id="coachChatThread" style="display:none; gap:8px; margin-top:12px; max-height:260px; overflow-y:auto;"></div>
+          <div style="margin-top:12px; display:flex; gap:6px;">
             <input id="customQuestion" placeholder="Ask follow-up (e.g. build a 4m climb session)..." />
             <button id="askCoachBtn" onclick="runGemini()">Ask</button>
-            <button id="clearChatBtn" class="secondary" onclick="clearCoachChat()" style="display:none; padding:7px 9px;" title="Clear chat history">Clear</button>
+            <button id="clearChatBtn" class="secondary" onclick="clearCoachChat()" style="display:none; padding:9px 11px;" title="Clear chat history">Clear</button>
           </div>
         </div>
 
         <div id="climbView" style="display:none;">
-          <div id="climbVisualWrap" style="display:none; margin-bottom:8px;">
-            <div style="height:125px; width:100%;"><canvas id="climbCanvas" style="width:100%; height:100%; display:block;"></canvas></div>
-            <div class="legend" style="margin-top:4px;">
+          <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
+            <div style="height:140px; width:100%;"><canvas id="climbCanvas" style="width:100%; height:100%; display:block;"></canvas></div>
+            <div class="legend" style="margin-top:6px;">
               <span><i class="dot" style="background:var(--accent);"></i>Power (W)</span>
               <span><i class="dot" style="background:var(--pink);"></i>Heart Rate</span>
               <span><i class="dot" style="background:#64748b;"></i>Elevation</span>
@@ -475,13 +477,13 @@
       </div>
 
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">Post-Ride Debrief</div>
-          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="generatePostRideDebrief(true)">Refresh</button>
+          <button class="secondary" style="padding:5px 10px; font-size:13px;" onclick="generatePostRideDebrief(true)">Refresh</button>
         </div>
-        <div id="postRideMeta" class="sub" style="margin-bottom:6px; color:var(--accent); font-weight:600;"></div>
-        <div id="postRideZoneSummary" class="sub" style="margin-bottom:6px; color:var(--text);"></div>
-        <div id="postRideZoneWrap" style="display:none; height:136px; width:100%; margin-bottom:8px; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:4px;">
+        <div id="postRideMeta" class="sub" style="margin-bottom:8px; color:var(--accent); font-weight:600;"></div>
+        <div id="postRideZoneSummary" class="sub" style="margin-bottom:8px; color:var(--text);"></div>
+        <div id="postRideZoneWrap" style="display:none; height:150px; width:100%; margin-bottom:10px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:6px;">
           <canvas id="postRideZoneCanvas" style="width:100%; height:100%; display:block;"></canvas>
         </div>
         <div id="postRideDebriefBody" class="coach-box">Sync rides to see your post-ride debrief.</div>
@@ -491,26 +493,26 @@
     <!-- Slide 4: Workouts -->
     <section class="page" data-page="4">
       <div class="card" id="workoutReadinessCard">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <div class="kpi-label">Today's Readiness &amp; Power Targets</div>
           <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:700;"></span>
         </div>
-        <div id="workoutReadinessBody" class="sub" style="color:var(--text); line-height:1.45;">Sync telemetry to tailor intensity.</div>
+        <div id="workoutReadinessBody" class="sub" style="color:var(--text); line-height:1.5;">Sync telemetry to tailor intensity.</div>
       </div>
 
       <div class="card">
-        <div class="kpi-label" style="margin-bottom:6px;">Workout Builder &amp; Intervals.icu Sync</div>
+        <div class="kpi-label" style="margin-bottom:8px;">Workout Builder &amp; Intervals.icu Sync</div>
 
-        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px;">
-          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('4-minute VO2 max hill climb repeats')">4m VO2 Repeats</button>
-          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('Sustained Sweet Spot climbing tempo')">Sweet Spot Climb</button>
-          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('Zone 2 aerobic endurance base ride')">Z2 Endurance</button>
-          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="applyWorkoutPreset('Active recovery spin Z1-Z2')">Active Recovery</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+          <button class="secondary" style="padding:6px 10px; font-size:13px;" onclick="applyWorkoutPreset('4-minute VO2 max hill climb repeats')">4m VO2 Repeats</button>
+          <button class="secondary" style="padding:6px 10px; font-size:13px;" onclick="applyWorkoutPreset('Sustained Sweet Spot climbing tempo')">Sweet Spot Climb</button>
+          <button class="secondary" style="padding:6px 10px; font-size:13px;" onclick="applyWorkoutPreset('Zone 2 aerobic endurance base ride')">Z2 Endurance</button>
+          <button class="secondary" style="padding:6px 10px; font-size:13px;" onclick="applyWorkoutPreset('Active recovery spin Z1-Z2')">Active Recovery</button>
         </div>
 
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <input id="workoutGoal" placeholder="Focus (default: 4m climb & aerobic)" style="flex:1; min-width:160px;" />
-          <select id="workoutDuration" style="width:auto; min-width:96px;" title="Max workout duration">
+          <input id="workoutGoal" placeholder="Focus (default: 4m climb & aerobic)" style="flex:1; min-width:170px;" />
+          <select id="workoutDuration" style="width:auto; min-width:104px;" title="Max workout duration">
             <option value="auto" selected>Auto min</option>
             <option value="30">30 min</option>
             <option value="45">45 min</option>
@@ -522,8 +524,8 @@
           <button onclick="generateWorkout()">Build</button>
         </div>
 
-        <div id="workoutEditor" style="margin-top:8px;">
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+        <div id="workoutEditor" style="margin-top:10px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <div>
               <label>Date</label>
               <input id="workoutDate" type="date" />
@@ -540,18 +542,18 @@
           <input id="workoutName" placeholder="e.g. 4-Min VO2 Climb Repeats" />
           <label>Intervals.icu Workout Steps</label>
           <textarea id="workoutSteps" rows="6" placeholder="15m 55% Z1-Z2&#10;4x (4m 108% Z5, 3m 50% Z1)&#10;10m 50% Z1"></textarea>
-          <div style="margin-top:8px; display:flex; gap:8px;">
+          <div style="margin-top:10px; display:flex; gap:8px;">
             <button onclick="pushWorkoutToIcu()">Push to Intervals.icu</button>
             <button class="secondary" onclick="document.getElementById('workoutEditor').style.display='none'">Hide</button>
           </div>
-          <div id="conflictNotice" class="sub" style="margin-top:6px; color:var(--amber);"></div>
+          <div id="conflictNotice" class="sub" style="margin-top:8px; color:var(--amber);"></div>
           <div id="conflictActions" style="display:none;"></div>
-          <div id="pushStatus" class="sub" style="margin-top:6px; color:var(--green);"></div>
+          <div id="pushStatus" class="sub" style="margin-top:8px; color:var(--green);"></div>
         </div>
       </div>
 
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <div class="kpi-label">Upcoming Scheduled</div>
           <span id="upcomingCountBadge" class="sub"></span>
         </div>
@@ -562,17 +564,17 @@
     <!-- Slide 5: Rides -->
     <section class="page" data-page="5">
       <div class="card" id="ridesSummaryCard">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">7-Day Volume Summary</div>
           <span id="ridesSummaryBadge" class="sub" style="color:var(--accent); font-weight:600;"></span>
         </div>
-        <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center;"></div>
+        <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;"></div>
       </div>
 
       <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">Recent Rides (Last 7 Days)</div>
-          <button class="secondary" style="padding:4px 8px; font-size:11px;" onclick="analyzeLatestClimb(0)">Analyze Latest Climb</button>
+          <button class="secondary" style="padding:5px 10px; font-size:13px;" onclick="analyzeLatestClimb(0)">Analyze Latest Climb</button>
         </div>
         <div id="ridesList" class="sub">No rides loaded yet.</div>
       </div>
@@ -693,7 +695,7 @@
       if (!pulling) return;
       const shouldSync = pullDist >= TRIGGER_PX;
       if (shouldSync) {
-        ptr.style.height = "36px";
+        ptr.style.height = "38px";
         ptr.style.opacity = "1";
         ptr.innerHTML = "Syncing...";
         if (typeof syncAll === "function") {
