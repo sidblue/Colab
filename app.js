@@ -1258,11 +1258,26 @@ function renderMallorcaPlanCard() {
   const komootUrls = getSavedRouteUrls("komoot");
   const stravaUrls = getSavedRouteUrls("strava");
 
+  if (!mallorcaWeatherCache) {
+    fetchMallorcaWeather(false);
+  }
+
   const visibleDays = MALLORCA_5DAY_PLAN.filter(d => !hiddenMap[d.id]);
   const hiddenCount = MALLORCA_5DAY_PLAN.length - visibleDays.length;
   const completedCount = MALLORCA_5DAY_PLAN.filter(d => !!doneMap[d.id]).length;
   const totalKm = visibleDays.reduce((s, d) => s + d.km, 0);
   const totalElev = visibleDays.reduce((s, d) => s + d.elevM, 0);
+
+  const curW = mallorcaWeatherCache?.current;
+  const dailyW = mallorcaWeatherCache?.daily;
+  const weatherBannerHtml = curW
+    ? `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px 11px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div style="font-size:13px; color:var(--text);">
+          <strong>Port d'Alcúdia Now:</strong> ${Math.round(curW.temperature_2m)}&deg;C &bull; Wind ${Math.round(curW.wind_speed_10m)} km/h ${compassFromDeg(curW.wind_direction_10m)}
+        </div>
+        <button class="secondary" onclick="fetchMallorcaWeather(true)" style="padding:4px 9px; font-size:11px;">Refresh Wx</button>
+      </div>`
+    : `<div class="sub" style="margin-bottom:8px;">Loading Port d'Alcúdia weather...</div>`;
 
   host.innerHTML = `<div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:${showMallorcaPlan ? "10px" : "0"};">
@@ -1279,12 +1294,27 @@ function renderMallorcaPlanCard() {
         <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:6px 10px; font-size:13px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
       </div>
     </div>
+    ${showMallorcaPlan ? weatherBannerHtml : ""}
     <div id="mallorcaPlanToast" class="sub" style="color:var(--green); margin-bottom:${showMallorcaPlan ? "8px" : "0"};"></div>
     ${showMallorcaPlan ? `<div style="display:grid; gap:8px;">
       ${visibleDays.length ? visibleDays.map(d => {
         const isDone = !!doneMap[d.id];
         const hasKomoot = !!komootUrls[d.id];
         const hasStrava = !!stravaUrls[d.id];
+
+        const dayIdx = MALLORCA_5DAY_PLAN.findIndex(item => item.id === d.id);
+        const dayMaxTemp = dailyW?.temperature_2m_max?.[dayIdx];
+        const dayWindSpd = dailyW?.wind_speed_10m_max?.[dayIdx] ?? curW?.wind_speed_10m;
+        const dayWindDir = dailyW?.wind_direction_10m_dominant?.[dayIdx] ?? curW?.wind_direction_10m;
+        const dayRainProb = dailyW?.precipitation_probability_max?.[dayIdx];
+        const windSplit = analyzeRouteWindSplit(d.pts, dayWindDir, dayWindSpd);
+
+        const weatherLine = windSplit
+          ? `<div class="sub" style="margin-top:4px; padding-left:24px; color:${windSplit.color}; font-weight:600;">
+              ${dayMaxTemp != null ? `${Math.round(dayMaxTemp)}&deg;C &bull; ` : ""}${escapeHtml(windSplit.label)}${dayRainProb != null ? ` &bull; Rain ${dayRainProb}%` : ""}
+            </div>`
+          : "";
+
         return `<div style="background:#0f172a; border:1px solid ${isDone ? "var(--green)" : "var(--border)"}; border-radius:9px; padding:10px 12px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <label style="display:flex; align-items:flex-start; gap:8px; margin:0; cursor:pointer; color:var(--text); font-size:14px; font-weight:700;">
@@ -1298,7 +1328,9 @@ function renderMallorcaPlanCard() {
           </div>
           <div class="sub" style="margin-top:4px; padding-left:24px;">${escapeHtml(d.route)}</div>
           <div class="sub" style="margin-top:3px; padding-left:24px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${escapeHtml(d.zone)}</div>
+          ${weatherLine}
           <div class="sub" style="margin-top:3px; padding-left:24px;">${escapeHtml(d.notes)}</div>
+          ${buildRouteElevationSvg(d.pts)}
           <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; padding-left:24px;">
             <button class="secondary" onclick="downloadPlanDayGpx('${escapeHtml(d.id)}')" style="padding:5px 10px; font-size:12px; color:var(--green);">GPX &#11015;</button>
             <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'strava')" style="padding:5px 10px; font-size:12px; color:#fc4c02;">${hasStrava ? "Strava Route" : "Strava"} &#8599;</button>
@@ -1310,7 +1342,6 @@ function renderMallorcaPlanCard() {
     </div>` : ""}
   </div>`;
 }
-
 function parseIsoDateParts(dateStr) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || "").trim());
   if (!m) return null;
