@@ -2607,6 +2607,7 @@ async function syncAll(forceBrief = false) {
     }
 
     renderDashboard();
+    fetchAndRenderWeather(forceBrief);
     if (statusEl) statusEl.textContent = `Synced ${formatUkDate(newestStr)}`;
     await runGemini(forceBrief);
     await generatePostRideDebrief(false);
