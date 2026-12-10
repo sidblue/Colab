@@ -418,6 +418,18 @@
               <div class="kpi-label">14-Day Telemetry Trends</div>
               <div id="chartReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
             </div>
+            <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div class="kpi-label">Daily Training Load (14d)</div>
+              <div id="dailyLoadReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
+            </div>
+            <canvas id="dailyLoadCanvas" style="width:100%; height:170px; display:block;"></canvas>
+            <div class="legend">
+              <span><i class="dot" style="background:var(--accent);"></i>Steady (&lt;75)</span>
+              <span><i class="dot" style="background:var(--amber);"></i>Solid (75–119)</span>
+              <span><i class="dot" style="background:var(--pink);"></i>Big Day (120+)</span>
+            </div>
+          </div>
             <div class="tab-bar" style="margin-bottom:10px;">
               <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Load</button>
               <button id="tabSleep" class="tab-btn" onclick="setChartMode('sleep')">Sleep</button>
