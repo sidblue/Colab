@@ -5,6 +5,16 @@ if ("serviceWorker" in navigator) {
     .catch(() => {});
 }
 
+const PAGE_META = [
+  { index: 0, id: "page-overview",  key: "overview",  label: "Overview" },
+  { index: 1, id: "page-charts",    key: "charts",    label: "Charts" },
+  { index: 2, id: "page-goals",     key: "goals",     label: "Goals" },
+  { index: 3, id: "page-coach",     key: "coach",     label: "Coach" },
+  { index: 4, id: "page-workouts",  key: "workouts",  label: "Workouts" },
+  { index: 5, id: "page-rides",     key: "rides",     label: "Rides" }
+];
+
+let activePage = 0;
 let cachedWellness = [];
 let cachedRides = [];
 let cachedPdc = null;
@@ -25,6 +35,8 @@ let showMallorcaPlan = true;
 let showNutritionPlan = true;
 let showRecentRides = true;
 let nutritionDayMode = "baseline"; // "baseline" | "hard"
+let mallorcaWeatherCache = null;
+let mallorcaWeatherError = "";
 
 const WEIGHT_PLAN = {
   startDate: "2026-12-07",
@@ -213,6 +225,111 @@ const MALLORCA_5DAY_PLAN = [
   }
 ];
 
+function findPagerContainer() {
+  return (
+    document.getElementById("pagePager") ||
+    document.getElementById("pagesContainer") ||
+    document.querySelector("[data-pager]") ||
+    null
+  );
+}
+
+function syncSixTabUi(pageIdx) {
+  const clamped = Math.max(0, Math.min(PAGE_META.length - 1, Number(pageIdx) || 0));
+  activePage = clamped;
+
+  PAGE_META.forEach((meta, idx) => {
+    const isActive = idx === clamped;
+    const el = document.getElementById(meta.id);
+    if (el) {
+      el.classList.toggle("active", isActive);
+      el.setAttribute("aria-selected", String(isActive));
+    }
+
+    document.querySelectorAll(`[data-page="${idx}"], [data-nav-page="${idx}"], #navPage${idx}, #pageDot${idx}, #tabPage${idx}`).forEach(btn => {
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-current", isActive ? "page" : "false");
+    });
+  });
+
+  if (clamped === 0) {
+    renderOverviewSnapshots();
+  } else if (clamped === 1) {
+    requestAnimationFrame(() => {
+      drawTrendChart();
+      if (typeof drawPdcChart === "function") drawPdcChart();
+    });
+  } else if (clamped === 2) {
+    renderMallorcaPlanCard();
+    renderNutritionPlanCard();
+  } else if (clamped === 3) {
+    requestAnimationFrame(() => {
+      if (activeClimbPlot) drawClimbCanvas(activeClimbPlot.splits, activeClimbPlot.alt);
+    });
+  } else if (clamped === 4) {
+    renderWorkoutsPageExtras();
+  } else if (clamped === 5) {
+    renderRidesSummary();
+    if (cachedRides[0]) renderLastRidePowerZones(cachedRides[0], false);
+  }
+}
+
+function goToPage(pageIdx, opts = {}) {
+  const clamped = Math.max(0, Math.min(PAGE_META.length - 1, Number(pageIdx) || 0));
+  const shouldScroll = opts.scroll !== false;
+  const shouldSync = opts.sync !== false;
+
+  if (shouldSync) {
+    syncSixTabUi(clamped);
+  } else {
+    activePage = clamped;
+  }
+
+  if (shouldScroll) {
+    const pager = findPagerContainer();
+    const targetEl = document.getElementById(PAGE_META[clamped].id);
+    if (pager && pager.scrollWidth > pager.clientWidth) {
+      pager.scrollTo({
+        left: clamped * pager.clientWidth,
+        behavior: opts.instant ? "auto" : "smooth"
+      });
+    } else if (targetEl && typeof targetEl.scrollIntoView === "function") {
+      targetEl.scrollIntoView({ behavior: opts.instant ? "auto" : "smooth", block: "nearest", inline: "start" });
+    }
+  }
+}
+
+function bindSixTabNavigation() {
+  const pager = findPagerContainer();
+  if (pager && !pager.dataset.sixTabBound) {
+    pager.dataset.sixTabBound = "1";
+    let scrollTimer = null;
+    pager.addEventListener("scroll", () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        const width = pager.clientWidth || 1;
+        const idx = Math.max(0, Math.min(PAGE_META.length - 1, Math.round(pager.scrollLeft / width)));
+        if (idx !== activePage) {
+          syncSixTabUi(idx);
+        }
+      }, 60);
+    }, { passive: true });
+  }
+
+  document.querySelectorAll("[data-page], [data-nav-page]").forEach(el => {
+    if (el.dataset.sixTabClickBound) return;
+    el.dataset.sixTabClickBound = "1";
+    const raw = el.getAttribute("data-page") ?? el.getAttribute("data-nav-page");
+    const targetIdx = Number(raw);
+    if (Number.isInteger(targetIdx) && targetIdx >= 0 && targetIdx < PAGE_META.length) {
+      el.addEventListener("click", e => {
+        if (el.tagName === "A") e.preventDefault();
+        goToPage(targetIdx);
+      });
+    }
+  });
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -366,9 +483,45 @@ function renderRidesSummary() {
   `;
 }
 
+function buildWeatherBannerHtml(compact = false) {
+  const curW = mallorcaWeatherCache?.current;
+  const dailyW = mallorcaWeatherCache?.daily;
+
+  if (curW) {
+    const rainNow = (Number(curW.rain) || 0) + (Number(curW.showers) || 0);
+    const todayMax = dailyW?.temperature_2m_max?.[0];
+    const todayMin = dailyW?.temperature_2m_min?.[0];
+    const rainProb = dailyW?.precipitation_probability_max?.[0];
+    const hiLo = todayMax != null && todayMin != null ? ` (${Math.round(todayMin)}–${Math.round(todayMax)}&deg;C)` : "";
+    const rainTxt = rainNow > 0
+      ? ` &bull; Rain ${rainNow.toFixed(1)}mm`
+      : (rainProb != null ? ` &bull; Rain ${rainProb}%` : "");
+
+    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:${compact ? "9px 11px" : "8px 11px"}; margin-bottom:${compact ? "0" : "10px"}; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div style="font-size:13px; color:var(--text);">
+        <strong>Port d'Alcúdia:</strong> ${Math.round(curW.temperature_2m)}&deg;C${hiLo} &bull; Wind ${Math.round(curW.wind_speed_10m)} km/h ${compassFromDeg(curW.wind_direction_10m)}${rainTxt}
+      </div>
+      <button class="secondary" onclick="event.stopPropagation(); fetchMallorcaWeather(true)" style="padding:4px 9px; font-size:11px;">Refresh Wx</button>
+    </div>`;
+  }
+
+  if (mallorcaWeatherError) {
+    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px 11px; margin-bottom:${compact ? "0" : "10px"}; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <div class="sub" style="color:var(--amber);">Weather unavailable (${escapeHtml(mallorcaWeatherError)})</div>
+      <button class="secondary" onclick="event.stopPropagation(); fetchMallorcaWeather(true)" style="padding:4px 9px; font-size:11px;">Retry</button>
+    </div>`;
+  }
+
+  return `<div class="sub" style="margin-bottom:${compact ? "0" : "8px"};">Loading Port d'Alcúdia weather...</div>`;
+}
+
 function renderOverviewSnapshots() {
   const host = document.getElementById("overviewSnapshotCards");
   if (!host) return;
+
+  if (!mallorcaWeatherCache && !mallorcaWeatherError) {
+    fetchMallorcaWeather(false);
+  }
 
   const latest = cachedWellness[cachedWellness.length - 1] || {};
   const todayStr = formatLocalIsoDate();
@@ -471,6 +624,16 @@ function renderOverviewSnapshots() {
     </div>
   `;
 
+  const weatherCardHtml = `
+    <div class="card" onclick="goToPage(2)" style="cursor:pointer;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="kpi-label">Mallorca Route Weather</div>
+        <span class="sub" style="color:var(--accent); font-weight:600;">5-Day Plan &rarr;</span>
+      </div>
+      ${buildWeatherBannerHtml(true)}
+    </div>
+  `;
+
   const recent7 = cachedWellness.slice(-7);
   const avgOf = field => {
     const vals = recent7.map(w => w[field]).filter(v => v != null && Number.isFinite(Number(v)));
@@ -515,6 +678,7 @@ function renderOverviewSnapshots() {
 
     ${rideHtml}
     ${weekSummaryHtml}
+    ${weatherCardHtml}
   `;
 }
 
@@ -1121,145 +1285,9 @@ function simulatePlanDayClimb(km, elevM) {
   } else if (typeof renderClimbSimulator === "function") {
     renderClimbSimulator();
   }
-  if (typeof goToPage === "function") goToPage(2);
+  goToPage(2);
   document.getElementById("climbSimCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-let mallorcaWeatherCache = null;
-
-function compassFromDeg(deg) {
-  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return dirs[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
-}
-
-function getRouteOutboundBearing(pts) {
-  if (!Array.isArray(pts) || pts.length < 2) return 0;
-  const start = pts[0];
-  let farthest = pts[1];
-  let maxDistSq = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const dLat = pts[i].lat - start.lat;
-    const dLon = (pts[i].lon - start.lon) * Math.cos((start.lat * Math.PI) / 180);
-    const distSq = dLat * dLat + dLon * dLon;
-    if (distSq > maxDistSq) {
-      maxDistSq = distSq;
-      farthest = pts[i];
-    }
-  }
-  const y = Math.sin(((farthest.lon - start.lon) * Math.PI) / 180) * Math.cos((farthest.lat * Math.PI) / 180);
-  const x =
-    Math.cos((start.lat * Math.PI) / 180) * Math.sin((farthest.lat * Math.PI) / 180) -
-    Math.sin((start.lat * Math.PI) / 180) *
-      Math.cos((farthest.lat * Math.PI) / 180) *
-      Math.cos(((farthest.lon - start.lon) * Math.PI) / 180);
-  return (((Math.atan2(y, x) * 180) / Math.PI) + 360) % 360;
-}
-
-function analyzeRouteWindSplit(pts, windFromDeg, windKmh) {
-  if (windFromDeg == null || windKmh == null) return null;
-  const outboundBearing = getRouteOutboundBearing(pts);
-  // windFromDeg is where wind blows FROM; headwind aligns with outboundBearing
-  const diff = Math.abs((((windFromDeg - outboundBearing) + 540) % 360) - 180);
-  if (windKmh < 10) {
-    return { label: `Light ${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)}`, color: "var(--green)" };
-  }
-  if (diff <= 50) {
-    return {
-      label: `Headwind out / Tailwind back (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
-      color: "var(--amber)"
-    };
-  }
-  if (diff >= 130) {
-    return {
-      label: `Tailwind out / Headwind back (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
-      color: "var(--red)"
-    };
-  }
-  return {
-    label: `Crosswind (${Math.round(windKmh)} km/h ${compassFromDeg(windFromDeg)})`,
-    color: "var(--accent)"
-  };
-}
-
-function buildRouteElevationSvg(pts) {
-  if (!Array.isArray(pts) || pts.length < 2) return "";
-  const eles = pts.map(p => Number(p.ele) || 0);
-  const minE = Math.min(...eles);
-  const maxE = Math.max(...eles);
-  const span = Math.max(20, maxE - minE);
-  const W = 280;
-  const H = 38;
-  const padY = 4;
-
-  const coords = eles.map((e, i) => {
-    const x = (i / (eles.length - 1)) * W;
-    const y = H - padY - ((e - minE) / span) * (H - padY * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-
-  const linePts = coords.join(" ");
-  const areaPts = `0,${H} ${linePts} ${W},${H}`;
-
-  return `
-    <div style="margin-top:8px; padding-left:24px;">
-      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:2px;">
-        <span>Elevation Profile</span>
-        <span>${Math.round(minE)}m &rarr; <strong style="color:var(--text);">${Math.round(maxE)}m</strong></span>
-      </div>
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%; height:34px; display:block; background:#090e1a; border:1px solid var(--border); border-radius:6px;">
-        <polygon points="${areaPts}" fill="rgba(56,189,248,0.18)" />
-        <polyline points="${linePts}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" />
-      </svg>
-    </div>
-  `;
-}
-
-async function fetchMallorcaWeather(forceRefresh = false) {
-  if (!forceRefresh && mallorcaWeatherCache && Date.now() - mallorcaWeatherCache.fetchedAt < 3600 * 1000) {
-    return mallorcaWeatherCache;
-  }
-  try {
-    const savedRaw = localStorage.getItem("icu_mallorca_weather");
-    if (!forceRefresh && savedRaw) {
-      const parsed = JSON.parse(savedRaw);
-      if (parsed && Date.now() - parsed.fetchedAt < 3600 * 1000) {
-        mallorcaWeatherCache = parsed;
-        return parsed;
-      }
-    }
-  } catch (_) {}
-
-  try {
-    const url =
-      "https://api.open-meteo.com/v1/forecast?latitude=39.8407&longitude=3.1286" +
-      "&current=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation" +
-      "&daily=temperature_2m_max,wind_speed_10m_max,wind_direction_10m_dominant,precipitation_probability_max" +
-      "&forecast_days=5&timezone=Europe%2FMadrid";
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("Weather HTTP " + res.status);
-    const data = await res.json();
-    const payload = {
-      fetchedAt: Date.now(),
-      current: data.current || null,
-      daily: data.daily || null
-    };
-    mallorcaWeatherCache = payload;
-    localStorage.setItem("icu_mallorca_weather", JSON.stringify(payload));
-    renderMallorcaPlanCard();
-    return payload;
-  } catch (_) {
-    return mallorcaWeatherCache;
-  }
-}
-function renderMallorcaPlanCard() {
-  const host = document.getElementById("mallorcaPlanCard");
-  if (!host) return;
-  const doneMap = getCompletedPlanDays();
-  const hiddenMap = getHiddenPlanDays();
-  const komootUrls = getSavedRouteUrls("komoot");
-  const stravaUrls = getSavedRouteUrls("strava");
-
-let mallorcaWeatherCache = null;
-let mallorcaWeatherError = "";
 
 function compassFromDeg(deg) {
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -1391,37 +1419,92 @@ async function fetchMallorcaWeather(forceRefresh = false) {
   }
 }
 
-function buildWeatherBannerHtml(compact = false) {
+function renderMallorcaPlanCard() {
+  const host = document.getElementById("mallorcaPlanCard");
+  if (!host) return;
+  const doneMap = getCompletedPlanDays();
+  const hiddenMap = getHiddenPlanDays();
+  const komootUrls = getSavedRouteUrls("komoot");
+  const stravaUrls = getSavedRouteUrls("strava");
+
+  if (!mallorcaWeatherCache && !mallorcaWeatherError) {
+    fetchMallorcaWeather(false);
+  }
+
+  const visibleDays = MALLORCA_5DAY_PLAN.filter(d => !hiddenMap[d.id]);
+  const hiddenCount = MALLORCA_5DAY_PLAN.length - visibleDays.length;
+  const completedCount = MALLORCA_5DAY_PLAN.filter(d => !!doneMap[d.id]).length;
+  const totalKm = visibleDays.reduce((s, d) => s + d.km, 0);
+  const totalElev = visibleDays.reduce((s, d) => s + d.elevM, 0);
+
   const curW = mallorcaWeatherCache?.current;
   const dailyW = mallorcaWeatherCache?.daily;
+  const weatherBannerHtml = buildWeatherBannerHtml(false);
 
-  if (curW) {
-    const rainNow = (Number(curW.rain) || 0) + (Number(curW.showers) || 0);
-    const todayMax = dailyW?.temperature_2m_max?.[0];
-    const todayMin = dailyW?.temperature_2m_min?.[0];
-    const rainProb = dailyW?.precipitation_probability_max?.[0];
-    const hiLo = todayMax != null && todayMin != null ? ` (${Math.round(todayMin)}–${Math.round(todayMax)}&deg;C)` : "";
-    const rainTxt = rainNow > 0
-      ? ` &bull; Rain ${rainNow.toFixed(1)}mm`
-      : (rainProb != null ? ` &bull; Rain ${rainProb}%` : "");
-
-    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:${compact ? "9px 11px" : "8px 11px"}; margin-bottom:${compact ? "0" : "10px"}; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-      <div style="font-size:13px; color:var(--text);">
-        <strong>Port d'Alcúdia:</strong> ${Math.round(curW.temperature_2m)}&deg;C${hiLo} &bull; Wind ${Math.round(curW.wind_speed_10m)} km/h ${compassFromDeg(curW.wind_direction_10m)}${rainTxt}
+  host.innerHTML = `<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:${showMallorcaPlan ? "10px" : "0"};">
+      <div>
+        <div class="kpi-label">Mallorca 5-Day Sub-80 km Plan</div>
+        <div style="font-size:15px; font-weight:700; color:var(--text); margin-top:3px;">
+          Port d'Alcúdia Loop &bull; ${completedCount}/${MALLORCA_5DAY_PLAN.length} done &bull; ${Math.round(totalKm)} km &bull; ${totalElev.toLocaleString()}m
+        </div>
       </div>
-      <button class="secondary" onclick="event.stopPropagation(); fetchMallorcaWeather(true)" style="padding:4px 9px; font-size:11px;">Refresh Wx</button>
-    </div>`;
-  }
+      <div style="display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+        ${hiddenCount > 0 ? `<button class="secondary" onclick="unhideAllPlanDays()" style="padding:6px 10px; font-size:12px; color:var(--amber);">Show Hidden (${hiddenCount})</button>` : ""}
+        <a href="https://www.strava.com/athlete/routes" target="_blank" rel="noopener" style="background:#0f172a; border:1px solid var(--border); color:#fc4c02; border-radius:8px; padding:6px 9px; font-size:12px; font-weight:700; text-decoration:none;">Strava &#8599;</a>
+        <a href="https://www.komoot.com/guide/1541055/road-cycling-routes-around-alcudia" target="_blank" rel="noopener" style="background:#0f172a; border:1px solid var(--border); color:var(--accent); border-radius:8px; padding:6px 9px; font-size:12px; font-weight:700; text-decoration:none;">Komoot &#8599;</a>
+        <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:6px 10px; font-size:13px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
+      </div>
+    </div>
+    ${showMallorcaPlan ? weatherBannerHtml : ""}
+    <div id="mallorcaPlanToast" class="sub" style="color:var(--green); margin-bottom:${showMallorcaPlan ? "8px" : "0"};"></div>
+    ${showMallorcaPlan ? `<div style="display:grid; gap:8px;">
+      ${visibleDays.length ? visibleDays.map(d => {
+        const isDone = !!doneMap[d.id];
+        const hasKomoot = !!komootUrls[d.id];
+        const hasStrava = !!stravaUrls[d.id];
 
-  if (mallorcaWeatherError) {
-    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px 11px; margin-bottom:${compact ? "0" : "10px"}; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-      <div class="sub" style="color:var(--amber);">Weather unavailable (${escapeHtml(mallorcaWeatherError)})</div>
-      <button class="secondary" onclick="event.stopPropagation(); fetchMallorcaWeather(true)" style="padding:4px 9px; font-size:11px;">Retry</button>
-    </div>`;
-  }
+        const dayIdx = MALLORCA_5DAY_PLAN.findIndex(item => item.id === d.id);
+        const dayMaxTemp = dailyW?.temperature_2m_max?.[dayIdx];
+        const dayWindSpd = dailyW?.wind_speed_10m_max?.[dayIdx] ?? curW?.wind_speed_10m;
+        const dayWindDir = dailyW?.wind_direction_10m_dominant?.[dayIdx] ?? curW?.wind_direction_10m;
+        const dayRainProb = dailyW?.precipitation_probability_max?.[dayIdx];
+        const windSplit = analyzeRouteWindSplit(d.pts, dayWindDir, dayWindSpd);
 
-  return `<div class="sub" style="margin-bottom:${compact ? "0" : "8px"};">Loading Port d'Alcúdia weather...</div>`;
+        const weatherLine = windSplit
+          ? `<div class="sub" style="margin-top:4px; padding-left:24px; color:${windSplit.color}; font-weight:600;">
+              ${dayMaxTemp != null ? `${Math.round(dayMaxTemp)}&deg;C &bull; ` : ""}${escapeHtml(windSplit.label)}${dayRainProb != null ? ` &bull; Rain ${dayRainProb}%` : ""}
+            </div>`
+          : "";
+
+        return `<div style="background:#0f172a; border:1px solid ${isDone ? "var(--green)" : "var(--border)"}; border-radius:9px; padding:10px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <label style="display:flex; align-items:flex-start; gap:8px; margin:0; cursor:pointer; color:var(--text); font-size:14px; font-weight:700;">
+              <input type="checkbox" ${isDone ? "checked" : ""} onchange="togglePlanDayComplete('${escapeHtml(d.id)}')" style="width:auto; margin:3px 0 0 0;" />
+              <span style="${isDone ? "text-decoration:line-through; opacity:0.65;" : ""}">${escapeHtml(d.dayLabel)}: ${escapeHtml(d.title)}</span>
+            </label>
+            <div style="display:flex; gap:5px; flex-shrink:0;">
+              <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:5px 9px; font-size:12px;">Sim</button>
+              <button class="secondary" onclick="togglePlanDayHidden('${escapeHtml(d.id)}')" style="padding:5px 9px; font-size:12px; color:var(--muted);">Hide</button>
+            </div>
+          </div>
+          <div class="sub" style="margin-top:4px; padding-left:24px;">${escapeHtml(d.route)}</div>
+          <div class="sub" style="margin-top:3px; padding-left:24px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${escapeHtml(d.zone)}</div>
+          ${weatherLine}
+          <div class="sub" style="margin-top:3px; padding-left:24px;">${escapeHtml(d.notes)}</div>
+          ${buildRouteElevationSvg(d.pts)}
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; padding-left:24px;">
+            <button class="secondary" onclick="downloadPlanDayGpx('${escapeHtml(d.id)}')" style="padding:5px 10px; font-size:12px; color:var(--green);">GPX &#11015;</button>
+            <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'strava')" style="padding:5px 10px; font-size:12px; color:#fc4c02;">${hasStrava ? "Strava Route" : "Strava"} &#8599;</button>
+            <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'komoot')" style="padding:5px 10px; font-size:12px; color:var(--accent);">${hasKomoot ? "Komoot Tour" : "Komoot"} &#8599;</button>
+            <button class="secondary" onclick="saveDayRouteUrls('${escapeHtml(d.id)}')" style="padding:5px 10px; font-size:12px;">Save URLs</button>
+          </div>
+        </div>`;
+      }).join("") : `<div class="sub" style="padding:6px 2px;">All day tiles hidden. Tap <strong>Show Hidden (${hiddenCount})</strong> above to restore them.</div>`}
+    </div>` : ""}
+  </div>`;
 }
+
 function parseIsoDateParts(dateStr) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || "").trim());
   if (!m) return null;
@@ -2366,7 +2449,7 @@ function applyChatWorkoutToBuilder(msgIdx) {
   }
   if (dateEl?.value) checkWorkoutDateConflict(dateEl.value);
 
-  if (typeof goToPage === "function") goToPage(4);
+  goToPage(4);
   editor?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -2488,7 +2571,7 @@ async function analyzeLatestClimb(rideIdx) {
   activeClimbRideIdx = rideIdx != null ? rideIdx : 0;
   activeClimbIdx = 0;
   switchCoachTab("climb");
-  if (typeof goToPage === "function") goToPage(3);
+  goToPage(3);
   const target = cachedRides[activeClimbRideIdx];
   const icuKey = localStorage.getItem("icu_key");
   const outEl = document.getElementById("climbOutput");
@@ -2549,7 +2632,8 @@ async function syncAll(forceBrief = false) {
       fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/wellness?oldest=${oldest14Str}&newest=${newestStr}`, { headers }),
       fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/activities?oldest=${oldest7Str}&newest=${newestStr}`, { headers }),
       typeof fetchPowerCurves === "function" ? fetchPowerCurves(athleteId, headers) : Promise.resolve(null),
-      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events?oldest=${oldest7Str}&newest=${goalDate}`, { headers })
+      fetch(`https://intervals.icu/api/v1/athlete/${athleteId}/events?oldest=${oldest7Str}&newest=${goalDate}`, { headers }),
+      fetchMallorcaWeather(forceBrief)
     ]);
     if (!wRes.ok) throw new Error("Wellness HTTP " + wRes.status);
     if (!aRes.ok) throw new Error("Activities HTTP " + aRes.status);
@@ -3203,11 +3287,16 @@ function hydrateCachedData() {
     const c = localStorage.getItem("icu_cached_climb");
     const s = localStorage.getItem("icu_last_sync");
     const chatHist = localStorage.getItem("icu_coach_chat_history");
+    const wx = localStorage.getItem("icu_mallorca_weather");
     if (w) cachedWellness = JSON.parse(w);
     if (r) cachedRides = JSON.parse(r);
     if (p) cachedPdc = JSON.parse(p);
     if (fe) cachedFutureEvents = JSON.parse(fe);
     if (chatHist) coachChatHistory = JSON.parse(chatHist);
+    if (wx) {
+      const parsedWx = JSON.parse(wx);
+      if (parsedWx?.current) mallorcaWeatherCache = parsedWx;
+    }
     if (cachedWellness.length || cachedRides.length) {
       selectedIndex = cachedWellness.length ? cachedWellness.length - 1 : null;
       renderDashboard();
@@ -3236,6 +3325,9 @@ function hydrateCachedData() {
 }
 
 function initApp() {
+  bindSixTabNavigation();
+  syncSixTabUi(activePage);
+
   const athleteEl = document.getElementById("athleteIdInput");
   const icuEl = document.getElementById("icuKeyInput");
   const gemEl = document.getElementById("geminiKeyInput");
@@ -3243,6 +3335,7 @@ function initApp() {
   if (icuEl) icuEl.value = localStorage.getItem("icu_key") || "";
   if (gemEl) gemEl.value = localStorage.getItem("gemini_key") || "";
   hydrateCachedData();
+  fetchMallorcaWeather(false);
   renderMallorcaPlanCard();
   renderNutritionPlanCard();
   renderWorkoutsPageExtras();
