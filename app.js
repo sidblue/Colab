@@ -578,6 +578,7 @@ function renderWeatherHtml(host, data, locLabel) {
   `;
 }
 function renderOverviewSnapshots() {
+  fetchAndRenderWeather(false);
   const host = document.getElementById("overviewSnapshotCards");
   if (!host) return;
 
