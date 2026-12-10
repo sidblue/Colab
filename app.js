@@ -405,15 +405,15 @@ function renderOverviewSnapshots() {
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))[0] || null;
 
   const nextEvHtml = nextEv
-    ? `<div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+    ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div>
-          <div class="kpi-label">Next Scheduled</div>
+          <div class="kpi-label">Next Session</div>
           <div style="font-size:12px; font-weight:700; color:var(--text);">${escapeHtml(nextEv.name)}</div>
           <div class="sub">${escapeHtml(formatUkLongDate(nextEv.date))}${nextEv.load != null ? ` &bull; Load ${escapeHtml(nextEv.load)}` : ""}</div>
         </div>
         <button class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="goToPage(4)">Workouts &rarr;</button>
       </div>`
-    : `<div style="margin-top:6px; padding-top:6px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+    : `<div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div class="sub">No upcoming workout scheduled on Intervals.icu.</div>
         <button class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="goToPage(4)">Build &rarr;</button>
       </div>`;
@@ -425,6 +425,11 @@ function renderOverviewSnapshots() {
   const curKg = latestW ? Number(latestW.val) : null;
   const targetKgToday = getTargetWeightForDate(todayStr);
   const deltaGoal = curKg != null ? (curKg - WEIGHT_PLAN.goalKg).toFixed(1) : null;
+
+  const totalToLose = Math.max(0.1, WEIGHT_PLAN.startKg - WEIGHT_PLAN.goalKg);
+  const lostSoFar = curKg != null ? (WEIGHT_PLAN.startKg - curKg) : 0;
+  const progressPct = Math.max(0, Math.min(100, Math.round((lostSoFar / totalToLose) * 100)));
+
   const p4Obj = Array.isArray(cachedPdc) ? cachedPdc.find(d => d.sec === 240) : null;
   const peak4m = p4Obj?.w42 || p4Obj?.wAll || null;
   const wkg4m = (peak4m && curKg) ? (peak4m / curKg).toFixed(2) : null;
@@ -432,13 +437,13 @@ function renderOverviewSnapshots() {
   const lastRide = cachedRides[0] || null;
   const rideHtml = lastRide
     ? `<div class="card" onclick="goToPage(5)" style="cursor:pointer;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
           <div class="kpi-label">Latest Ride</div>
-          <span class="sub">${escapeHtml(formatUkDate(lastRide.date))} &bull; Rides &rarr;</span>
+          <span class="sub" style="color:var(--accent); font-weight:600;">${escapeHtml(formatUkDate(lastRide.date))} &rarr;</span>
         </div>
         <div style="font-size:13px; font-weight:700; color:var(--text);">${escapeHtml(lastRide.name)}</div>
-        <div class="sub" style="margin-top:2px; color:var(--accent); font-weight:600;">
-          ${escapeHtml(lastRide.km)} km &bull; ${escapeHtml(lastRide.min)} min &bull; ${escapeHtml(lastRide.elevM)}m${lastRide.np ? ` &bull; ${escapeHtml(lastRide.np)}W NP` : ""}${lastRide.load ? ` &bull; Load ${escapeHtml(lastRide.load)}` : ""}
+        <div class="sub" style="margin-top:3px; color:var(--text);">
+          <strong style="color:var(--accent);">${escapeHtml(lastRide.km)} km</strong> &bull; ${escapeHtml(lastRide.min)} min &bull; ${escapeHtml(lastRide.elevM)}m${lastRide.np ? ` &bull; ${escapeHtml(lastRide.np)}W NP` : ""}${lastRide.load ? ` &bull; Load ${escapeHtml(lastRide.load)}` : ""}
         </div>
       </div>`
     : "";
@@ -446,7 +451,7 @@ function renderOverviewSnapshots() {
   host.innerHTML = `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <div class="kpi-label">Today's Readiness</div>
+        <div class="kpi-label">Today</div>
         <button class="secondary" style="padding:3px 8px; font-size:10px;" onclick="goToPage(3)">AI Brief &rarr;</button>
       </div>
       <div style="font-size:13px; font-weight:700; color:${readinessColor};">${escapeHtml(readinessHeadline)}</div>
@@ -456,12 +461,12 @@ function renderOverviewSnapshots() {
 
     <div class="card" onclick="goToPage(2)" style="cursor:pointer;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div class="kpi-label">Mallorca Goal Track (26 Apr 2027)</div>
-        <span class="sub" style="color:var(--accent); font-weight:700;">${daysLeft} days to go</span>
+        <div class="kpi-label">Mallorca Goal (26 Apr 2027)</div>
+        <span class="sub" style="color:var(--accent); font-weight:700;">${daysLeft} days left</span>
       </div>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center;">
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
-          <div class="kpi-label">Current / Plan</div>
+          <div class="kpi-label">Now / Plan</div>
           <div style="font-size:12px; font-weight:700; color:var(--amber); margin-top:2px;">${curKg != null ? curKg.toFixed(1) : "--"} / ${targetKgToday.toFixed(1)}kg</div>
         </div>
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
@@ -472,6 +477,9 @@ function renderOverviewSnapshots() {
           <div class="kpi-label">4m Climb W/kg</div>
           <div style="font-size:12px; font-weight:700; color:var(--accent); margin-top:2px;">${wkg4m ? wkg4m + " W/kg" : (peak4m ? peak4m + "W" : "--")}</div>
         </div>
+      </div>
+      <div class="goal-track-bar" title="${progressPct}% of weight goal">
+        <div class="goal-track-fill" style="width:${progressPct}%;"></div>
       </div>
     </div>
 
