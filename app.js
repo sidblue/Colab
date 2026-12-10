@@ -295,22 +295,22 @@ function renderWorkoutsPageExtras() {
     ].filter(Boolean).join(" • ");
 
     readinessEl.innerHTML = `
-      <div style="color:${badgeColor}; font-weight:600; margin-bottom:6px;">${escapeHtml(advice)}</div>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center;">
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+      <div style="color:${badgeColor}; font-weight:600; font-size:14px; margin-bottom:8px;">${escapeHtml(advice)}</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px;">
           <div class="kpi-label">Z2 Endurance</div>
-          <div style="font-size:12px; font-weight:700; color:var(--accent); margin-top:2px;">${z2}</div>
+          <div style="font-size:14px; font-weight:700; color:var(--accent); margin-top:3px;">${z2}</div>
         </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px;">
           <div class="kpi-label">Sweet Spot</div>
-          <div style="font-size:12px; font-weight:700; color:var(--green); margin-top:2px;">${ss}</div>
+          <div style="font-size:14px; font-weight:700; color:var(--green); margin-top:3px;">${ss}</div>
         </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px;">
           <div class="kpi-label">4m VO2 Climb</div>
-          <div style="font-size:12px; font-weight:700; color:var(--amber); margin-top:2px;">${vo2}</div>
+          <div style="font-size:14px; font-weight:700; color:var(--amber); margin-top:3px;">${vo2}</div>
         </div>
       </div>
-      ${metaBits ? `<div class="sub" style="margin-top:6px;">Recovery snapshot: ${escapeHtml(metaBits)}</div>` : ""}
+      ${metaBits ? `<div class="sub" style="margin-top:8px;">Recovery snapshot: ${escapeHtml(metaBits)}</div>` : ""}
     `;
   }
 
@@ -332,7 +332,7 @@ function renderWorkoutsPageExtras() {
             <div style="font-weight:600; color:var(--text);">${escapeHtml(ev.name || "Planned Workout")}</div>
             <div class="sub">${escapeHtml(formatUkLongDate(ev.date))} &bull; ${escapeHtml(ev.type || "Ride")}${ev.load != null ? ` &bull; Load ${escapeHtml(ev.load)}` : ""}</div>
           </div>
-          <button class="secondary" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--border); flex-shrink:0;" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(ev.date)}', true, '${escapeHtml(ev.name || "")}')">Delete</button>
+          <button class="secondary" style="padding:6px 10px; font-size:12px; color:var(--red); border-color:var(--border); flex-shrink:0;" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(ev.date)}', true, '${escapeHtml(ev.name || "")}')">Delete</button>
         </div>`;
       }).join("");
     }
@@ -351,17 +351,17 @@ function renderRidesSummary() {
 
   if (badge) badge.textContent = `${cachedRides.length} ride${cachedRides.length === 1 ? "" : "s"} • Load ${Math.round(totalLoad)}`;
   grid.innerHTML = `
-    <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px;">
       <div class="kpi-label">Distance</div>
-      <div style="font-size:16px; font-weight:800; color:var(--accent); margin-top:2px;">${totalKm.toFixed(1)} km</div>
+      <div style="font-size:18px; font-weight:800; color:var(--accent); margin-top:3px;">${totalKm.toFixed(1)} km</div>
     </div>
-    <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px;">
       <div class="kpi-label">Time</div>
-      <div style="font-size:16px; font-weight:800; color:var(--green); margin-top:2px;">${formatDurationShort(totalMin * 60)}</div>
+      <div style="font-size:18px; font-weight:800; color:var(--green); margin-top:3px;">${formatDurationShort(totalMin * 60)}</div>
     </div>
-    <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px;">
       <div class="kpi-label">Climbing</div>
-      <div style="font-size:16px; font-weight:800; color:var(--amber); margin-top:2px;">${Math.round(totalElev)} m</div>
+      <div style="font-size:18px; font-weight:800; color:var(--amber); margin-top:3px;">${Math.round(totalElev)} m</div>
     </div>
   `;
 }
@@ -405,28 +405,28 @@ function renderOverviewSnapshots() {
     .sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")))[0] || null;
 
   const nextEvHtml = nextEv
-    ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+    ? `<div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div>
           <div class="kpi-label">Next Session</div>
-          <div style="font-size:12px; font-weight:700; color:var(--text);">${escapeHtml(nextEv.name)}</div>
+          <div style="font-size:14px; font-weight:700; color:var(--text); margin-top:2px;">${escapeHtml(nextEv.name)}</div>
           <div class="sub">${escapeHtml(formatUkLongDate(nextEv.date))}${nextEv.load != null ? ` &bull; Load ${escapeHtml(nextEv.load)}` : ""}</div>
         </div>
-        <button class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="goToPage(4)">Workouts &rarr;</button>
+        <button class="secondary" style="padding:6px 11px; font-size:12px; flex-shrink:0;" onclick="goToPage(4)">Workouts &rarr;</button>
       </div>`
-    : `<div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
+    : `<div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:8px;">
         <div class="sub">No upcoming workout scheduled on Intervals.icu.</div>
-        <button class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0;" onclick="goToPage(4)">Build &rarr;</button>
+        <button class="secondary" style="padding:6px 11px; font-size:12px; flex-shrink:0;" onclick="goToPage(4)">Build &rarr;</button>
       </div>`;
 
   const lastRide = cachedRides[0] || null;
   const rideHtml = lastRide
     ? `<div class="card" onclick="goToPage(5)" style="cursor:pointer;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
           <div class="kpi-label">Latest Ride</div>
           <span class="sub" style="color:var(--accent); font-weight:600;">${escapeHtml(formatUkDate(lastRide.date))} &rarr;</span>
         </div>
-        <div style="font-size:13px; font-weight:700; color:var(--text);">${escapeHtml(lastRide.name)}</div>
-        <div class="sub" style="margin-top:3px; color:var(--text);">
+        <div style="font-size:15px; font-weight:700; color:var(--text);">${escapeHtml(lastRide.name)}</div>
+        <div class="sub" style="margin-top:4px; color:var(--text);">
           <strong style="color:var(--accent);">${escapeHtml(lastRide.km)} km</strong> &bull; ${escapeHtml(lastRide.min)} min &bull; ${escapeHtml(lastRide.elevM)}m${lastRide.np ? ` &bull; ${escapeHtml(lastRide.np)}W NP` : ""}${lastRide.load ? ` &bull; Load ${escapeHtml(lastRide.load)}` : ""}
         </div>
       </div>`
@@ -442,32 +442,32 @@ function renderOverviewSnapshots() {
     const rode = cachedRides.some(r => r.date === dStr);
     const dayLetter = new Date(dStr + "T12:00:00").toLocaleDateString("en-GB", { weekday: "narrow" });
     return `<div style="flex:1; text-align:center;">
-      <div style="height:6px; border-radius:999px; background:${rode ? "var(--accent)" : "#0f172a"}; border:1px solid ${rode ? "var(--accent)" : "var(--border)"};"></div>
-      <div class="sub" style="font-size:9px; margin-top:3px; color:${dStr === todayStr ? "var(--text)" : "var(--muted)"}; font-weight:${dStr === todayStr ? "700" : "400"};">${dayLetter}</div>
+      <div style="height:8px; border-radius:999px; background:${rode ? "var(--accent)" : "#0f172a"}; border:1px solid ${rode ? "var(--accent)" : "var(--border)"};"></div>
+      <div class="sub" style="font-size:12px; margin-top:4px; color:${dStr === todayStr ? "var(--text)" : "var(--muted)"}; font-weight:${dStr === todayStr ? "700" : "400"};">${dayLetter}</div>
     </div>`;
   }).join("");
 
   const weekSummaryHtml = `
     <div class="card" onclick="goToPage(5)" style="cursor:pointer;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <div class="kpi-label">7-Day Volume &amp; Consistency</div>
         <span class="sub" style="color:var(--accent); font-weight:700;">${cachedRides.length} ride${cachedRides.length === 1 ? "" : "s"} &bull; Load ${Math.round(totalLoad)}</span>
       </div>
-      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin-bottom:8px;">
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px;">
           <div class="kpi-label">Distance</div>
-          <div style="font-size:13px; font-weight:700; color:var(--accent); margin-top:2px;">${totalKm.toFixed(1)} km</div>
+          <div style="font-size:15px; font-weight:700; color:var(--accent); margin-top:3px;">${totalKm.toFixed(1)} km</div>
         </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px;">
           <div class="kpi-label">Time</div>
-          <div style="font-size:13px; font-weight:700; color:var(--green); margin-top:2px;">${formatDurationShort(totalMin * 60)}</div>
+          <div style="font-size:15px; font-weight:700; color:var(--green); margin-top:3px;">${formatDurationShort(totalMin * 60)}</div>
         </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px;">
           <div class="kpi-label">Climbing</div>
-          <div style="font-size:13px; font-weight:700; color:var(--amber); margin-top:2px;">${Math.round(totalElev)} m</div>
+          <div style="font-size:15px; font-weight:700; color:var(--amber); margin-top:3px;">${Math.round(totalElev)} m</div>
         </div>
       </div>
-      <div style="display:flex; gap:5px; align-items:center;">${dayDotsHtml}</div>
+      <div style="display:flex; gap:6px; align-items:center;">${dayDotsHtml}</div>
     </div>
   `;
 
@@ -504,12 +504,12 @@ function renderOverviewSnapshots() {
 
   host.innerHTML = `
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <div class="kpi-label">Today</div>
-        <button class="secondary" style="padding:3px 8px; font-size:10px;" onclick="goToPage(3)">AI Brief &rarr;</button>
+        <button class="secondary" style="padding:5px 10px; font-size:12px;" onclick="goToPage(3)">AI Brief &rarr;</button>
       </div>
-      <div style="font-size:13px; font-weight:700; color:${readinessColor};">${escapeHtml(readinessHeadline)}</div>
-      <div class="sub" style="margin-top:2px; color:var(--text);">${escapeHtml(sessionHint)}</div>
+      <div style="font-size:15px; font-weight:700; color:${readinessColor};">${escapeHtml(readinessHeadline)}</div>
+      <div class="sub" style="margin-top:4px; color:var(--text);">${escapeHtml(sessionHint)}</div>
       ${nextEvHtml}
     </div>
 
@@ -563,46 +563,46 @@ function renderNutritionPlanCard() {
   const fatG = Math.round(currentKg * modeCfg.fatGPerKg);
 
   host.innerHTML = `<div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:${showNutritionPlan ? "8px" : "0"};">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:${showNutritionPlan ? "10px" : "0"};">
       <div>
         <div class="kpi-label">Periodized Fueling Plan</div>
-        <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">
+        <div style="font-size:15px; font-weight:700; color:var(--text); margin-top:3px;">
           ${currentKg.toFixed(1)} kg &bull; Protein ${protMin}–${protMax}g &bull; Carbs ${carbMin}–${carbMax}g
         </div>
       </div>
-      <button class="secondary" onclick="toggleNutritionPlanCollapse()" style="padding:4px 8px; font-size:11px; flex-shrink:0;">
+      <button class="secondary" onclick="toggleNutritionPlanCollapse()" style="padding:6px 11px; font-size:13px; flex-shrink:0;">
         ${showNutritionPlan ? "Hide" : "Show"}
       </button>
     </div>
 
     ${showNutritionPlan ? `
-      <div class="tab-bar" style="margin-bottom:8px;">
+      <div class="tab-bar" style="margin-bottom:10px;">
         <button class="tab-btn ${nutritionDayMode === "baseline" ? "active" : ""}" onclick="setNutritionDayMode('baseline')">Baseline Day</button>
         <button class="tab-btn ${nutritionDayMode === "hard" ? "active" : ""}" onclick="setNutritionDayMode('hard')">Hard Ride / Climb</button>
       </div>
 
-      <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:8px;">
+      <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px; margin-bottom:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <span style="font-size:11px; font-weight:700; color:${modeCfg.badgeColor};">${escapeHtml(modeCfg.label)}</span>
+          <span style="font-size:13px; font-weight:700; color:${modeCfg.badgeColor};">${escapeHtml(modeCfg.label)}</span>
           <span class="sub">Fat ~${fatG}g/day</span>
         </div>
         <div class="sub" style="color:var(--text);">${escapeHtml(modeCfg.focus)}</div>
       </div>
 
-      <div style="display:grid; gap:6px; margin-bottom:8px;">
+      <div style="display:grid; gap:8px; margin-bottom:10px;">
         ${modeCfg.meals.map(m => `
-          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 10px;">
-            <div style="font-size:10px; font-weight:700; color:var(--accent); text-transform:uppercase;">${escapeHtml(m.slot)}</div>
-            <div style="font-size:12px; font-weight:700; color:var(--text); margin-top:1px;">${escapeHtml(m.title)}</div>
-            <div class="sub" style="margin-top:2px;">${escapeHtml(m.detail)}</div>
+          <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px;">
+            <div style="font-size:12px; font-weight:700; color:var(--accent); text-transform:uppercase;">${escapeHtml(m.slot)}</div>
+            <div style="font-size:14px; font-weight:700; color:var(--text); margin-top:2px;">${escapeHtml(m.title)}</div>
+            <div class="sub" style="margin-top:3px;">${escapeHtml(m.detail)}</div>
           </div>
         `).join("")}
       </div>
 
-      <div style="display:grid; gap:5px;">
+      <div style="display:grid; gap:6px;">
         ${modeCfg.checklist.map((item, idx) => {
           const isChecked = !!checks[`${nutritionDayMode}_${idx}`];
-          return `<label style="display:flex; align-items:flex-start; gap:7px; margin:0; cursor:pointer; font-size:11px; color:var(--text); background:#0f172a; border:1px solid ${isChecked ? "var(--green)" : "var(--border)"}; border-radius:6px; padding:6px 8px;">
+          return `<label style="display:flex; align-items:flex-start; gap:8px; margin:0; cursor:pointer; font-size:13px; color:var(--text); background:#0f172a; border:1px solid ${isChecked ? "var(--green)" : "var(--border)"}; border-radius:8px; padding:8px 10px;">
             <input type="checkbox" ${isChecked ? "checked" : ""} onchange="toggleNutritionCheck(${idx})" style="width:auto; margin:2px 0 0 0;" />
             <span style="${isChecked ? "text-decoration:line-through; opacity:0.65;" : ""}">${escapeHtml(item)}</span>
           </label>`;
@@ -713,13 +713,13 @@ function drawPowerZonesChart(zoneData) {
 
   const zones = zoneData.zones;
   const maxPct = Math.max(25, ...zones.map(z => z.pctTime));
-  const pad = { top: 10, right: 56, bottom: 10, left: 32 };
+  const pad = { top: 10, right: 64, bottom: 10, left: 36 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
   const rowH = plotH / zones.length;
-  const barH = Math.max(8, rowH - 4);
+  const barH = Math.max(9, rowH - 4);
 
-  ctx.font = "10px -apple-system,sans-serif";
+  ctx.font = "12px -apple-system,sans-serif";
   ctx.textBaseline = "middle";
 
   zones.forEach((z, idx) => {
@@ -729,7 +729,7 @@ function drawPowerZonesChart(zoneData) {
 
     ctx.fillStyle = "#94a3b8";
     ctx.textAlign = "right";
-    ctx.fillText(z.key, pad.left - 6, yCenter);
+    ctx.fillText(z.key, pad.left - 7, yCenter);
 
     ctx.fillStyle = "rgba(30,41,59,0.65)";
     ctx.fillRect(pad.left, barY, plotW, barH);
@@ -739,7 +739,7 @@ function drawPowerZonesChart(zoneData) {
 
     ctx.fillStyle = "#e2e8f0";
     ctx.textAlign = "left";
-    ctx.fillText(`${z.pctTime}% (${formatDurationShort(z.secs)})`, pad.left + plotW + 6, yCenter);
+    ctx.fillText(`${z.pctTime}% (${formatDurationShort(z.secs)})`, pad.left + plotW + 7, yCenter);
   });
 }
 
@@ -1140,45 +1140,45 @@ function renderMallorcaPlanCard() {
   const totalElev = visibleDays.reduce((s, d) => s + d.elevM, 0);
 
   host.innerHTML = `<div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:${showMallorcaPlan ? "8px" : "0"};">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:${showMallorcaPlan ? "10px" : "0"};">
       <div>
         <div class="kpi-label">Mallorca 5-Day Sub-80 km Plan</div>
-        <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">
+        <div style="font-size:15px; font-weight:700; color:var(--text); margin-top:3px;">
           Port d'Alcúdia Loop &bull; ${completedCount}/${MALLORCA_5DAY_PLAN.length} done &bull; ${Math.round(totalKm)} km &bull; ${totalElev.toLocaleString()}m
         </div>
       </div>
-      <div style="display:flex; gap:5px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
-        ${hiddenCount > 0 ? `<button class="secondary" onclick="unhideAllPlanDays()" style="padding:4px 8px; font-size:11px; color:var(--amber);">Show Hidden (${hiddenCount})</button>` : ""}
-        <a href="https://www.strava.com/athlete/routes" target="_blank" rel="noopener" style="background:#1e293b; border:1px solid var(--border); color:#fc4c02; border-radius:6px; padding:4px 7px; font-size:11px; font-weight:600; text-decoration:none;">Strava &#8599;</a>
-        <a href="https://www.komoot.com/guide/1541055/road-cycling-routes-around-alcudia" target="_blank" rel="noopener" style="background:#1e293b; border:1px solid var(--border); color:var(--accent); border-radius:6px; padding:4px 7px; font-size:11px; font-weight:600; text-decoration:none;">Komoot &#8599;</a>
-        <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:4px 8px; font-size:11px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
+      <div style="display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+        ${hiddenCount > 0 ? `<button class="secondary" onclick="unhideAllPlanDays()" style="padding:6px 10px; font-size:12px; color:var(--amber);">Show Hidden (${hiddenCount})</button>` : ""}
+        <a href="https://www.strava.com/athlete/routes" target="_blank" rel="noopener" style="background:#0f172a; border:1px solid var(--border); color:#fc4c02; border-radius:8px; padding:6px 9px; font-size:12px; font-weight:700; text-decoration:none;">Strava &#8599;</a>
+        <a href="https://www.komoot.com/guide/1541055/road-cycling-routes-around-alcudia" target="_blank" rel="noopener" style="background:#0f172a; border:1px solid var(--border); color:var(--accent); border-radius:8px; padding:6px 9px; font-size:12px; font-weight:700; text-decoration:none;">Komoot &#8599;</a>
+        <button class="secondary" onclick="toggleMallorcaPlanCollapse()" style="padding:6px 10px; font-size:13px;">${showMallorcaPlan ? "Hide" : "Show"}</button>
       </div>
     </div>
-    <div id="mallorcaPlanToast" class="sub" style="color:var(--green); margin-bottom:${showMallorcaPlan ? "6px" : "0"};"></div>
-    ${showMallorcaPlan ? `<div style="display:grid; gap:7px;">
+    <div id="mallorcaPlanToast" class="sub" style="color:var(--green); margin-bottom:${showMallorcaPlan ? "8px" : "0"};"></div>
+    ${showMallorcaPlan ? `<div style="display:grid; gap:8px;">
       ${visibleDays.length ? visibleDays.map(d => {
         const isDone = !!doneMap[d.id];
         const hasKomoot = !!komootUrls[d.id];
         const hasStrava = !!stravaUrls[d.id];
-        return `<div style="background:#0f172a; border:1px solid ${isDone ? "var(--green)" : "var(--border)"}; border-radius:8px; padding:8px 10px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
-            <label style="display:flex; align-items:flex-start; gap:7px; margin:0; cursor:pointer; color:var(--text); font-size:12px; font-weight:700;">
-              <input type="checkbox" ${isDone ? "checked" : ""} onchange="togglePlanDayComplete('${escapeHtml(d.id)}')" style="width:auto; margin:2px 0 0 0;" />
+        return `<div style="background:#0f172a; border:1px solid ${isDone ? "var(--green)" : "var(--border)"}; border-radius:9px; padding:10px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <label style="display:flex; align-items:flex-start; gap:8px; margin:0; cursor:pointer; color:var(--text); font-size:14px; font-weight:700;">
+              <input type="checkbox" ${isDone ? "checked" : ""} onchange="togglePlanDayComplete('${escapeHtml(d.id)}')" style="width:auto; margin:3px 0 0 0;" />
               <span style="${isDone ? "text-decoration:line-through; opacity:0.65;" : ""}">${escapeHtml(d.dayLabel)}: ${escapeHtml(d.title)}</span>
             </label>
-            <div style="display:flex; gap:4px; flex-shrink:0;">
-              <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:3px 7px; font-size:10px;">Sim</button>
-              <button class="secondary" onclick="togglePlanDayHidden('${escapeHtml(d.id)}')" style="padding:3px 7px; font-size:10px; color:var(--muted);">Hide</button>
+            <div style="display:flex; gap:5px; flex-shrink:0;">
+              <button class="secondary" onclick="simulatePlanDayClimb(${d.km}, ${d.elevM})" style="padding:5px 9px; font-size:12px;">Sim</button>
+              <button class="secondary" onclick="togglePlanDayHidden('${escapeHtml(d.id)}')" style="padding:5px 9px; font-size:12px; color:var(--muted);">Hide</button>
             </div>
           </div>
-          <div class="sub" style="margin-top:3px; padding-left:21px;">${escapeHtml(d.route)}</div>
-          <div class="sub" style="margin-top:2px; padding-left:21px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${escapeHtml(d.zone)}</div>
-          <div class="sub" style="margin-top:2px; padding-left:21px;">${escapeHtml(d.notes)}</div>
-          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; padding-left:21px;">
-            <button class="secondary" onclick="downloadPlanDayGpx('${escapeHtml(d.id)}')" style="padding:3px 8px; font-size:10px; color:var(--green);">GPX &#11015;</button>
-            <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'strava')" style="padding:3px 8px; font-size:10px; color:#fc4c02;">${hasStrava ? "Strava Route" : "Strava"} &#8599;</button>
-            <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'komoot')" style="padding:3px 8px; font-size:10px; color:var(--accent);">${hasKomoot ? "Komoot Tour" : "Komoot"} &#8599;</button>
-            <button class="secondary" onclick="saveDayRouteUrls('${escapeHtml(d.id)}')" style="padding:3px 8px; font-size:10px;">Save URLs</button>
+          <div class="sub" style="margin-top:4px; padding-left:24px;">${escapeHtml(d.route)}</div>
+          <div class="sub" style="margin-top:3px; padding-left:24px; color:var(--accent); font-weight:600;">~${d.km.toFixed(0)} km &bull; ~${d.elevM}m &bull; ${escapeHtml(d.zone)}</div>
+          <div class="sub" style="margin-top:3px; padding-left:24px;">${escapeHtml(d.notes)}</div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; padding-left:24px;">
+            <button class="secondary" onclick="downloadPlanDayGpx('${escapeHtml(d.id)}')" style="padding:5px 10px; font-size:12px; color:var(--green);">GPX &#11015;</button>
+            <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'strava')" style="padding:5px 10px; font-size:12px; color:#fc4c02;">${hasStrava ? "Strava Route" : "Strava"} &#8599;</button>
+            <button class="secondary" onclick="openRoutePlatformForDay('${escapeHtml(d.id)}', 'komoot')" style="padding:5px 10px; font-size:12px; color:var(--accent);">${hasKomoot ? "Komoot Tour" : "Komoot"} &#8599;</button>
+            <button class="secondary" onclick="saveDayRouteUrls('${escapeHtml(d.id)}')" style="padding:5px 10px; font-size:12px;">Save URLs</button>
           </div>
         </div>`;
       }).join("") : `<div class="sub" style="padding:6px 2px;">All day tiles hidden. Tap <strong>Show Hidden (${hiddenCount})</strong> above to restore them.</div>`}
@@ -1260,17 +1260,17 @@ function renderConflictActions(matches, dateStr) {
   host.style.display = "flex";
   host.style.flexWrap = "wrap";
   host.style.gap = "6px";
-  host.style.marginTop = "6px";
+  host.style.marginTop = "8px";
 
   const deleteBtns = matches.map(ev => {
     const evId = ev.id != null ? String(ev.id) : "";
     const evName = ev.name || "Workout";
     const label = `Delete "${escapeHtml(evName)}"${ev.load != null ? ` (Load ${ev.load})` : ""}`;
-    return `<button class="secondary" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(dateStr)}', true, '${escapeHtml(evName)}')" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--red);">${label}</button>`;
+    return `<button class="secondary" onclick="deleteIcuEvent('${escapeHtml(evId)}', '${escapeHtml(dateStr)}', true, '${escapeHtml(evName)}')" style="padding:6px 10px; font-size:12px; color:var(--red); border-color:var(--red);">${label}</button>`;
   }).join("");
 
-  const clearAllBtn = `<button class="secondary" onclick="clearAllWorkoutsOnDate('${escapeHtml(dateStr)}')" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:var(--red);">Clear All on Date (${matches.length})</button>`;
-  const replaceBtn = `<button class="secondary" onclick="replaceWorkoutOnDate('${escapeHtml(dateStr)}')" style="padding:4px 8px; font-size:11px; color:var(--amber); border-color:var(--amber);">Delete Existing &amp; Push Current</button>`;
+  const clearAllBtn = `<button class="secondary" onclick="clearAllWorkoutsOnDate('${escapeHtml(dateStr)}')" style="padding:6px 10px; font-size:12px; color:var(--red); border-color:var(--red);">Clear All on Date (${matches.length})</button>`;
+  const replaceBtn = `<button class="secondary" onclick="replaceWorkoutOnDate('${escapeHtml(dateStr)}')" style="padding:6px 10px; font-size:12px; color:var(--amber); border-color:var(--amber);">Delete Existing &amp; Push Current</button>`;
 
   host.innerHTML = deleteBtns + clearAllBtn + replaceBtn;
 }
@@ -1587,7 +1587,7 @@ function drawSparkline(canvasId, values, color, isBars = false) {
     });
   } else {
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.lineJoin = "round";
     ctx.beginPath();
     pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
@@ -1630,7 +1630,7 @@ function drawTrendChart() {
 
   if (!cachedWellness.length) {
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "12px -apple-system,sans-serif";
+    ctx.font = "13px -apple-system,sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("Tap Sync to load 14-day telemetry...", W / 2, H / 2);
     if (readout) readout.textContent = "";
@@ -1640,7 +1640,7 @@ function drawTrendChart() {
   const data = cachedWellness;
   const n = data.length;
   if (selectedIndex == null || selectedIndex >= n) selectedIndex = n - 1;
-  const pad = { top: 12, right: 12, bottom: 22, left: 32 };
+  const pad = { top: 12, right: 12, bottom: 24, left: 36 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
   const xFor = i => pad.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
@@ -1649,7 +1649,7 @@ function drawTrendChart() {
     const yFor = v => pad.top + ((maxV - v) / (maxV - minV || 1)) * plotH;
     ctx.strokeStyle = "#334155";
     ctx.lineWidth = 1;
-    ctx.font = "10px -apple-system,sans-serif";
+    ctx.font = "12px -apple-system,sans-serif";
     ctx.fillStyle = "#94a3b8";
     ctx.textAlign = "right";
     [maxV, (maxV + minV) / 2, minV].forEach(t => {
@@ -1658,7 +1658,7 @@ function drawTrendChart() {
       ctx.moveTo(pad.left, y);
       ctx.lineTo(W - pad.right, y);
       ctx.stroke();
-      ctx.fillText(t.toFixed(dec), pad.left - 5, y + 3);
+      ctx.fillText(t.toFixed(dec), pad.left - 6, y + 4);
     });
     return yFor;
   };
@@ -1696,9 +1696,9 @@ function drawTrendChart() {
       });
       ctx.stroke();
     };
-    line("tsb", "#22c55e", 1.75);
-    line("atl", "#a78bfa", 2);
-    line("ctl", "#38bdf8", 2.5);
+    line("tsb", "#22c55e", 1.85);
+    line("atl", "#a78bfa", 2.1);
+    line("ctl", "#38bdf8", 2.6);
     ctx.strokeStyle = "rgba(248,250,252,0.35)";
     ctx.beginPath();
     ctx.moveTo(sx, pad.top);
@@ -1732,7 +1732,7 @@ function drawTrendChart() {
     const allVals = [...pts.map(p => p.v), ...targets];
     const yFor = drawGrid(Math.floor((Math.min(...allVals) - 0.5) * 2) / 2, Math.ceil((Math.max(...allVals) + 0.5) * 2) / 2, 1);
     ctx.strokeStyle = "rgba(34,197,94,0.75)";
-    ctx.lineWidth = 1.75;
+    ctx.lineWidth = 1.85;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     targets.forEach((tv, idx) => idx === 0 ? ctx.moveTo(xFor(idx), yFor(tv)) : ctx.lineTo(xFor(idx), yFor(tv)));
@@ -1740,7 +1740,7 @@ function drawTrendChart() {
     ctx.setLineDash([]);
     if (pts.length) {
       ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.6;
       ctx.lineJoin = "round";
       ctx.beginPath();
       pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
@@ -1748,7 +1748,7 @@ function drawTrendChart() {
       pts.forEach(p => {
         ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : "#f59e0b";
         ctx.beginPath();
-        ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 5 : 3.5, 0, Math.PI * 2);
         ctx.fill();
       });
     }
@@ -1765,7 +1765,7 @@ function drawTrendChart() {
     const pts = data.map((d, i) => ({ i, v: d[cfg.k] })).filter(p => p.v != null);
     if (!pts.length) {
       ctx.fillStyle = "#94a3b8";
-      ctx.font = "12px -apple-system,sans-serif";
+      ctx.font = "13px -apple-system,sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(`No ${cfg.unit} logged in last 14 days`, W / 2, H / 2);
       if (readout) readout.textContent = "No data";
@@ -1782,7 +1782,7 @@ function drawTrendChart() {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.strokeStyle = cfg.c;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.6;
     ctx.lineJoin = "round";
     ctx.beginPath();
     pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(xFor(p.i), yFor(p.v)) : ctx.lineTo(xFor(p.i), yFor(p.v)));
@@ -1790,14 +1790,14 @@ function drawTrendChart() {
     pts.forEach(p => {
       ctx.fillStyle = p.i === selectedIndex ? "#ffffff" : cfg.c;
       ctx.beginPath();
-      ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 4.5 : 3, 0, Math.PI * 2);
+      ctx.arc(xFor(p.i), yFor(p.v), p.i === selectedIndex ? 5 : 3.5, 0, Math.PI * 2);
       ctx.fill();
     });
     if (readout) readout.textContent = `${selShort}: ${sel[cfg.k] != null ? Math.round(sel[cfg.k]) + " " + cfg.unit : "no log"}`;
   }
 
   ctx.fillStyle = "#94a3b8";
-  ctx.font = "10px -apple-system,sans-serif";
+  ctx.font = "12px -apple-system,sans-serif";
   ctx.textAlign = "center";
   [...new Set(n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : [0, n - 1])].forEach(idx => {
     ctx.fillText(formatUkShortDate(data[idx].date), xFor(idx), H - 5);
@@ -1822,7 +1822,7 @@ function drawClimbCanvas(splits, altSlice) {
   const W = rect.width;
   const H = rect.height;
   ctx.clearRect(0, 0, W, H);
-  const pad = { top: 10, right: 10, bottom: 18, left: 30 };
+  const pad = { top: 10, right: 10, bottom: 20, left: 34 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
   const xFor = i => pad.left + (i / Math.max(1, splits.length - 1)) * plotW;
@@ -1851,7 +1851,7 @@ function drawClimbCanvas(splits, altSlice) {
     const yW = v => pad.top + ((maxW - v) / (maxW - minW || 1)) * plotH;
 
     ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.3;
     ctx.beginPath();
     splits.forEach((s, i) => {
       if (!s.w) return;
@@ -1866,7 +1866,7 @@ function drawClimbCanvas(splits, altSlice) {
     const maxH = Math.max(...hrVals) + 5;
     const yH = v => pad.top + ((maxH - v) / (maxH - minH || 1)) * plotH;
     ctx.strokeStyle = "#f472b6";
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.9;
     ctx.beginPath();
     splits.forEach((s, i) => {
       if (!s.hr) return;
@@ -1899,8 +1899,8 @@ function handleCanvasTouch(cx) {
   const canvas = document.getElementById("trendCanvas");
   if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
-  const relX = Math.max(0, Math.min(rect.width - 44, cx - rect.left - 32));
-  selectedIndex = Math.round((relX / Math.max(1, rect.width - 44)) * (cachedWellness.length - 1));
+  const relX = Math.max(0, Math.min(rect.width - 48, cx - rect.left - 36));
+  selectedIndex = Math.round((relX / Math.max(1, rect.width - 48)) * (cachedWellness.length - 1));
   drawTrendChart();
 }
 
@@ -2152,18 +2152,18 @@ function renderCoachChatThread() {
   threadEl.innerHTML = coachChatHistory.map((msg, idx) => {
     const isUser = msg.role === "user";
     const loadBtn = !isUser && msg.text !== "Thinking..."
-      ? `<div style="margin-top:6px;"><button class="secondary" onclick="applyChatWorkoutToBuilder(${idx})" style="padding:3px 8px; font-size:10px; color:var(--accent);">Load into Workout Builder</button></div>`
+      ? `<div style="margin-top:8px;"><button class="secondary" onclick="applyChatWorkoutToBuilder(${idx})" style="padding:5px 10px; font-size:12px; color:var(--accent);">Load into Workout Builder</button></div>`
       : "";
     return `<div style="
       background:${isUser ? "rgba(56,189,248,0.12)" : "#0f172a"};
       border:1px solid ${isUser ? "var(--accent)" : "var(--border)"};
-      border-radius:8px;
-      padding:8px 10px;
-      font-size:12px;
-      line-height:1.45;
+      border-radius:9px;
+      padding:10px 12px;
+      font-size:14px;
+      line-height:1.5;
       color:var(--text);
       white-space:pre-wrap;
-    "><div style="font-size:10px; font-weight:700; color:${isUser ? "var(--accent)" : "var(--green)"}; margin-bottom:2px; text-transform:uppercase;">${isUser ? "You" : "Gemini Coach"}</div>${escapeHtml(msg.text)}${loadBtn}</div>`;
+    "><div style="font-size:12px; font-weight:700; color:${isUser ? "var(--accent)" : "var(--green)"}; margin-bottom:3px; text-transform:uppercase;">${isUser ? "You" : "Gemini Coach"}</div>${escapeHtml(msg.text)}${loadBtn}</div>`;
   }).join("");
 
   threadEl.scrollTop = threadEl.scrollHeight;
@@ -2451,11 +2451,11 @@ function renderDashboard() {
       listEl.innerHTML = cachedRides.map((r, idx) => {
         const stravaNum = String(r.stravaId || "").replace(/\D/g, "");
         const stravaBtn = stravaNum
-          ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:600;">Strava &#8599;</a>`
+          ? ` &bull; <a href="https://www.strava.com/activities/${stravaNum}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent); text-decoration:none; font-weight:700;">Strava &#8599;</a>`
           : "";
         return `<div class="ride-row" onclick="analyzeLatestClimb(${idx})">
           <div>
-            <div style="font-weight:600; color:var(--text);">${escapeHtml(r.name)}</div>
+            <div style="font-weight:700; color:var(--text);">${escapeHtml(r.name)}</div>
             <div class="sub">${escapeHtml(formatUkDate(r.date))} &bull; ${escapeHtml(r.km)} km &bull; ${escapeHtml(r.min)} min &bull; ${escapeHtml(r.elevM)}m${stravaBtn}</div>
           </div>
           <div style="text-align:right; flex-shrink:0;">
