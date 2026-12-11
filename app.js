@@ -231,6 +231,8 @@ function escapeHtml(str) {
 }
 
 function getEffectiveFtp() {
+  const est42d = get42dEstimatedFtp();
+  if (est42d) return est42d;
   const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
   return latestWithFtp ? Math.round(latestWithFtp.ftp) : DEFAULT_FTP;
 }
@@ -238,6 +240,100 @@ function getEffectiveFtp() {
 function getLatestWeight() {
   const latestWithW = [...cachedWellness].reverse().find(w => w.weight && w.weight > 0);
   return latestWithW ? Number(latestWithW.weight) : 83.0;
+}
+
+// ============================================================
+// 42-DAY POWER CURVES & ESTIMATED FTP (eFTP)
+// ============================================================
+function extractEstimatedFtpFromCurve(curveObj) {
+  if (!curveObj || typeof curveObj !== "object") return null;
+
+  const directKeys = ["eftp", "icu_eftp", "estimated_ftp", "ftp", "mftp"];
+  for (const k of directKeys) {
+    const val = Number(curveObj[k]);
+    if (Number.isFinite(val) && val > 50 && val < 900) {
+      return Math.round(val);
+    }
+  }
+
+  if (curveObj.curve && typeof curveObj.curve === "object") {
+    const nested = extractEstimatedFtpFromCurve(curveObj.curve);
+    if (nested) return nested;
+  }
+
+  const wattsArr = Array.isArray(curveObj.watts) ? curveObj.watts : (Array.isArray(curveObj.values) ? curveObj.values : null);
+  const secsArr = Array.isArray(curveObj.secs) ? curveObj.secs : null;
+  if (Array.isArray(wattsArr) && wattsArr.length) {
+    let p1200 = null;
+    if (Array.isArray(secsArr) && secsArr.length === wattsArr.length) {
+      const idx1200 = secsArr.findIndex(s => Number(s) >= 1200);
+      if (idx1200 >= 0) p1200 = Number(wattsArr[idx1200]);
+    } else if (wattsArr.length >= 1200) {
+      p1200 = Number(wattsArr[1199]);
+    }
+    if (Number.isFinite(p1200) && p1200 > 50 && p1200 < 900) {
+      return Math.round(p1200 * 0.95);
+    }
+  }
+
+  return null;
+}
+
+async function fetchPowerCurves(days = 42) {
+  const safeDays = Math.max(7, Math.min(365, Number(days) || 42));
+  const candidates = [
+    `/power-curves?type=Ride&days=${safeDays}`,
+    `/power-curves?days=${safeDays}`,
+    `/power-curve?type=Ride&days=${safeDays}`,
+    `/power-curves/Ride?days=${safeDays}`
+  ];
+
+  for (const path of candidates) {
+    try {
+      const data = await icuFetch(path);
+      if (!data) continue;
+      const curveObj = Array.isArray(data)
+        ? (data.find(item => item && (item.days === safeDays || item.period === `${safeDays}d`)) || data[0] || null)
+        : data;
+      if (curveObj) {
+        const parsed = {
+          days: safeDays,
+          raw: curveObj,
+          eftp: extractEstimatedFtpFromCurve(curveObj)
+        };
+        localStorage.setItem("icu_cache_power_curve_42d", JSON.stringify(parsed));
+        return parsed;
+      }
+    } catch {
+      // Try next endpoint variant
+    }
+  }
+
+  try {
+    const cached = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
+    if (cached && typeof cached === "object") return cached;
+  } catch {
+    // Ignore storage error
+  }
+
+  return null;
+}
+
+function get42dEstimatedFtp() {
+  const fromCurve = powerCurve?.eftp ?? extractEstimatedFtpFromCurve(powerCurve?.raw || powerCurve);
+  if (Number.isFinite(Number(fromCurve)) && Number(fromCurve) > 50) {
+    return Math.round(Number(fromCurve));
+  }
+  try {
+    const cached = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
+    const cachedEftp = cached?.eftp ?? extractEstimatedFtpFromCurve(cached?.raw || cached);
+    if (Number.isFinite(Number(cachedEftp)) && Number(cachedEftp) > 50) {
+      return Math.round(Number(cachedEftp));
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
 }
 
 // ============================================================
@@ -302,7 +398,7 @@ async function syncAll(forceAi = false) {
       .sort((a, b) => String(a.start_date_local || "").localeCompare(String(b.start_date_local || "")));
 
     if (typeof fetchPowerCurves === "function") {
-      powerCurve = await fetchPowerCurves().catch(() => null);
+      powerCurve = await fetchPowerCurves(42).catch(() => null);
     }
 
     localStorage.setItem("icu_cache_wellness", JSON.stringify(cachedWellness));
@@ -310,7 +406,16 @@ async function syncAll(forceAi = false) {
     localStorage.setItem("icu_cache_upcoming", JSON.stringify(cachedUpcoming));
     localStorage.setItem("icu_last_sync", new Date().toISOString());
 
-    renderAll();
+    try {
+    const cachedCurve = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
+    if (cachedCurve && typeof cachedCurve === "object") {
+      powerCurve = cachedCurve;
+    }
+  } catch {
+    // Ignore
+  }
+
+  renderAll();
     fetchWeather();
 
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -480,7 +585,7 @@ function renderOverviewSnapshots() {
       </div>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-          <div class="sub">Current FTP</div>
+          <div class="sub">${get42dEstimatedFtp() ? "42d eFTP" : "Current FTP"}</div>
           <div style="font-size:15px; font-weight:800;">${ftp} W</div>
         </div>
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
