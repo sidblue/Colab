@@ -163,21 +163,21 @@ function renderAnaWelcome() {
         COLAB
       </div>
 
-      <div style="position: relative; width: 196px; height: 196px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center;">
-        <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 28px rgba(56, 189, 248, 0.14);"></div>
-        <div style="position: absolute; inset: 14px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, 0.22);"></div>
+      <div style="position: relative; width: min(78vw, 280px); height: min(78vw, 280px); aspect-ratio: 1 / 1; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center;">
+        <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 36px rgba(56, 189, 248, 0.18);"></div>
+        <div style="position: absolute; inset: 16px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, 0.22);"></div>
         <img
           src="./ana-avatar.gif"
           alt="Coach Ana"
-          style="width: 156px; height: 156px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: #0f172a; position: relative; z-index: 1;"
+          style="width: 82%; height: 82%; border-radius: 50%; object-fit: cover; object-position: center 16%; border: 2px solid var(--accent); background: #0f172a; position: relative; z-index: 1;"
           onerror="if (!this.dataset.pngTried) { this.dataset.pngTried = '1'; this.src = './ana-avatar.png'; } else { this.style.display = 'none'; this.nextElementSibling.style.display = 'flex'; }"
         />
-        <div style="display: none; width: 156px; height: 156px; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: var(--accent); background: #0f172a; border: 2px solid var(--accent); position: relative; z-index: 1;">
+        <div style="display: none; width: 82%; height: 82%; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; font-size: 24px; color: var(--accent); background: #0f172a; border: 2px solid var(--accent); position: relative; z-index: 1;">
           ANA
         </div>
       </div>
 
-      <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 18px;">
+      <div style="font-size: 20px; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text); margin-bottom: 18px;">
         COACH ANA
       </div>
 
