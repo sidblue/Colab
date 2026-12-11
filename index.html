@@ -365,14 +365,64 @@
       padding: 4px 0;
     }
 
-    @-webkit-keyframes anaFloatIntro {
+    .ana-stage {
+      position: relative;
+      width: min(86vw, 370px, 54dvh);
+      height: min(86vw, 370px, 54dvh);
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 3px solid var(--accent);
+      background: #0f172a;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
+      transform-origin: center center;
+      -webkit-animation: anaEntrance 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: anaEntrance 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .ana-motion-layer {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-origin: 50% 62%;
+      will-change: transform;
+      -webkit-animation: anaHumanAttentive 4.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) 0.35s infinite;
+      animation: anaHumanAttentive 4.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) 0.35s infinite;
+    }
+
+    .splash-avatar {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 14%;
+      display: block;
+      transform-origin: 50% 34%;
+      will-change: transform, filter;
+      -webkit-animation: anaHeadBreath 2.9s ease-in-out 0.35s infinite;
+      animation: anaHeadBreath 2.9s ease-in-out 0.35s infinite;
+    }
+
+    .ana-glance-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        circle at 50% 34%,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(56, 189, 248, 0.08) 40%,
+        transparent 70%
+      );
+      opacity: 0.5;
+      -webkit-animation: anaAttentiveGlow 4.2s ease-in-out 0.35s infinite;
+      animation: anaAttentiveGlow 4.2s ease-in-out 0.35s infinite;
+    }
+
+    @-webkit-keyframes anaEntrance {
       0% {
         opacity: 0;
         -webkit-transform: translate3d(0, 18px, 0) scale(0.94);
-      }
-      65% {
-        opacity: 1;
-        -webkit-transform: translate3d(0, -5px, 0) scale(1.01);
       }
       100% {
         opacity: 1;
@@ -380,14 +430,10 @@
       }
     }
 
-    @keyframes anaFloatIntro {
+    @keyframes anaEntrance {
       0% {
         opacity: 0;
         transform: translate3d(0, 18px, 0) scale(0.94);
-      }
-      65% {
-        opacity: 1;
-        transform: translate3d(0, -5px, 0) scale(1.01);
       }
       100% {
         opacity: 1;
@@ -395,49 +441,109 @@
       }
     }
 
-    @-webkit-keyframes anaIdleBreathe {
+    /* Noticeable yet natural posture & head movement with brief pauses */
+    @-webkit-keyframes anaHumanAttentive {
       0%, 100% {
         -webkit-transform: translate3d(0, 0, 0) rotate(0deg);
       }
-      50% {
-        -webkit-transform: translate3d(0, -7px, 0) rotate(1.2deg);
+      18% {
+        -webkit-transform: translate3d(0, -5px, 0) rotate(0.9deg);
+      }
+      34% {
+        -webkit-transform: translate3d(-4px, -2px, 0) rotate(-1.8deg);
+      }
+      46% {
+        -webkit-transform: translate3d(-4px, -2px, 0) rotate(-1.8deg);
+      }
+      66% {
+        -webkit-transform: translate3d(5px, -6px, 0) rotate(2.2deg);
+      }
+      80% {
+        -webkit-transform: translate3d(4px, -4px, 0) rotate(1.7deg);
+      }
+      90% {
+        -webkit-transform: translate3d(0, -1px, 0) rotate(0deg);
       }
     }
 
-    @keyframes anaIdleBreathe {
+    @keyframes anaHumanAttentive {
       0%, 100% {
         transform: translate3d(0, 0, 0) rotate(0deg);
       }
-      50% {
-        transform: translate3d(0, -7px, 0) rotate(1.2deg);
+      18% {
+        transform: translate3d(0, -5px, 0) rotate(0.9deg);
+      }
+      34% {
+        transform: translate3d(-4px, -2px, 0) rotate(-1.8deg);
+      }
+      46% {
+        transform: translate3d(-4px, -2px, 0) rotate(-1.8deg);
+      }
+      66% {
+        transform: translate3d(5px, -6px, 0) rotate(2.2deg);
+      }
+      80% {
+        transform: translate3d(4px, -4px, 0) rotate(1.7deg);
+      }
+      90% {
+        transform: translate3d(0, -1px, 0) rotate(0deg);
       }
     }
 
-    .splash-avatar {
-      width: min(86vw, 370px, 54dvh);
-      height: min(86vw, 370px, 54dvh);
-      max-width: 100%;
-      max-height: 100%;
-      aspect-ratio: 1 / 1;
-      border-radius: 50%;
-      object-fit: cover;
-      object-position: center top;
-      border: 3px solid var(--accent);
-      background: #0f172a;
-      display: block;
-      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
-      -webkit-transform-origin: center center;
-      transform-origin: center center;
-      -webkit-animation:
-        anaFloatIntro 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
-        anaIdleBreathe 2.8s ease-in-out 0.65s infinite;
-      animation:
-        anaFloatIntro 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
-        anaIdleBreathe 2.8s ease-in-out 0.65s infinite;
+    /* Clearer chest/head breathing rhythm */
+    @-webkit-keyframes anaHeadBreath {
+      0%, 100% {
+        -webkit-transform: scale(1) translate3d(0, 0, 0);
+      }
+      45% {
+        -webkit-transform: scale(1.035) translate3d(0, -3px, 0);
+      }
+      75% {
+        -webkit-transform: scale(1.012) translate3d(0, 1px, 0);
+      }
+    }
+
+    @keyframes anaHeadBreath {
+      0%, 100% {
+        transform: scale(1) translate3d(0, 0, 0);
+      }
+      45% {
+        transform: scale(1.035) translate3d(0, -3px, 0);
+      }
+      75% {
+        transform: scale(1.012) translate3d(0, 1px, 0);
+      }
+    }
+
+    @-webkit-keyframes anaAttentiveGlow {
+      0%, 100% {
+        opacity: 0.3;
+      }
+      35% {
+        opacity: 0.75;
+      }
+      68% {
+        opacity: 0.45;
+      }
+    }
+
+    @keyframes anaAttentiveGlow {
+      0%, 100% {
+        opacity: 0.3;
+      }
+      35% {
+        opacity: 0.75;
+      }
+      68% {
+        opacity: 0.45;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .splash-avatar {
+      .ana-stage,
+      .ana-motion-layer,
+      .splash-avatar,
+      .ana-glance-sheen {
         animation: none;
       }
     }
@@ -484,12 +590,17 @@
     <div class="splash-stack">
       <div class="splash-header-label">ANA &nbsp; COACH</div>
       <div class="splash-hero-wrap">
-        <img
-          src="./ana-avatar.png"
-          alt="Ana Coach"
-          class="splash-avatar"
-          onerror="this.style.display='none'; document.getElementById('splashFallback').style.display='flex';"
-        />
+        <div id="anaStage" class="ana-stage">
+          <div class="ana-motion-layer">
+            <img
+              src="./ana-avatar.png"
+              alt="Ana Coach"
+              class="splash-avatar"
+              onerror="document.getElementById('anaStage').style.display='none'; document.getElementById('splashFallback').style.display='flex';"
+            />
+            <div class="ana-glance-sheen" aria-hidden="true"></div>
+          </div>
+        </div>
         <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
       </div>
       <div class="splash-card">
