@@ -908,6 +908,7 @@ function buildAthleteSnapshot() {
   return `Athlete Profile & Telemetry:
 - Name/Coach Persona: Ana coaching a 51yo road cyclist (FTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 4-min climbing power & Mallorca climbing trip).
 - Today Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
+- Manual Feel Check-In: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"} • Latest Feedback: ${feedbackEntries[0] ? `${feedbackEntries[0].rating}${feedbackEntries[0].note ? " - " + feedbackEntries[0].note : ""}` : "None"}.
 - Recent Rides:\n${recentRidesSummary || "None"}`;
 }
 
@@ -944,6 +945,10 @@ function evaluateReadinessFlags() {
   const minRhr = rhrVals.length ? Math.min(...rhrVals) : null;
 
   const reasons = [];
+  if (restOverrideToday) reasons.push("athlete rest-day override enabled");
+  if (selectedFeelScore != null && selectedFeelScore <= 4) {
+    reasons.push(`manual feel ${selectedFeelScore}/10 (low readiness)`);
+  }
   if (tsb != null && tsb <= -22) reasons.push(`TSB ${tsb} (deep fatigue)`);
   if (sleepHours != null && sleepHours < 6.5) reasons.push(`sleep ${sleepHours}h (<6.5h)`);
   if (hrv != null && avgHrv != null && hrv < avgHrv * 0.85) {
@@ -960,7 +965,7 @@ function evaluateReadinessFlags() {
     avgHrv,
     rhr,
     minRhr,
-    fatigueFlag: reasons.length >= 2 || (tsb != null && tsb <= -28),
+    fatigueFlag: restOverrideToday || (selectedFeelScore != null && selectedFeelScore <= 4) || reasons.length >= 2 || (tsb != null && tsb <= -28),
     reasons
   };
 }
@@ -974,7 +979,7 @@ async function generateDailyBrief(force = false) {
   const readiness = evaluateReadinessFlags();
   const todayKey = "icu_brief_date";
   const cacheSigKey = "icu_brief_sig";
-  const currentSig = `${todayStr}|rest=${isRestScheduled}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}`;
+  const currentSig = `${todayStr}|rest=${isRestScheduled}|ovr=${restOverrideToday}|feel=${selectedFeelScore ?? ""}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}`;
 
   if (
     !force &&
@@ -1387,10 +1392,167 @@ async function analyzeRideClimb(activityId) {
 }
 
 // ============================================================
+// QUICK FEEL (1-10) & FEEDBACK WIDGET
+// ============================================================
+let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
+let restOverrideToday = localStorage.getItem("icu_rest_override_date") === isoDate(0) && localStorage.getItem("icu_rest_override_val") === "1";
+let selectedFeedbackRating = localStorage.getItem("icu_last_feedback_rating") || "";
+let feedbackEntries = [];
+
+try {
+  feedbackEntries = JSON.parse(localStorage.getItem("icu_feedback_entries") || "[]");
+  if (!Array.isArray(feedbackEntries)) feedbackEntries = [];
+} catch {
+  feedbackEntries = [];
+}
+
+function getFeelLabel(score) {
+  if (!score) return "Tap 1–10";
+  if (score <= 2) return `${score} — Wiped out / heavy legs`;
+  if (score <= 4) return `${score} — Tired / flat`;
+  if (score <= 6) return `${score} — Steady / manageable`;
+  if (score <= 8) return `${score} — Good / capable`;
+  return `${score} — Fresh / ready to rip`;
+}
+
+function ensureFeedbackCard() {
+  const briefView = document.getElementById("briefView");
+  if (!briefView) return null;
+
+  let card = document.getElementById("quickFeedbackCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "quickFeedbackCard";
+    card.className = "card";
+    card.style.marginTop = "10px";
+    card.style.background = "#0f172a";
+    card.style.border = "1px solid var(--border)";
+    card.style.borderRadius = "12px";
+    card.style.padding = "12px";
+
+    const topStack = document.getElementById("briefTopStack");
+    if (topStack && topStack.parentNode === briefView) {
+      topStack.insertAdjacentElement("afterend", card);
+    } else {
+      const promptRow = briefView.querySelector(":scope > div:last-child");
+      if (promptRow) {
+        briefView.insertBefore(card, promptRow);
+      } else {
+        briefView.appendChild(card);
+      }
+    }
+  }
+  return card;
+}
+
+function renderFeedbackWidget() {
+  const card = ensureFeedbackCard();
+  if (!card) return;
+
+  const latest = feedbackEntries[0] || null;
+  const ratingOptions = ["Spot on", "Too hard", "Too easy", "Off target"];
+
+  const pillsHtml = Array.from({ length: 10 }, (_, idx) => {
+    const n = idx + 1;
+    const active = selectedFeelScore === n;
+    return `<button type="button" class="secondary" onclick="setFeelScore(${n})" style="padding:6px 0; font-size:12px; font-weight:800; border-radius:8px; ${active ? "background:var(--accent); color:#071324; border-color:var(--accent);" : ""}">${n}</button>`;
+  }).join("");
+
+  const ratingsHtml = ratingOptions.map(opt => {
+    const active = selectedFeedbackRating === opt;
+    return `<button type="button" class="secondary" onclick="selectFeedbackRating('${escapeHtml(opt)}')" style="padding:6px 10px; font-size:12px; font-weight:700; border-radius:8px; ${active ? "background:var(--accent); color:#071324; border-color:var(--accent);" : ""}">${escapeHtml(opt)}</button>`;
+  }).join("");
+
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <div class="kpi-label" style="color:var(--accent);">How You Feel &amp; Quick Feedback</div>
+      <span id="feelStatusBadge" class="sub" style="color:var(--text); font-weight:700;">${escapeHtml(getFeelLabel(selectedFeelScore))}</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(10,1fr); gap:5px; margin-bottom:10px;">
+      ${pillsHtml}
+    </div>
+
+    <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text); margin-bottom:10px; cursor:pointer;">
+      <input id="restOverrideCheckbox" type="checkbox" ${restOverrideToday ? "checked" : ""} onchange="toggleRestOverrideToday(this.checked)" />
+      <span>Still need a rest day today? (overrides green numbers in brief)</span>
+    </label>
+
+    <div class="kpi-label" style="margin-bottom:6px;">Quick Feedback on Guidance</div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+      ${ratingsHtml}
+    </div>
+
+    <div style="display:flex; gap:8px; align-items:center;">
+      <input id="quickFeedbackNote" type="text" placeholder="Optional note (e.g., legs felt heavy after yesterday)..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#111827; color:var(--text); font-size:13px;" />
+      <button type="button" onclick="saveQuickFeedback()" style="padding:8px 12px; font-size:12px; font-weight:700; border-radius:8px;">Save Feedback</button>
+    </div>
+
+    <div id="feedbackSavedMsg" class="sub" style="margin-top:6px; color:var(--green); display:none;"></div>
+
+    <div id="recentFeedbackBox" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-size:12px; color:var(--muted);">
+      ${latest
+        ? `<div style="color:var(--text); font-weight:700;">Recent Logged Entry (${escapeHtml(latest.date)})</div>
+           <div>Feel: <strong>${latest.feel ? latest.feel + "/10" : "--"}</strong> • Rating: <strong>${escapeHtml(latest.rating || "--")}</strong>${latest.restOverride ? " • <strong>Rest override ON</strong>" : ""}</div>
+           ${latest.note ? `<div style="margin-top:2px;">Note: "${escapeHtml(latest.note)}"</div>` : ""}`
+        : `No feedback logged yet.`
+      }
+    </div>
+  `;
+}
+
+function setFeelScore(score) {
+  selectedFeelScore = score;
+  localStorage.setItem("icu_manual_feel_10", String(score));
+  localStorage.setItem("icu_manual_feel_date", isoDate(0));
+  renderFeedbackWidget();
+  generateDailyBrief(true);
+}
+
+function toggleRestOverrideToday(checked) {
+  restOverrideToday = Boolean(checked);
+  localStorage.setItem("icu_rest_override_date", isoDate(0));
+  localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
+  renderFeedbackWidget();
+  generateDailyBrief(true);
+}
+
+function selectFeedbackRating(rating) {
+  selectedFeedbackRating = selectedFeedbackRating === rating ? "" : rating;
+  localStorage.setItem("icu_last_feedback_rating", selectedFeedbackRating);
+  renderFeedbackWidget();
+}
+
+function saveQuickFeedback() {
+  const noteInput = document.getElementById("quickFeedbackNote");
+  const note = noteInput ? noteInput.value.trim() : "";
+  const entry = {
+    date: isoDate(0),
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    feel: selectedFeelScore,
+    rating: selectedFeedbackRating || "Logged",
+    restOverride: restOverrideToday,
+    note
+  };
+
+  feedbackEntries = [entry, ...feedbackEntries].slice(0, 20);
+  localStorage.setItem("icu_feedback_entries", JSON.stringify(feedbackEntries));
+  if (noteInput) noteInput.value = "";
+
+  renderFeedbackWidget();
+  const msg = document.getElementById("feedbackSavedMsg");
+  if (msg) {
+    msg.style.display = "block";
+    msg.textContent = `Saved feedback (${entry.rating}${entry.feel ? ", feel " + entry.feel + "/10" : ""}).`;
+  }
+}
+
+// ============================================================
 // BOOTSTRAP
 // ============================================================
 function initApp() {
   applyFullScreenCoachLayout();
+  renderFeedbackWidget();
 
   const { athleteId, icuKey, geminiKey } = getCreds();
   const aEl = document.getElementById("athleteIdInput");
