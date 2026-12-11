@@ -329,9 +329,16 @@
       pointer-events: none;
     }
 
-    .splash-card {
+    .splash-stack {
       width: 100%;
       max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .splash-card {
+      width: 100%;
       background: var(--card);
       border: 1px solid var(--accent);
       border-radius: 16px;
@@ -341,28 +348,30 @@
     }
 
     .splash-avatar {
-      width: 84px;
-      height: 84px;
+      width: 104px;
+      height: 104px;
       border-radius: 50%;
       object-fit: cover;
-      border: 2px solid var(--accent);
+      border: 3px solid var(--accent);
       background: #0f172a;
-      margin: 0 auto 12px auto;
+      margin: 0 auto 16px auto;
       display: block;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
 
     .splash-fallback {
-      width: 84px;
-      height: 84px;
+      width: 104px;
+      height: 104px;
       border-radius: 50%;
       align-items: center;
       justify-content: center;
       font-weight: 800;
-      font-size: 20px;
+      font-size: 24px;
       color: var(--accent);
       background: #0f172a;
-      border: 2px solid var(--accent);
-      margin: 0 auto 12px auto;
+      border: 3px solid var(--accent);
+      margin: 0 auto 16px auto;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
 
     .splash-actions {
@@ -376,7 +385,7 @@
 </head>
 <body>
   <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
-    <div class="splash-card">
+    <div class="splash-stack">
       <img
         src="./ana-avatar.png"
         alt="Ana"
@@ -384,16 +393,18 @@
         onerror="this.style.display='none'; document.getElementById('splashFallback').style.display='flex';"
       />
       <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
-      <div class="kpi-label" style="color:var(--accent);">Ana • Coach</div>
-      <div style="font-size:20px; font-weight:800; color:var(--text); margin-top:4px;">
-        Welcome back — ready when you are.
-      </div>
-      <div class="sub" style="color:var(--text); margin-top:8px; line-height:1.5;">
-        I can help you check your recovery and load trends, review rides and climb pacing, plan sessions and fueling, and build workouts for Intervals.icu.
-      </div>
-      <div class="splash-actions">
-        <button id="enterAppBtn" onclick="enterCoachApp()">Enter App</button>
-        <button class="secondary" onclick="enterCoachApp(3)">Open Coach</button>
+      <div class="splash-card">
+        <div class="kpi-label" style="color:var(--accent);">Ana • Coach</div>
+        <div style="font-size:20px; font-weight:800; color:var(--text); margin-top:4px;">
+          Welcome back — ready when you are.
+        </div>
+        <div class="sub" style="color:var(--text); margin-top:8px; line-height:1.5;">
+          I can help you check your recovery and load trends, review rides and climb pacing, plan sessions and fueling, and build workouts for Intervals.icu.
+        </div>
+        <div class="splash-actions">
+          <button id="enterAppBtn" onclick="enterCoachApp()">Enter App</button>
+          <button class="secondary" onclick="enterCoachApp(3)">Open Coach</button>
+        </div>
       </div>
     </div>
   </div>
