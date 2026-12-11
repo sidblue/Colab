@@ -1750,41 +1750,6 @@ function saveQuickFeedback() {
 
 
 // ============================================================
-// EXPORT TRAINING & COACH SUMMARY
-// ============================================================
-function exportCoachData() {
-  try {
-    const { athleteId } = getCreds();
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      athleteId,
-      ftp: getEffectiveFtp(),
-      latestWeightKg: getLatestWeight(),
-      targetWeightKg: TARGET_WEIGHT,
-      wellness: cachedWellness,
-      recentRides: cachedRides,
-      upcomingWorkouts: cachedUpcoming,
-      feelScore: selectedFeelScore,
-      restOverrideToday,
-      feedbackEntries,
-      coachChatHistory
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ana-coach-export-${isoDate(0)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus(`Exported ${isoDate(0)}`);
-  } catch (err) {
-    showError("Export failed: " + (err.message || err));
-  }
-}
-
-// ============================================================
 // BOOTSTRAP
 // ============================================================
 function initApp() {
