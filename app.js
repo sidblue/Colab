@@ -19,7 +19,7 @@ let activeCoachTab = "brief";
 let selectedClimbRideId = null;
 let lastClimbContext = null;
 let coachChatHistory = [];
-let anaWelcomeDismissed = sessionStorage.getItem("icu_ana_welcome_seen") === "1";
+let anaWelcomeDismissed = localStorage.getItem("icu_ana_welcome_dismissed") === "1" || sessionStorage.getItem("icu_ana_welcome_seen") === "1";
 
 // ============================================================
 // STORAGE & INITIALIZATION
@@ -135,13 +135,29 @@ function applyFullScreenCoachLayout() {
 // ============================================================
 function dismissAnaWelcome() {
   anaWelcomeDismissed = true;
-  sessionStorage.setItem("icu_ana_welcome_seen", "1");
+  try {
+    localStorage.setItem("icu_ana_welcome_dismissed", "1");
+    sessionStorage.setItem("icu_ana_welcome_seen", "1");
+  } catch {}
+  const splash = document.getElementById("anaSplash");
+  if (splash) {
+    splash.classList.add("hidden");
+    splash.style.display = "none";
+  }
   renderAnaWelcome();
 }
 
 function showAnaWelcome() {
   anaWelcomeDismissed = false;
-  sessionStorage.removeItem("icu_ana_welcome_seen");
+  try {
+    localStorage.removeItem("icu_ana_welcome_dismissed");
+    sessionStorage.removeItem("icu_ana_welcome_seen");
+  } catch {}
+  const splash = document.getElementById("anaSplash");
+  if (splash) {
+    splash.style.display = "flex";
+    requestAnimationFrame(() => splash.classList.remove("hidden"));
+  }
   renderAnaWelcome();
 }
 
