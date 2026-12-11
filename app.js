@@ -158,41 +158,50 @@ function renderAnaWelcome() {
   const hasKeys = Boolean(icuKey && geminiKey);
 
   host.innerHTML = `
-    <div class="card" style="border-color: var(--accent);">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
-        <div style="display:flex; align-items:center; gap:12px;">
-          <img
-            src="./ana-avatar.png"
-            alt="Ana"
-            style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); background:#0f172a; flex-shrink:0;"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-          />
-          <div style="display:none; width:48px; height:48px; border-radius:50%; align-items:center; justify-content:center; font-weight:800; font-size:13px; color:var(--accent); background:#0f172a; border:2px solid var(--accent); flex-shrink:0;">
-            ANA
-          </div>
-          <div>
-            <div class="kpi-label" style="color:var(--accent);">Ana • Coach</div>
-            <div style="font-size:16px; font-weight:800; color:var(--text); margin-top:2px;">
-              Welcome back — ready when you are.
-            </div>
-          </div>
+    <div style="background: radial-gradient(circle at 50% 28%, rgba(56, 189, 248, 0.14), rgba(11, 19, 36, 0.98) 70%); border: 1px solid var(--border); border-radius: 16px; padding: 24px 18px 20px; text-align: center; margin-bottom: 12px;">
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); margin-bottom: 18px;">
+        COLAB
+      </div>
+
+      <div style="position: relative; width: 196px; height: 196px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center;">
+        <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 28px rgba(56, 189, 248, 0.14);"></div>
+        <div style="position: absolute; inset: 14px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, 0.22);"></div>
+        <img
+          src="./ana-avatar.gif"
+          alt="Coach Ana"
+          style="width: 156px; height: 156px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); background: #0f172a; position: relative; z-index: 1;"
+          onerror="if (!this.dataset.pngTried) { this.dataset.pngTried = '1'; this.src = './ana-avatar.png'; } else { this.style.display = 'none'; this.nextElementSibling.style.display = 'flex'; }"
+        />
+        <div style="display: none; width: 156px; height: 156px; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; color: var(--accent); background: #0f172a; border: 2px solid var(--accent); position: relative; z-index: 1;">
+          ANA
         </div>
-        <button class="secondary" style="padding:5px 10px; font-size:12px;" onclick="dismissAnaWelcome()">
+      </div>
+
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 18px;">
+        COACH ANA
+      </div>
+
+      <div style="background: #131c2e; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 14px; padding: 18px 16px; max-width: 420px; margin: 0 auto; text-align: center;">
+        <div style="font-size: 17px; font-weight: 800; color: var(--text); margin-bottom: 8px;">
+          Welcome back Simon
+        </div>
+        <div class="sub" style="color: var(--muted); line-height: 1.5; font-size: 13px;">
+          I can help you check your recovery and load trends, review rides and climb pacing, plan sessions and fueling, and build workouts for Intervals.icu.
+        </div>
+
+        <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
+          <button type="button" style="padding: 8px 16px; font-size: 12px; font-weight: 700; border-radius: 8px;" onclick="dismissAnaWelcome(); ${hasKeys ? "syncAll(false);" : "toggleSettings(true);"}">
+            Enter App
+          </button>
+          <button type="button" class="secondary" style="padding: 8px 16px; font-size: 12px; font-weight: 700; border-radius: 8px;" onclick="dismissAnaWelcome(); goToPage(3);">
+            Open Coach
+          </button>
+        </div>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <button type="button" class="secondary" style="padding: 4px 10px; font-size: 11px; border-radius: 999px; opacity: 0.85;" onclick="dismissAnaWelcome()">
           Hide
-        </button>
-      </div>
-
-      <div class="sub" style="color:var(--text); margin-top:10px; line-height:1.5;">
-        I can help you check your recovery and load trends, review rides and climb pacing, plan sessions and fueling, and build workouts for Intervals.icu.
-      </div>
-
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
-        ${hasKeys
-          ? `<button style="padding:7px 12px; font-size:12px;" onclick="dismissAnaWelcome(); syncAll(false);">Sync &amp; Start</button>`
-          : `<button style="padding:7px 12px; font-size:12px;" onclick="dismissAnaWelcome(); toggleSettings(true);">Add API Keys</button>`
-        }
-        <button class="secondary" style="padding:7px 12px; font-size:12px;" onclick="dismissAnaWelcome(); goToPage(3);">
-          Open Coach
         </button>
       </div>
     </div>
@@ -407,15 +416,15 @@ async function syncAll(forceAi = false) {
     localStorage.setItem("icu_last_sync", new Date().toISOString());
 
     try {
-      const cachedCurve = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
-      if (cachedCurve && typeof cachedCurve === "object") {
-        powerCurve = cachedCurve;
-      }
-    } catch {
-      // Ignore
+    const cachedCurve = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
+    if (cachedCurve && typeof cachedCurve === "object") {
+      powerCurve = cachedCurve;
     }
+  } catch {
+    // Ignore
+  }
 
-    renderAll();
+  renderAll();
     fetchWeather();
 
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -457,15 +466,6 @@ function hydrateCachedData() {
   if (savedDebrief) {
     const dOut = document.getElementById("postRideDebriefBody");
     if (dOut) dOut.textContent = savedDebrief;
-  }
-
-  try {
-    const cachedCurve = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
-    if (cachedCurve && typeof cachedCurve === "object") {
-      powerCurve = cachedCurve;
-    }
-  } catch {
-    // Ignore
   }
 
   renderAll();
@@ -1397,7 +1397,7 @@ function renderRidesTab() {
             ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} •
             ${Math.round((r.distance || 0) / 1000)} km • ${Math.round(r.total_elevation_gain || 0)} m
           </div>
-          ${stravaId ? `<a href="[https://www.strava.com/activities/$](https://www.strava.com/activities/$){stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber);">View on Strava</a>` : ""}
+          ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber);">View on Strava</a>` : ""}
         </div>
         <div style="text-align:right;">
           <div style="font-weight:800; color:var(--accent);">${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W</div>
@@ -1423,4 +1423,354 @@ function renderLastRidePowerZones(ride) {
   const labels = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"];
   const colors = ["#94a3b8", "#38bdf8", "#22c55e", "#f59e0b", "#f97316", "#ef4444", "#a78bfa"];
   const vals = zoneSecs.slice(0, 7).map(z => (typeof z === "object" ? (z.secs || 0) : Number(z || 0)));
-  const total = vals.reduce((a, b)
+  const total = vals.reduce((a, b) => a + b, 0) || 1;
+
+  if (summary) {
+    summary.textContent = vals.slice(0, 5).map((v, i) => `${labels[i]} ${Math.round((v / total) * 100)}%`).join(" • ");
+  }
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(260, rect.width || 340);
+  const h = 150;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  const maxV = Math.max(...vals, 60);
+  const barW = (w - 28) / vals.length * 0.65;
+  vals.forEach((v, i) => {
+    const x = 14 + (i + 0.5) * ((w - 28) / vals.length) - barW / 2;
+    const barH = (v / maxV) * (h - 36);
+    const y = h - 20 - barH;
+    ctx.fillStyle = colors[i] || "#38bdf8";
+    ctx.fillRect(x, y, barW, Math.max(2, barH));
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(labels[i], x + 2, h - 6);
+  });
+}
+
+async function generatePostRideDebrief(force = false) {
+  const body = document.getElementById("postRideDebriefBody");
+  const { geminiKey } = getCreds();
+  const latest = cachedRides[0];
+  if (!body || !latest || !geminiKey) return;
+
+  const cacheId = "icu_debrief_ride_id";
+  if (!force && localStorage.getItem(cacheId) === String(latest.id) && localStorage.getItem("icu_cached_debrief")) {
+    body.textContent = localStorage.getItem("icu_cached_debrief");
+    return;
+  }
+
+  body.textContent = "Ana is analyzing your latest ride...";
+  try {
+    const prompt = `${buildAthleteSnapshot()}\n\nLatest Ride Details:
+- Title: ${latest.name}
+- Date: ${(latest.start_date_local || "").slice(0, 10)}
+- Duration: ${fmtDur(latest.moving_time)}, Distance: ${((latest.distance || 0) / 1000).toFixed(1)} km, Elevation: ${Math.round(latest.total_elevation_gain || 0)} m
+- Avg Power: ${Math.round(latest.average_watts || 0)}W, Normalized Power: ${Math.round(latest.icu_weighted_avg_watts || 0)}W, Avg HR: ${Math.round(latest.average_heartrate || 0)} bpm, Training Load: ${Math.round(latest.icu_training_load || 0)}
+
+Give a concise, insightful post-ride debrief as Ana (max 130 words): evaluate pacing/efficiency, load impact, and next recovery step.`;
+    const reply = await callGemini(prompt);
+    body.textContent = reply;
+    localStorage.setItem("icu_cached_debrief", reply);
+    localStorage.setItem(cacheId, String(latest.id));
+  } catch (err) {
+    body.textContent = `Debrief error: ${err.message}`;
+  }
+}
+
+async function analyzeRideClimb(activityId) {
+  selectedClimbRideId = activityId;
+  goToPage(3);
+  switchCoachTab("climb");
+
+  const ride = cachedRides.find(r => String(r.id) === String(activityId));
+  const sumBox = document.getElementById("climbSummaryBox");
+  const out = document.getElementById("climbOutput");
+  if (sumBox && ride) {
+    sumBox.innerHTML = `<div class="climb-pill"><strong>${escapeHtml(ride.name)}</strong><div class="sub">${fmtDur(ride.moving_time)} • ${Math.round(ride.total_elevation_gain || 0)} m climbing • NP ${Math.round(ride.icu_weighted_avg_watts || ride.average_watts || 0)}W</div></div>`;
+  }
+  if (!out) return;
+
+  out.textContent = "Ana is inspecting climb pacing and elevation profile...";
+  try {
+    const prompt = `${buildAthleteSnapshot()}\n\nAnalyze climb pacing for this ride: "${ride?.name || activityId}" (${fmtDur(ride?.moving_time)}, ${Math.round((ride?.distance || 0) / 1000)} km, ${Math.round(ride?.total_elevation_gain || 0)} m gain, NP ${Math.round(ride?.icu_weighted_avg_watts || ride?.average_watts || 0)}W, Avg HR ${Math.round(ride?.average_heartrate || 0)} bpm). Give 3 crisp bullet points on pacing discipline, cardiac drift, and how to improve 4-minute climb repeatability.`;
+    const reply = await callGemini(prompt);
+    out.textContent = reply;
+  } catch (err) {
+    out.textContent = `Climb analysis error: ${err.message}`;
+  }
+}
+
+// ============================================================
+// YOUR ZONES (POWER ZONES & ACTIVE SESSION BADGES)
+// ============================================================
+function getPowerZoneDefs(ftp) {
+  const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+  const z1Max = Math.round(safeFtp * 0.55);
+  const z2Min = z1Max + 1;
+  const z2Max = Math.round(safeFtp * 0.75);
+  const z3Min = z2Max + 1;
+  const z3Max = Math.round(safeFtp * 0.90);
+  const z4Min = z3Max + 1;
+  const z4Max = Math.round(safeFtp * 1.05);
+  const z5Min = z4Max + 1;
+  const z5Max = Math.round(safeFtp * 1.20);
+  const z6Min = z5Max + 1;
+
+  return [
+    { key: "Z1", name: "Recovery", color: "#94a3b8", range: `under ${z2Min} W` },
+    { key: "Z2", name: "Endurance", color: "#38bdf8", range: `${z2Min}–${z2Max} W` },
+    { key: "Z3", name: "Tempo", color: "#22c55e", range: `${z3Min}–${z3Max} W` },
+    { key: "Z4", name: "Threshold", color: "#f59e0b", range: `${z4Min}–${z4Max} W` },
+    { key: "Z5", name: "VO2", color: "#ef4444", range: `${z5Min}–${z5Max} W` },
+    { key: "Z6", name: "Anaerobic", color: "#a78bfa", range: `${z6Min}+ W` }
+  ];
+}
+
+function getActiveSessionZones() {
+  const { todayEvents, isRestScheduled } = getTodayScheduledContext();
+  const readiness = evaluateReadinessFlags();
+  if (isRestScheduled || readiness.fatigueFlag) {
+    return new Set(["Z1"]);
+  }
+  const combinedText = todayEvents.map(e => `${e.name || ""} ${e.description || ""}`).join(" ");
+  if (/vo2|4-?min|repeat|interval|climb/i.test(combinedText) || !todayEvents.length) {
+    return new Set(["Z1", "Z5"]);
+  }
+  return new Set(["Z1", "Z2"]);
+}
+
+function ensureYourZonesCard() {
+  const host = document.getElementById("overviewSnapshotCards");
+  if (!host) return null;
+
+  let card = document.getElementById("yourZonesCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "yourZonesCard";
+    card.className = "card";
+    host.appendChild(card);
+  }
+  return card;
+}
+
+function renderYourZonesCard() {
+  const card = ensureYourZonesCard();
+  if (!card) return;
+
+  const ftp = getEffectiveFtp();
+  const defs = getPowerZoneDefs(ftp);
+  const activeZones = getActiveSessionZones();
+
+  const rowsHtml = defs.map((z, idx) => {
+    const inSession = activeZones.has(z.key);
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px; ${idx < defs.length - 1 ? "border-bottom:1px solid var(--border);" : ""} ${inSession ? "background:rgba(56,189,248,0.08);" : ""}">
+        <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+          <span style="width:3px; height:20px; border-radius:2px; background:${z.color}; flex-shrink:0;"></span>
+          <span style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;">${escapeHtml(z.key)} · ${escapeHtml(z.name)}</span>
+          ${inSession ? `<span style="font-size:10px; font-weight:800; letter-spacing:0.04em; padding:2px 6px; border-radius:5px; background:rgba(56,189,248,0.18); color:var(--accent); white-space:nowrap;">THIS SESSION</span>` : ""}
+        </div>
+        <span class="sub" style="color:var(--text); font-weight:600; white-space:nowrap;">${escapeHtml(z.range)}</span>
+      </div>
+    `;
+  }).join("");
+
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="kpi-label">Your Zones · Power · FTP ${ftp} W</div>
+      <span class="sub" style="color:var(--accent); font-weight:700;">Live Targets</span>
+    </div>
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
+      ${rowsHtml}
+    </div>
+  `;
+}
+
+// ============================================================
+// QUICK FEEL (1-10) & FEEDBACK WIDGET
+// ============================================================
+let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
+let restOverrideToday = localStorage.getItem("icu_rest_override_date") === isoDate(0) && localStorage.getItem("icu_rest_override_val") === "1";
+let selectedFeedbackRating = localStorage.getItem("icu_last_feedback_rating") || "";
+let feedbackEntries = [];
+
+try {
+  feedbackEntries = JSON.parse(localStorage.getItem("icu_feedback_entries") || "[]");
+  if (!Array.isArray(feedbackEntries)) feedbackEntries = [];
+} catch {
+  feedbackEntries = [];
+}
+
+function getFeelLabel(score) {
+  if (!score) return "Tap 1–10";
+  if (score <= 2) return `${score} — Wiped out / heavy legs`;
+  if (score <= 4) return `${score} — Tired / flat`;
+  if (score <= 6) return `${score} — Steady / manageable`;
+  if (score <= 8) return `${score} — Good / capable`;
+  return `${score} — Fresh / ready to rip`;
+}
+
+function ensureFeedbackCard() {
+  const briefView = document.getElementById("briefView");
+  if (!briefView) return null;
+
+  let card = document.getElementById("quickFeedbackCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "quickFeedbackCard";
+    card.className = "card";
+    card.style.marginTop = "10px";
+    card.style.background = "#0f172a";
+    card.style.border = "1px solid var(--border)";
+    card.style.borderRadius = "12px";
+    card.style.padding = "12px";
+
+    const topStack = document.getElementById("briefTopStack");
+    if (topStack && topStack.parentNode === briefView) {
+      topStack.insertAdjacentElement("afterend", card);
+    } else {
+      const promptRow = briefView.querySelector(":scope > div:last-child");
+      if (promptRow) {
+        briefView.insertBefore(card, promptRow);
+      } else {
+        briefView.appendChild(card);
+      }
+    }
+  }
+  return card;
+}
+
+function renderFeedbackWidget() {
+  const card = ensureFeedbackCard();
+  if (!card) return;
+
+  const latest = feedbackEntries[0] || null;
+  const ratingOptions = ["Spot on", "Too hard", "Too easy", "Off target"];
+
+  const pillsHtml = Array.from({ length: 10 }, (_, idx) => {
+    const n = idx + 1;
+    const active = selectedFeelScore === n;
+    return `<button type="button" class="secondary" onclick="setFeelScore(${n})" style="padding:6px 0; font-size:12px; font-weight:800; border-radius:8px; ${active ? "background:var(--accent); color:#071324; border-color:var(--accent);" : ""}">${n}</button>`;
+  }).join("");
+
+  const ratingsHtml = ratingOptions.map(opt => {
+    const active = selectedFeedbackRating === opt;
+    return `<button type="button" class="secondary" onclick="selectFeedbackRating('${escapeHtml(opt)}')" style="padding:6px 10px; font-size:12px; font-weight:700; border-radius:8px; ${active ? "background:var(--accent); color:#071324; border-color:var(--accent);" : ""}">${escapeHtml(opt)}</button>`;
+  }).join("");
+
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <div class="kpi-label" style="color:var(--accent);">How You Feel &amp; Quick Feedback</div>
+      <span id="feelStatusBadge" class="sub" style="color:var(--text); font-weight:700;">${escapeHtml(getFeelLabel(selectedFeelScore))}</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(10,1fr); gap:5px; margin-bottom:10px;">
+      ${pillsHtml}
+    </div>
+
+    <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text); margin-bottom:10px; cursor:pointer;">
+      <input id="restOverrideCheckbox" type="checkbox" ${restOverrideToday ? "checked" : ""} onchange="toggleRestOverrideToday(this.checked)" />
+      <span>Still need a rest day today? (overrides green numbers in brief)</span>
+    </label>
+
+    <div class="kpi-label" style="margin-bottom:6px;">Quick Feedback on Guidance</div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+      ${ratingsHtml}
+    </div>
+
+    <div style="display:flex; gap:8px; align-items:center;">
+      <input id="quickFeedbackNote" type="text" placeholder="Optional note (e.g., legs felt heavy after yesterday)..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#111827; color:var(--text); font-size:13px;" />
+      <button type="button" onclick="saveQuickFeedback()" style="padding:8px 12px; font-size:12px; font-weight:700; border-radius:8px;">Save Feedback</button>
+    </div>
+
+    <div id="feedbackSavedMsg" class="sub" style="margin-top:6px; color:var(--green); display:none;"></div>
+
+    <div id="recentFeedbackBox" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-size:12px; color:var(--muted);">
+      ${latest
+        ? `<div style="color:var(--text); font-weight:700;">Recent Logged Entry (${escapeHtml(latest.date)})</div>
+           <div>Feel: <strong>${latest.feel ? latest.feel + "/10" : "--"}</strong> • Rating: <strong>${escapeHtml(latest.rating || "--")}</strong>${latest.restOverride ? " • <strong>Rest override ON</strong>" : ""}</div>
+           ${latest.note ? `<div style="margin-top:2px;">Note: "${escapeHtml(latest.note)}"</div>` : ""}`
+        : `No feedback logged yet.`
+      }
+    </div>
+  `;
+}
+
+function setFeelScore(score) {
+  selectedFeelScore = score;
+  localStorage.setItem("icu_manual_feel_10", String(score));
+  localStorage.setItem("icu_manual_feel_date", isoDate(0));
+  renderFeedbackWidget();
+  generateDailyBrief(true);
+}
+
+function toggleRestOverrideToday(checked) {
+  restOverrideToday = Boolean(checked);
+  localStorage.setItem("icu_rest_override_date", isoDate(0));
+  localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
+  renderFeedbackWidget();
+  generateDailyBrief(true);
+}
+
+function selectFeedbackRating(rating) {
+  selectedFeedbackRating = selectedFeedbackRating === rating ? "" : rating;
+  localStorage.setItem("icu_last_feedback_rating", selectedFeedbackRating);
+  renderFeedbackWidget();
+}
+
+function saveQuickFeedback() {
+  const noteInput = document.getElementById("quickFeedbackNote");
+  const note = noteInput ? noteInput.value.trim() : "";
+  const entry = {
+    date: isoDate(0),
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    feel: selectedFeelScore,
+    rating: selectedFeedbackRating || "Logged",
+    restOverride: restOverrideToday,
+    note
+  };
+
+  feedbackEntries = [entry, ...feedbackEntries].slice(0, 20);
+  localStorage.setItem("icu_feedback_entries", JSON.stringify(feedbackEntries));
+  if (noteInput) noteInput.value = "";
+
+  renderFeedbackWidget();
+  const msg = document.getElementById("feedbackSavedMsg");
+  if (msg) {
+    msg.style.display = "block";
+    msg.textContent = `Saved feedback (${entry.rating}${entry.feel ? ", feel " + entry.feel + "/10" : ""}).`;
+  }
+}
+
+// ============================================================
+// BOOTSTRAP
+// ============================================================
+function initApp() {
+  applyFullScreenCoachLayout();
+  renderFeedbackWidget();
+
+  const { athleteId, icuKey, geminiKey } = getCreds();
+  const aEl = document.getElementById("athleteIdInput");
+  const iEl = document.getElementById("icuKeyInput");
+  const gEl = document.getElementById("geminiKeyInput");
+  if (aEl) aEl.value = athleteId;
+  if (iEl) iEl.value = icuKey;
+  if (gEl) gEl.value = geminiKey;
+
+  hydrateCachedData();
+  renderAnaWelcome();
+
+  if (icuKey) {
+    syncAll(false);
+  } else {
+    setStatus("Tap Keys to start");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", initApp);
