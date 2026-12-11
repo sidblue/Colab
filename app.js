@@ -911,24 +911,107 @@ function buildAthleteSnapshot() {
 - Recent Rides:\n${recentRidesSummary || "None"}`;
 }
 
+function getTodayScheduledContext() {
+  const todayStr = isoDate(0);
+  const todayEvents = (cachedUpcoming || []).filter(e =>
+    String(e.start_date_local || "").startsWith(todayStr)
+  );
+  const isRestScheduled = todayEvents.some(e =>
+    /rest|recovery\s*day|off/i.test(`${e.name || ""} ${e.description || ""}`)
+  );
+  return { todayStr, todayEvents, isRestScheduled };
+}
+
+function evaluateReadinessFlags() {
+  const latest = cachedWellness[cachedWellness.length - 1] || {};
+  const ctl = latest.ctl != null ? Number(latest.ctl) : null;
+  const atl = latest.atl != null ? Number(latest.atl) : null;
+  const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
+  const sleepHours = latest.sleepSecs ? +(latest.sleepSecs / 3600).toFixed(1) : null;
+  const hrv = latest.hrv != null ? Number(latest.hrv) : null;
+  const rhr = latest.restingHR != null ? Number(latest.restingHR) : null;
+
+  const hrvVals = cachedWellness
+    .map(w => w.hrv)
+    .filter(v => typeof v === "number" && !isNaN(v) && v > 0);
+  const avgHrv = hrvVals.length
+    ? hrvVals.reduce((a, b) => a + b, 0) / hrvVals.length
+    : null;
+
+  const rhrVals = cachedWellness
+    .map(w => w.restingHR)
+    .filter(v => typeof v === "number" && !isNaN(v) && v > 0);
+  const minRhr = rhrVals.length ? Math.min(...rhrVals) : null;
+
+  const reasons = [];
+  if (tsb != null && tsb <= -22) reasons.push(`TSB ${tsb} (deep fatigue)`);
+  if (sleepHours != null && sleepHours < 6.5) reasons.push(`sleep ${sleepHours}h (<6.5h)`);
+  if (hrv != null && avgHrv != null && hrv < avgHrv * 0.85) {
+    reasons.push(`HRV ${Math.round(hrv)}ms vs ~${Math.round(avgHrv)}ms baseline`);
+  }
+  if (rhr != null && minRhr != null && rhr >= minRhr + 6) {
+    reasons.push(`RHR ${Math.round(rhr)}bpm (+${Math.round(rhr - minRhr)}bpm above 14d low)`);
+  }
+
+  return {
+    tsb,
+    sleepHours,
+    hrv,
+    avgHrv,
+    rhr,
+    minRhr,
+    fatigueFlag: reasons.length >= 2 || (tsb != null && tsb <= -28),
+    reasons
+  };
+}
+
 async function generateDailyBrief(force = false) {
   const out = document.getElementById("coachOutput");
   const { geminiKey } = getCreds();
   if (!out || !geminiKey) return;
 
+  const { todayStr, todayEvents, isRestScheduled } = getTodayScheduledContext();
+  const readiness = evaluateReadinessFlags();
   const todayKey = "icu_brief_date";
-  if (!force && localStorage.getItem(todayKey) === isoDate(0) && localStorage.getItem("icu_cached_brief")) {
+  const cacheSigKey = "icu_brief_sig";
+  const currentSig = `${todayStr}|rest=${isRestScheduled}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}`;
+
+  if (
+    !force &&
+    localStorage.getItem(todayKey) === todayStr &&
+    localStorage.getItem(cacheSigKey) === currentSig &&
+    localStorage.getItem("icu_cached_brief")
+  ) {
     out.textContent = localStorage.getItem("icu_cached_brief");
     return;
   }
 
-  out.textContent = "Ana is reviewing your readiness and training load...";
+  out.textContent = "Ana is checking your schedule, recovery flags, and training load...";
   try {
-    const prompt = `${buildAthleteSnapshot()}\n\nWrite a concise, practical daily coaching brief (max 140 words) as Ana: assess today's readiness from TSB/HRV/sleep, recommend today's training focus, and give one actionable climbing/fueling tip.`;
+    const eventSummary = todayEvents.length
+      ? todayEvents.map(e => `${e.name || "Event"} (${e.type || "WORKOUT"})`).join(", ")
+      : "None explicitly listed on calendar";
+
+    const guardInstruction = isRestScheduled || readiness.fatigueFlag
+      ? `SCHEDULE & RECOVERY GUARDRAIL:
+- Today's scheduled calendar items: ${eventSummary} (Rest/recovery scheduled: ${isRestScheduled ? "YES" : "NO"}).
+- Fatigue/recovery flags detected: ${readiness.fatigueFlag ? "YES (" + readiness.reasons.join("; ") + ")" : "NO"}.
+- Because a rest day is scheduled or recovery flags are elevated, DO NOT prescribe 4-minute climbing repeats or high-intensity intervals today. Prioritize recovery/rest or very easy spin if appropriate, and clearly explain why.`
+      : `SCHEDULE & RECOVERY CHECK:
+- Today's scheduled calendar items: ${eventSummary}.
+- Fatigue/recovery flags detected: NO (${readiness.reasons.join("; ") || "readiness looks clear"}).
+- You may recommend quality climbing work if appropriate alongside today's schedule.`;
+
+    const prompt = `${buildAthleteSnapshot()}
+
+${guardInstruction}
+
+Write a concise, practical daily coaching brief (max 140 words) as Ana: check today's scheduled event and readiness/fatigue flags first, recommend today's training focus consistently, and give one actionable climbing/fueling tip.`;
     const reply = await callGemini(prompt);
     out.textContent = reply;
     localStorage.setItem("icu_cached_brief", reply);
-    localStorage.setItem(todayKey, isoDate(0));
+    localStorage.setItem(todayKey, todayStr);
+    localStorage.setItem(cacheSigKey, currentSig);
   } catch (err) {
     out.textContent = `Could not generate brief: ${err.message}`;
   }
