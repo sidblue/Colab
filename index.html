@@ -28,6 +28,10 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    html, body {
+      overscroll-behavior-y: none;
+    }
+
     body {
       margin: 0;
       padding: 0 0 28px 0;
@@ -766,17 +770,31 @@
 
   <script>
     function enterCoachApp(targetPage = null) {
+      try {
+        localStorage.setItem("icu_ana_welcome_dismissed", "1");
+        sessionStorage.setItem("icu_ana_welcome_seen", "1");
+      } catch {}
       const splash = document.getElementById("anaSplash");
       if (splash) {
         splash.classList.add("hidden");
-        setTimeout(() => {
-          splash.style.display = "none";
-        }, 260);
+        splash.style.display = "none";
       }
       if (typeof targetPage === "number" && typeof goToPage === "function") {
         goToPage(targetPage);
       }
     }
+
+    (function hideSplashIfAlreadyEntered() {
+      try {
+        if (localStorage.getItem("icu_ana_welcome_dismissed") === "1") {
+          const splash = document.getElementById("anaSplash");
+          if (splash) {
+            splash.classList.add("hidden");
+            splash.style.display = "none";
+          }
+        }
+      } catch {}
+    })();
 
     let currentPageIdx = 0;
 
