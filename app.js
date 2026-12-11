@@ -19,7 +19,7 @@ let activeCoachTab = "brief";
 let selectedClimbRideId = null;
 let lastClimbContext = null;
 let coachChatHistory = [];
-let anaWelcomeDismissed = localStorage.getItem("icu_ana_welcome_dismissed") === "1" || sessionStorage.getItem("icu_ana_welcome_seen") === "1";
+let anaWelcomeDismissed = false;
 
 // ============================================================
 // STORAGE & INITIALIZATION
@@ -135,10 +135,6 @@ function applyFullScreenCoachLayout() {
 // ============================================================
 function dismissAnaWelcome() {
   anaWelcomeDismissed = true;
-  try {
-    localStorage.setItem("icu_ana_welcome_dismissed", "1");
-    sessionStorage.setItem("icu_ana_welcome_seen", "1");
-  } catch {}
   const splash = document.getElementById("anaSplash");
   if (splash) {
     splash.classList.add("hidden");
@@ -149,10 +145,6 @@ function dismissAnaWelcome() {
 
 function showAnaWelcome() {
   anaWelcomeDismissed = false;
-  try {
-    localStorage.removeItem("icu_ana_welcome_dismissed");
-    sessionStorage.removeItem("icu_ana_welcome_seen");
-  } catch {}
   const splash = document.getElementById("anaSplash");
   if (splash) {
     splash.style.display = "flex";
@@ -183,7 +175,7 @@ function renderAnaWelcome() {
         <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 36px rgba(56, 189, 248, 0.18);"></div>
         <div style="position: absolute; inset: 16px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, 0.22);"></div>
         <img
-          src="./ana-avatar.gif"
+          src="./ana-avatar.gif?v=2"
           alt="Coach Ana"
           style="width: 82%; height: 82%; border-radius: 50%; object-fit: cover; object-position: center 16%; border: 2px solid var(--accent); background: #0f172a; position: relative; z-index: 1;"
           onerror="if (!this.dataset.pngTried) { this.dataset.pngTried = '1'; this.src = './ana-avatar.png'; } else { this.style.display = 'none'; this.nextElementSibling.style.display = 'flex'; }"
