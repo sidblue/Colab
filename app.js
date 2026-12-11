@@ -405,7 +405,6 @@ function renderOverviewKpis() {
     tsbTag.textContent = "--";
   }
 
-  // Sleep, HRV, RHR, Weight
   const sleepSeries = cachedWellness.map(w => w.sleepSecs ? w.sleepSecs / 3600 : null);
   const hrvSeries = cachedWellness.map(w => w.hrv ?? null);
   const rhrSeries = cachedWellness.map(w => w.restingHR ?? null);
@@ -675,7 +674,6 @@ function drawTrendChart() {
     });
   });
 
-  // X-axis date labels
   ctx.fillStyle = "#94a3b8";
   ctx.font = "10px sans-serif";
   [0, Math.floor((n - 1) / 2), n - 1].forEach(idx => {
