@@ -68,6 +68,69 @@ function saveKeys() {
 }
 
 // ============================================================
+// FULL-SCREEN COACH VIEW LAYOUT
+// ============================================================
+function applyFullScreenCoachLayout() {
+  if (!document.getElementById("anaCoachLayoutOverrides")) {
+    const style = document.createElement("style");
+    style.id = "anaCoachLayoutOverrides";
+    style.textContent = `
+      #page3.page-section {
+        min-height: calc(100dvh - 114px);
+      }
+      #page3 > .card {
+        min-height: calc(100dvh - 134px);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        margin-bottom: 0;
+      }
+      #page3 #briefView {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      #page3 #coachChatThread {
+        max-height: none !important;
+        overflow-y: visible !important;
+        flex: 1 1 auto;
+      }
+      #page3 #climbView {
+        flex: 1 1 auto;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  const thread = document.getElementById("coachChatThread");
+  if (thread) {
+    thread.style.maxHeight = "none";
+    thread.style.overflowY = "visible";
+  }
+
+  const briefView = document.getElementById("briefView");
+  if (briefView) {
+    const promptRow = briefView.querySelector(":scope > div:last-child");
+    if (promptRow && !document.getElementById("briefTopStack")) {
+      const topStack = document.createElement("div");
+      topStack.id = "briefTopStack";
+      topStack.style.display = "flex";
+      topStack.style.flexDirection = "column";
+      topStack.style.gap = "10px";
+      topStack.style.flex = "1 1 auto";
+
+      const coachOutput = document.getElementById("coachOutput");
+      if (coachOutput) topStack.appendChild(coachOutput);
+      if (thread) topStack.appendChild(thread);
+
+      briefView.insertBefore(topStack, promptRow);
+    }
+  }
+}
+
+// ============================================================
 // ANA WELCOME CARD
 // ============================================================
 function dismissAnaWelcome() {
@@ -99,10 +162,10 @@ function renderAnaWelcome() {
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
         <div style="display:flex; align-items:center; gap:12px;">
           <img
-            src="./ana-avatar.png"
+            src="./ana-avatar.gif"
             alt="Ana"
             style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); background:#0f172a; flex-shrink:0;"
-            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src = './ana-avatar.png'; } else { this.style.display='none'; this.nextElementSibling.style.display='flex'; }"
           />
           <div style="display:none; width:48px; height:48px; border-radius:50%; align-items:center; justify-content:center; font-weight:800; font-size:13px; color:var(--accent); background:#0f172a; border:2px solid var(--accent); flex-shrink:0;">
             ANA
@@ -900,15 +963,17 @@ function renderCoachChat() {
 
   thread.style.display = "flex";
   thread.style.flexDirection = "column";
+  thread.style.maxHeight = "none";
+  thread.style.overflowY = "visible";
   if (clearBtn) clearBtn.style.display = "inline-block";
 
   thread.innerHTML = coachChatHistory.map(m => `
-    <div style="background:#0f172a; border:1px solid ${m.role === "Ana" ? "var(--accent)" : "var(--border)"}; border-radius:9px; padding:8px 10px; font-size:13px;">
-      <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"}; margin-bottom:2px;">${escapeHtml(m.role)}</div>
-      <div style="white-space:pre-wrap;">${escapeHtml(m.text)}</div>
+    <div style="background:#0f172a; border:1px solid ${m.role === "Ana" ? "var(--accent)" : "var(--border)"}; border-radius:9px; padding:10px 12px; font-size:14px;">
+      <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"}; margin-bottom:4px;">${escapeHtml(m.role)}</div>
+      <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
     </div>
   `).join("");
-  thread.scrollTop = thread.scrollHeight;
+  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
 function clearCoachChat() {
@@ -922,7 +987,7 @@ function switchCoachTab(tab) {
   document.getElementById("coachTabClimb")?.classList.toggle("active", tab === "climb");
   const bView = document.getElementById("briefView");
   const cView = document.getElementById("climbView");
-  if (bView) bView.style.display = tab === "brief" ? "block" : "none";
+  if (bView) bView.style.display = tab === "brief" ? "flex" : "none";
   if (cView) cView.style.display = tab === "climb" ? "block" : "none";
 }
 
@@ -1235,6 +1300,8 @@ async function analyzeRideClimb(activityId) {
 // BOOTSTRAP
 // ============================================================
 function initApp() {
+  applyFullScreenCoachLayout();
+
   const { athleteId, icuKey, geminiKey } = getCreds();
   const aEl = document.getElementById("athleteIdInput");
   const iEl = document.getElementById("icuKeyInput");
