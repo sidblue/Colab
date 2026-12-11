@@ -1143,13 +1143,24 @@ async function runGemini() {
   const q = input?.value.trim();
   if (!q) return;
 
+  const isSkipOrEasyHome = /skip|skipping|not doing|don't want|do not want|ride home|riding home|easy ride|recovery spin|spin home/i.test(q);
+  if (isSkipOrEasyHome) {
+    restOverrideToday = true;
+    localStorage.setItem("icu_rest_override_date", isoDate(0));
+    localStorage.setItem("icu_rest_override_val", "1");
+    renderFeedbackWidget();
+  }
+
   coachChatHistory.push({ role: "You", text: q });
   renderCoachChat();
   input.value = "";
   if (btn) btn.disabled = true;
 
   try {
-    const prompt = `${buildAthleteSnapshot()}\n\nAthlete question: ${q}\n\nRespond directly as Ana, an insightful road cycling coach. Keep it focused and actionable.`;
+    const modeNote = isSkipOrEasyHome
+      ? "\nIMPORTANT ATHLETE PREFERENCE: The athlete is skipping today's structured workout and just wants an easy ride / spin home. Do NOT prescribe intervals, VO2 repeats, Sweet Spot efforts, or a structured workout today—keep guidance focused on an easy ride home, recovery, and light fueling."
+      : "";
+    const prompt = `${buildAthleteSnapshot()}${modeNote}\n\nAthlete question: ${q}\n\nRespond directly as Ana, an insightful road cycling coach. Keep it focused and actionable.`;
     const reply = await callGemini(prompt);
     coachChatHistory.push({ role: "Ana", text: reply });
   } catch (err) {
@@ -1674,9 +1685,9 @@ function renderFeedbackWidget() {
       ${pillsHtml}
     </div>
 
-    <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text); margin-bottom:10px; cursor:pointer;">
-      <input id="restOverrideCheckbox" type="checkbox" ${restOverrideToday ? "checked" : ""} onchange="toggleRestOverrideToday(this.checked)" />
-      <span>Still need a rest day today? (overrides green numbers in brief)</span>
+    <label style="display:flex; align-items:center; gap:10px; font-size:12px; color:var(--text); margin-bottom:10px; cursor:pointer; width:100%;">
+      <input id="restOverrideCheckbox" type="checkbox" ${restOverrideToday ? "checked" : ""} onchange="toggleRestOverrideToday(this.checked)" style="width:18px; height:18px; flex:0 0 18px; margin:0; accent-color:var(--accent);" />
+      <span style="flex:1; min-width:0; line-height:1.35;">Still need a rest day today? (overrides green numbers in brief)</span>
     </label>
 
     <div class="kpi-label" style="margin-bottom:6px;">Quick Feedback on Guidance</div>
