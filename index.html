@@ -311,9 +311,93 @@
       background: rgba(56, 189, 248, 0.14);
       border-color: var(--accent);
     }
+    #anaSplash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    #anaSplash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--accent);
+      border-radius: 16px;
+      padding: 22px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .splash-avatar {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--accent);
+      background: #0f172a;
+      margin: 0 auto 12px auto;
+      display: block;
+    }
+
+    .splash-fallback {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 20px;
+      color: var(--accent);
+      background: #0f172a;
+      border: 2px solid var(--accent);
+      margin: 0 auto 12px auto;
+    }
+
+    .splash-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
+  <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
+    <div class="splash-card">
+      <img
+        src="./ana-avatar.png"
+        alt="Ana"
+        class="splash-avatar"
+        onerror="this.style.display='none'; document.getElementById('splashFallback').style.display='flex';"
+      />
+      <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
+      <div class="kpi-label" style="color:var(--accent);">Ana • Coach</div>
+      <div style="font-size:20px; font-weight:800; color:var(--text); margin-top:4px;">
+        Welcome back — ready when you are.
+      </div>
+      <div class="sub" style="color:var(--text); margin-top:8px; line-height:1.5;">
+        I can help you check your recovery and load trends, review rides and climb pacing, plan sessions and fueling, and build workouts for Intervals.icu.
+      </div>
+      <div class="splash-actions">
+        <button id="enterAppBtn" onclick="enterCoachApp()">Enter App</button>
+        <button class="secondary" onclick="enterCoachApp(3)">Open Coach</button>
+      </div>
+    </div>
+  </div>
+
   <header>
     <div>
       <div class="brand-title">ICU + Gemini Coach</div>
@@ -357,7 +441,6 @@
     </div>
 
     <div id="errorBox"></div>
-    <div id="anaWelcomeCard"></div>
 
     <div class="pages-viewport">
       <div id="pagesTrack" class="pages-track">
@@ -605,6 +688,19 @@
   </div>
 
   <script>
+    function enterCoachApp(targetPage = null) {
+      const splash = document.getElementById("anaSplash");
+      if (splash) {
+        splash.classList.add("hidden");
+        setTimeout(() => {
+          splash.style.display = "none";
+        }, 260);
+      }
+      if (typeof targetPage === "number" && typeof goToPage === "function") {
+        goToPage(targetPage);
+      }
+    }
+
     let currentPageIdx = 0;
 
     function goToPage(idx, instant = false) {
