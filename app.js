@@ -756,27 +756,47 @@ function renderPlanAndFuel() {
 // ============================================================
 // GEMINI AI COACH & CLIMB PACING
 // ============================================================
+const GEMINI_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash-lite"
+];
+
 async function callGemini(promptText) {
   const { geminiKey } = getCreds();
   if (!geminiKey) throw new Error("Missing Gemini API key. Tap Keys to configure.");
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: promptText }] }]
-    })
-  });
+  let lastErr = null;
+  for (const model of GEMINI_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }]
+      })
+    });
 
-  if (!res.ok) {
+    if (res.ok) {
+      const data = await res.json();
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini.";
+    }
+
     const errTxt = await res.text().catch(() => "");
-    throw new Error(`Gemini (${res.status}): ${errTxt.slice(0, 140) || res.statusText}`);
+    lastErr = new Error(`Gemini (${res.status} on ${model}): ${errTxt.slice(0, 140) || res.statusText}`);
+    if (res.status !== 404) {
+      throw lastErr;
+    }
   }
 
-  const data = await res.json();
-  return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini.";
+  throw lastErr || new Error("No supported Gemini model available.");
 }
+
+async function callGeminiLegacyDisabled(promptText) {
+  const { geminiKey } = getCreds();
+  if (!geminiKey) throw new Error("Missing Gemini API key. Tap Keys to configure.");
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
 
 function buildAthleteSnapshot() {
   const latest = cachedWellness[cachedWellness.length - 1] || {};
