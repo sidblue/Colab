@@ -7,7 +7,7 @@ if ("serviceWorker" in navigator) {
 // ============================================================
 const DEFAULT_FTP = 280;
 const DEFAULT_MAX_HR = 185;
-const TARGET_WEIGHT = 73.0;
+const TARGET_WEIGHT = 78.0;
 const TARGET_4M_WKG = 5.0;
 
 let cachedWellness = [];
@@ -826,22 +826,31 @@ function renderPlanAndFuel() {
   if (nCard) {
     const restProtein = Math.round(wt * 1.8);
     const rideCarbsHr = "60–80 g/hr";
+    const kgToGo = Math.max(0, +(wt - TARGET_WEIGHT).toFixed(1));
     nCard.innerHTML = `
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div class="kpi-label">Fueling &amp; Body Composition Targets</div>
-          <span class="sub" style="color:var(--amber); font-weight:700;">${wt.toFixed(1)} → ${TARGET_WEIGHT} kg</span>
+          <div class="kpi-label">78 kg Diet &amp; Ride Fueling Plan</div>
+          <span class="sub" style="color:var(--amber); font-weight:700;">${wt.toFixed(1)} → ${TARGET_WEIGHT.toFixed(1)} kg (${kgToGo.toFixed(1)} kg to go)</span>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
+        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
           <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:9px;">
-            <div class="sub">Daily Protein Floor</div>
+            <div class="sub">Daily Protein Target</div>
             <div style="font-size:16px; font-weight:800; color:var(--green);">${restProtein} g/day</div>
-            <div class="sub">1.8 g/kg to protect lean power</div>
+            <div class="sub">~1.8 g/kg to hold climbing wattage</div>
           </div>
           <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:9px;">
             <div class="sub">On-Bike Fueling (&gt;75m)</div>
             <div style="font-size:16px; font-weight:800; color:var(--accent);">${rideCarbsHr}</div>
-            <div class="sub">Fuel the work, deficit off-bike</div>
+            <div class="sub">Fuel hard/long rides; modest deficit off-bike</div>
+          </div>
+        </div>
+        <div class="climb-pill" style="margin-bottom:0;">
+          <strong>78 kg Cut &amp; Fueling Rules</strong>
+          <div class="sub" style="margin-top:4px; line-height:1.45;">
+            • Aim for ~0.3–0.5 kg/week so 4-min climbing power isn't sacrificed.<br/>
+            • Front-load carbs around key climbs/intervals; keep evening snacks light and protein-led.<br/>
+            • Hydrate steadily on rides and match extra carbs to high-TSS climbing days.
           </div>
         </div>
       </div>
