@@ -315,11 +315,13 @@
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 50% 24%, rgba(56, 189, 248, 0.16), transparent 58%),
+        var(--bg);
       display: flex;
-      align-items: center;
+      align-items: stretch;
       justify-content: center;
-      padding: 20px;
+      padding: calc(env(safe-area-inset-top, 14px) + 12px) 16px calc(env(safe-area-inset-bottom, 20px) + 16px) 16px;
       opacity: 1;
       transition: opacity 0.25s ease;
     }
@@ -331,10 +333,102 @@
 
     .splash-stack {
       width: 100%;
-      max-width: 420px;
+      max-width: 460px;
+      height: 100%;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
       align-items: center;
+      gap: 12px;
+    }
+
+    .splash-header-label {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-align: center;
+      padding-top: 2px;
+      flex-shrink: 0;
+    }
+
+    .splash-hero-wrap {
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 260px;
+      max-height: 58dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 0;
+    }
+
+    @keyframes anaFloatIntro {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 18px, 0) scale(0.94);
+      }
+      65% {
+        opacity: 1;
+        transform: translate3d(0, -5px, 0) scale(1.01);
+      }
+      100% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
+    @keyframes anaIdleBreathe {
+      0%, 100% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+      }
+      50% {
+        transform: translate3d(0, -6px, 0) rotate(0.9deg);
+      }
+    }
+
+    .splash-avatar {
+      width: min(86vw, 370px, 54dvh);
+      height: min(86vw, 370px, 54dvh);
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      object-fit: cover;
+      object-position: center top;
+      border: 3px solid var(--accent);
+      background: #0f172a;
+      display: block;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
+      transform-origin: center center;
+      animation:
+        anaFloatIntro 0.65s cubic-bezier(0.22, 1, 0.36, 1) both,
+        anaIdleBreathe 3.4s ease-in-out 0.65s infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash-avatar {
+        animation: none;
+      }
+    }
+
+    .splash-fallback {
+      width: min(86vw, 370px, 54dvh);
+      height: min(86vw, 370px, 54dvh);
+      max-width: 100%;
+      max-height: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 36px;
+      color: var(--accent);
+      background: #0f172a;
+      border: 3px solid var(--accent);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.68);
     }
 
     .splash-card {
@@ -342,36 +436,10 @@
       background: var(--card);
       border: 1px solid var(--accent);
       border-radius: 16px;
-      padding: 22px 20px;
+      padding: 18px 18px 20px 18px;
       text-align: center;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-    }
-
-    .splash-avatar {
-      width: 104px;
-      height: 104px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 3px solid var(--accent);
-      background: #0f172a;
-      margin: 0 auto 16px auto;
-      display: block;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-    }
-
-    .splash-fallback {
-      width: 104px;
-      height: 104px;
-      border-radius: 50%;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 24px;
-      color: var(--accent);
-      background: #0f172a;
-      border: 3px solid var(--accent);
-      margin: 0 auto 16px auto;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      flex-shrink: 0;
     }
 
     .splash-actions {
@@ -384,18 +452,20 @@
   </style>
 </head>
 <body>
-  <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
+    <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
     <div class="splash-stack">
-      <img
-        src="./ana-avatar.png"
-        alt="Ana"
-        class="splash-avatar"
-        onerror="this.style.display='none'; document.getElementById('splashFallback').style.display='flex';"
-      />
-      <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
+      <div class="splash-header-label">ANA &nbsp; COACH</div>
+      <div class="splash-hero-wrap">
+        <img
+          src="./ana-avatar.png"
+          alt="Ana Coach"
+          class="splash-avatar"
+          onerror="this.style.display='none'; document.getElementById('splashFallback').style.display='flex';"
+        />
+        <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
+      </div>
       <div class="splash-card">
-        <div class="kpi-label" style="color:var(--accent);">Ana • Coach</div>
-        <div style="font-size:20px; font-weight:800; color:var(--text); margin-top:4px;">
+        <div style="font-size:20px; font-weight:800; color:var(--text);">
           Welcome back — ready when you are.
         </div>
         <div class="sub" style="color:var(--text); margin-top:8px; line-height:1.5;">
