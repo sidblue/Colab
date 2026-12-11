@@ -1749,6 +1749,66 @@ function saveQuickFeedback() {
 }
 
 
+
+// ============================================================
+// PAGE NAVIGATION & WELCOME FALLBACKS
+// ============================================================
+if (typeof window.currentPageIdx !== "number") {
+  window.currentPageIdx = 0;
+}
+
+if (typeof window.goToPage !== "function") {
+  window.goToPage = function goToPage(idx, instant = false) {
+    const clamped = Math.max(0, Math.min(5, Number(idx) || 0));
+    const changed = clamped !== window.currentPageIdx;
+    window.currentPageIdx = clamped;
+
+    const track = document.getElementById("pagesTrack");
+    if (track) {
+      if (instant) track.classList.add("dragging");
+      track.style.transform = `translate3d(-${clamped * 100}%, 0, 0)`;
+      if (instant) {
+        track.offsetHeight;
+        track.classList.remove("dragging");
+      }
+    }
+
+    for (let i = 0; i < 6; i++) {
+      document.getElementById("page" + i)?.classList.toggle("active", i === clamped);
+      document.getElementById("navBtn" + i)?.classList.toggle("active", i === clamped);
+    }
+
+    if (changed) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    if (clamped === 1) {
+      requestAnimationFrame(() => {
+        if (typeof drawTrendChart === "function") drawTrendChart();
+        if (typeof drawDailyLoadChart === "function") drawDailyLoadChart();
+      });
+    }
+    if (clamped === 5 && Array.isArray(cachedRides) && cachedRides[0] && typeof renderLastRidePowerZones === "function") {
+      requestAnimationFrame(() => renderLastRidePowerZones(cachedRides[0], false));
+    }
+  };
+}
+
+if (typeof window.enterCoachApp !== "function") {
+  window.enterCoachApp = function enterCoachApp(targetPage = null) {
+    dismissAnaWelcome();
+    const splash = document.getElementById("anaSplash");
+    if (splash) {
+      splash.classList.add("hidden");
+      setTimeout(() => {
+        splash.style.display = "none";
+      }, 260);
+    }
+    if (typeof targetPage === "number" && typeof window.goToPage === "function") {
+      window.goToPage(targetPage);
+    }
+  };
+}
+
 // ============================================================
 // BOOTSTRAP
 // ============================================================
