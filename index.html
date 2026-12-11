@@ -317,12 +317,13 @@
       inset: 0;
       z-index: 9999;
       background:
-        radial-gradient(circle at 50% 18%, rgba(56, 189, 248, 0.16), transparent 56%),
+        radial-gradient(circle at 50% 22%, rgba(56, 189, 248, 0.18), transparent 58%),
         var(--bg);
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: center;
-      padding: calc(env(safe-area-inset-top, 14px) + 20px) 16px calc(env(safe-area-inset-bottom, 18px) + 18px) 16px;
+      overflow-y: auto;
+      padding: calc(env(safe-area-inset-top, 14px) + 18px) 16px calc(env(safe-area-inset-bottom, 18px) + 18px) 16px;
       opacity: 1;
       transition: opacity 0.25s ease;
     }
@@ -334,37 +335,34 @@
 
     .splash-stack {
       width: 100%;
-      max-width: 460px;
-      margin: 0 auto;
+      max-width: 440px;
+      margin: auto;
       display: flex;
       flex-direction: column;
-      justify-content: flex-start;
       align-items: center;
-      gap: 12px;
-      transform: none;
+      gap: 10px;
     }
 
     .splash-header-label {
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 900;
-      letter-spacing: 0.2em;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--accent);
       text-align: center;
-      padding-top: 2px;
-      margin-bottom: 4px;
-      transform: none;
+      margin-bottom: 2px;
       flex-shrink: 0;
     }
 
     .splash-sub-label {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.18em;
       text-transform: uppercase;
       color: var(--muted);
       text-align: center;
       margin-top: 2px;
+      margin-bottom: 2px;
       flex-shrink: 0;
     }
 
@@ -373,23 +371,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0;
+      padding: 2px 0;
       flex-shrink: 0;
     }
 
-    /* Single circular frame with Ana inside */
     .ana-stage {
       position: relative;
-      width: min(76vw, 310px, 42dvh);
-      height: min(76vw, 310px, 42dvh);
-      max-width: 100%;
-      max-height: 100%;
+      width: min(72vw, 296px, 38dvh);
+      height: min(72vw, 296px, 38dvh);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       overflow: hidden;
       border: 3px solid var(--accent);
       background: #0f172a;
-      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.12), 0 18px 40px rgba(0, 0, 0, 0.65);
     }
 
     .ana-motion-layer {
@@ -408,28 +403,26 @@
     }
 
     .splash-fallback {
-      width: min(76vw, 310px, 42dvh);
-      height: min(76vw, 310px, 42dvh);
-      max-width: 100%;
-      max-height: 100%;
+      width: min(72vw, 296px, 38dvh);
+      height: min(72vw, 296px, 38dvh);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       align-items: center;
       justify-content: center;
       font-weight: 800;
-      font-size: 34px;
+      font-size: 32px;
       color: var(--accent);
       background: #0f172a;
       border: 3px solid var(--accent);
-      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
     }
 
     .splash-card {
       width: 100%;
       background: var(--card);
-      border: 1px solid var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.55);
       border-radius: 16px;
-      padding: 14px 16px 16px 16px;
+      padding: 16px 18px 18px 18px;
       text-align: center;
       box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
       flex-shrink: 0;
@@ -439,7 +432,7 @@
       display: flex;
       gap: 10px;
       justify-content: center;
-      margin-top: 12px;
+      margin-top: 14px;
       flex-wrap: wrap;
     }
   </style>
