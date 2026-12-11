@@ -2,7 +2,9 @@ const CACHE_NAME = "icu-coach-v201";
 const ASSETS = [
   "./",
   "./index.html",
+  "./style.css",
   "./app.js",
+  "./pdc.js",
   "./manifest.json",
   "./ana-avatar.png"
 ];
