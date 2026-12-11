@@ -701,28 +701,63 @@ function renderPlanAndFuel() {
   const wt = getLatestWeight();
 
   if (mCard) {
+    const routes = [
+      {
+        title: "Day 1 • Coll de Femenia &amp; Lluc",
+        meta: "78 km • 1,450 m • Steady Z2/Z3 tempo pacing",
+        gpx: "https://connect.garmin.com/",
+        strava: "https://www.strava.com/maps",
+        komoot: "https://www.komoot.com/plan"
+      },
+      {
+        title: "Day 2 • Sa Calobra (Coll dels Reis)",
+        meta: "105 km • 2,350 m • 9.4 km @ 7.1% — hold Sweet Spot, save match for final 3 km",
+        gpx: "https://connect.garmin.com/",
+        strava: "https://www.strava.com/maps",
+        komoot: "https://www.komoot.com/plan"
+      },
+      {
+        title: "Day 3 • Cap de Formentor",
+        meta: "64 km • 1,100 m • Punchy 4-min VO2 rollers &amp; coastal recovery",
+        gpx: "https://connect.garmin.com/",
+        strava: "https://www.strava.com/maps",
+        komoot: "https://www.komoot.com/plan"
+      },
+      {
+        title: "Day 4 • Puig Major via Sóller",
+        meta: "118 km • 2,400 m • 14 km sustained climb — 65–80 g carbs/hr",
+        gpx: "https://connect.garmin.com/",
+        strava: "https://www.strava.com/maps",
+        komoot: "https://www.komoot.com/plan"
+      },
+      {
+        title: "Day 5 • Serra d'Artà &amp; Betlem",
+        meta: "88 km • 1,280 m • Rolling climbs &amp; endurance finish around the bay",
+        gpx: "https://connect.garmin.com/",
+        strava: "https://www.strava.com/maps",
+        komoot: "https://www.komoot.com/plan"
+      }
+    ];
+
+    const pillsHtml = routes.map((r, idx) => `
+      <div class="climb-pill" style="${idx === routes.length - 1 ? "margin-bottom:0;" : ""}">
+        <strong>${r.title}</strong>
+        <div class="sub">${r.meta}</div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px; font-size:12px; font-weight:700;">
+          <a href="${r.gpx}" target="_blank" rel="noopener" style="color:var(--accent); text-decoration:none;">GPX</a>
+          <a href="${r.strava}" target="_blank" rel="noopener" style="color:var(--amber); text-decoration:none;">Strava</a>
+          <a href="${r.komoot}" target="_blank" rel="noopener" style="color:var(--green); text-decoration:none;">Komoot</a>
+        </div>
+      </div>
+    `).join("");
+
     mCard.innerHTML = `
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">Mallorca Climbing Camp Routes</div>
           <span class="sub" style="color:var(--accent); font-weight:700;">Port d'Alcúdia</span>
         </div>
-        <div class="climb-pill">
-          <strong>Day 1 • Coll de Femenia &amp; Lluc</strong>
-          <div class="sub">78 km • 1,450 m • Steady Z2/Z3 tempo pacing</div>
-        </div>
-        <div class="climb-pill">
-          <strong>Day 2 • Sa Calobra (Coll dels Reis)</strong>
-          <div class="sub">105 km • 2,350 m • 9.4 km @ 7.1% — hold Sweet Spot, save match for final 3 km</div>
-        </div>
-        <div class="climb-pill">
-          <strong>Day 3 • Cap de Formentor</strong>
-          <div class="sub">64 km • 1,100 m • Punchy 4-min VO2 rollers &amp; coastal recovery</div>
-        </div>
-        <div class="climb-pill" style="margin-bottom:0;">
-          <strong>Day 4 • Puig Major via Sóller</strong>
-          <div class="sub">118 km • 2,400 m • 14 km sustained climb — 65–80 g carbs/hr</div>
-        </div>
+        ${pillsHtml}
       </div>
     `;
   }
