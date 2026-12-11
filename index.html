@@ -383,8 +383,10 @@
       border-radius: 50%;
       overflow: hidden;
       border: none;
-      background: transparent;
+      background: #0b1120;
       box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      -webkit-mask-image: radial-gradient(circle, #000 96%, transparent 100%);
+      mask-image: radial-gradient(circle, #000 96%, transparent 100%);
     }
 
     .ana-motion-layer {
@@ -466,7 +468,6 @@
         <div class="splash-actions">
           <button id="enterAppBtn" onclick="enterCoachApp()">Enter App</button>
           <button class="secondary" onclick="enterCoachApp(3)">Open Coach</button>
-          <button type="button" class="secondary" onclick="if(typeof exportCoachData==='function')exportCoachData()">Export</button>
         </div>
       </div>
     </div>
@@ -478,7 +479,6 @@
       <div id="statusText" class="sub">Ready</div>
     </div>
     <div style="display:flex; gap:6px;">
-      <button type="button" class="secondary" onclick="if(typeof exportCoachData==='function')exportCoachData()">Export</button>
       <button class="secondary" onclick="toggleSettings()">Keys</button>
       <button id="syncBtn" onclick="syncAll(false)">Sync</button>
     </div>
