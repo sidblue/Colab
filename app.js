@@ -177,7 +177,7 @@ function renderAnaWelcome() {
         </div>
       </div>
 
-      <div style="font-size: 20px; font-weight: 900; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text); margin-bottom: 18px;">
+      <div style="font-size: 28px; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; line-height: 1.1;">
         COACH ANA
       </div>
 
