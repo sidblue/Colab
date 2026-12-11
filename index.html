@@ -377,14 +377,14 @@
 
     .ana-stage {
       position: relative;
-      width: min(72vw, 296px, 38dvh);
-      height: min(72vw, 296px, 38dvh);
+      width: min(76vw, 310px, 40dvh);
+      height: min(76vw, 310px, 40dvh);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       overflow: hidden;
-      border: 3px solid var(--accent);
-      background: #0f172a;
-      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.12), 0 18px 40px rgba(0, 0, 0, 0.65);
+      border: none;
+      background: transparent;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
     }
 
     .ana-motion-layer {
@@ -398,7 +398,8 @@
       height: 100%;
       margin: 0;
       object-fit: cover;
-      object-position: center 14%;
+      object-position: center 16%;
+      transform: scale(1.16);
       display: block;
     }
 
@@ -465,6 +466,7 @@
         <div class="splash-actions">
           <button id="enterAppBtn" onclick="enterCoachApp()">Enter App</button>
           <button class="secondary" onclick="enterCoachApp(3)">Open Coach</button>
+          <button type="button" class="secondary" onclick="if(typeof exportCoachData==='function')exportCoachData()">Export</button>
         </div>
       </div>
     </div>
@@ -476,6 +478,7 @@
       <div id="statusText" class="sub">Ready</div>
     </div>
     <div style="display:flex; gap:6px;">
+      <button type="button" class="secondary" onclick="if(typeof exportCoachData==='function')exportCoachData()">Export</button>
       <button class="secondary" onclick="toggleSettings()">Keys</button>
       <button id="syncBtn" onclick="syncAll(false)">Sync</button>
     </div>
