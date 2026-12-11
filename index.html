@@ -512,10 +512,10 @@
         <div id="anaStage" class="ana-stage">
           <div class="ana-motion-layer">
             <img
-              src="./ana-avatar.png"
+              src="./ana-avatar.gif"
               alt="Ana Coach"
               class="splash-avatar"
-              onerror="document.getElementById('anaStage').style.display='none'; document.getElementById('splashFallback').style.display='flex';"
+              onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src = './ana-avatar.png'; } else { document.getElementById('anaStage').style.display='none'; document.getElementById('splashFallback').style.display='flex'; }"
             />
             <div class="ana-glance-sheen" aria-hidden="true"></div>
           </div>
