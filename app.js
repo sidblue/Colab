@@ -827,12 +827,6 @@ async function callGemini(promptText) {
   throw lastErr || new Error("No supported Gemini model available.");
 }
 
-async function callGeminiLegacyDisabled(promptText) {
-  const { geminiKey } = getCreds();
-  if (!geminiKey) throw new Error("Missing Gemini API key. Tap Keys to configure.");
-
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
-
 function buildAthleteSnapshot() {
   const latest = cachedWellness[cachedWellness.length - 1] || {};
   const ftp = getEffectiveFtp();
