@@ -162,10 +162,10 @@ function renderAnaWelcome() {
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
         <div style="display:flex; align-items:center; gap:12px;">
           <img
-            src="./ana-avatar.gif"
+            src="./ana-avatar.png"
             alt="Ana"
             style="width:48px; height:48px; border-radius:50%; object-fit:cover; border:2px solid var(--accent); background:#0f172a; flex-shrink:0;"
-            onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src = './ana-avatar.png'; } else { this.style.display='none'; this.nextElementSibling.style.display='flex'; }"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
           />
           <div style="display:none; width:48px; height:48px; border-radius:50%; align-items:center; justify-content:center; font-weight:800; font-size:13px; color:var(--accent); background:#0f172a; border:2px solid var(--accent); flex-shrink:0;">
             ANA
@@ -469,6 +469,7 @@ function renderAll() {
   renderOverviewKpis();
   renderOverviewSnapshots();
   renderYourZonesCard();
+  renderGithubPngCard();
   drawTrendChart();
   drawDailyLoadChart();
   renderPlanAndFuel();
@@ -1495,6 +1496,47 @@ async function analyzeRideClimb(activityId) {
   } catch (err) {
     out.textContent = `Climb analysis error: ${err.message}`;
   }
+}
+
+function ensureGithubPngCard() {
+  const host = document.getElementById("overviewSnapshotCards");
+  if (!host) return null;
+
+  let card = document.getElementById("githubPngCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "githubPngCard";
+    card.className = "card";
+    host.appendChild(card);
+  }
+  return card;
+}
+
+function renderGithubPngCard() {
+  const card = ensureGithubPngCard();
+  if (!card) return;
+
+  card.innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+        <img
+          src="./ana-avatar.png"
+          alt="GitHub PNG"
+          style="width:52px; height:52px; border-radius:10px; object-fit:cover; border:1px solid var(--border); background:#0f172a; flex-shrink:0;"
+          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+        />
+        <div style="display:none; width:52px; height:52px; border-radius:10px; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:var(--accent); background:#0f172a; border:1px solid var(--border); flex-shrink:0;">
+          PNG
+        </div>
+        <div style="min-width:0;">
+          <div class="kpi-label">GitHub PNG Asset</div>
+          <div style="font-size:14px; font-weight:800; color:var(--text); margin-top:2px;">ana-avatar.png</div>
+          <div class="sub">Loaded from ./ana-avatar.png in your repo</div>
+        </div>
+      </div>
+      <span class="sub" style="color:var(--accent); font-weight:700; white-space:nowrap;">PNG</span>
+    </div>
+  `;
 }
 
 // ============================================================
