@@ -1,4 +1,4 @@
-const CACHE_NAME = "icu-coach-v219";
+const CACHE_NAME = "icu-coach-v220";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,8 @@ const ASSETS = [
   "./app.js",
   "./pdc.js",
   "./manifest.json",
-  "./ana-avatar.png"
+  "./ana-avatar.png",
+  "./ana-avatar.gif"
 ];
 
 self.addEventListener("install", e => {
