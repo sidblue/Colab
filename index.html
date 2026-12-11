@@ -454,7 +454,7 @@
         <div id="anaStage" class="ana-stage">
           <div class="ana-motion-layer">
             <img
-              src="./ana-avatar.gif"
+              src="./ana-avatar.gif?v=2"
               alt="Ana Coach"
               class="splash-avatar"
               onerror="if (!this.dataset.triedPng) { this.dataset.triedPng = '1'; this.src = './ana-avatar.png'; } else { document.getElementById('anaStage').style.display='none'; document.getElementById('splashFallback').style.display='flex'; }"
@@ -770,10 +770,6 @@
 
   <script>
     function enterCoachApp(targetPage = null) {
-      try {
-        localStorage.setItem("icu_ana_welcome_dismissed", "1");
-        sessionStorage.setItem("icu_ana_welcome_seen", "1");
-      } catch {}
       const splash = document.getElementById("anaSplash");
       if (splash) {
         splash.classList.add("hidden");
@@ -783,18 +779,6 @@
         goToPage(targetPage);
       }
     }
-
-    (function hideSplashIfAlreadyEntered() {
-      try {
-        if (localStorage.getItem("icu_ana_welcome_dismissed") === "1") {
-          const splash = document.getElementById("anaSplash");
-          if (splash) {
-            splash.classList.add("hidden");
-            splash.style.display = "none";
-          }
-        }
-      } catch {}
-    })();
 
     let currentPageIdx = 0;
 
