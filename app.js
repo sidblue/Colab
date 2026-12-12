@@ -1457,6 +1457,10 @@ Write a crisp daily brief (max 120 words) as Ana: state today's call, note any l
   }
 }
 
+function refreshActiveCoach() {
+  generateDailyBrief(true);
+}
+
 async function runGemini(overridePrompt = null) {
   const input = document.getElementById("customQuestion");
   const btn = document.getElementById("askCoachBtn");
