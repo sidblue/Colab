@@ -2155,19 +2155,21 @@ async function analyzeRideClimb(activityId) {
   }
   if (!out) return;
 
+  // Speak climb details immediately on click so there is zero wait while AI pacing loads
+  if (ride && typeof speakAnaPhrase === "function") {
+    speakAnaPhrase(`${ride.name}. ${durLabel}, ${distKm} kilometers, ${elevGain} meters climbing, ${npWatts} watts.`, { target: "coach" });
+  }
+
   out.textContent = "Ana is inspecting climb pacing...";
   try {
     const prompt = `${buildAthleteSnapshot()}
 
-Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} km, ${elevGain} m gain, NP ${npWatts}W, Avg HR ${Math.round(ride?.average_heartrate || 0)} bpm). Give 3 crisp bullet points on pacing discipline and 4-minute climb repeatability.`;
+Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} km, ${elevGain} m gain, NP ${npWatts}W, Avg HR ${Math.round(ride?.average_heartrate || 0)} bpm). Give 3 short, punchy bullet points (under 55 words total) on pacing discipline and 4-minute climb repeatability.`;
     const analysisText = await callGemini(prompt);
     out.textContent = analysisText;
 
     if (typeof speakAnaPhrase === "function") {
-      const detailsLine = ride
-        ? `${ride.name}. ${durLabel}, ${distKm} kilometers, ${elevGain} meters of climbing, normalized power ${npWatts} watts.`
-        : "Climb pacing analysis.";
-      speakAnaPhrase(`${detailsLine} ${analysisText}`, { target: "coach" });
+      speakAnaPhrase(analysisText, { target: "coach" });
     }
   } catch (err) {
     out.textContent = `Climb analysis error: ${err.message}`;
@@ -2211,6 +2213,12 @@ function syncClimbSimDefaults() {
   if (wInput && !wInput.dataset.touched) wInput.value = (wt + 8.0).toFixed(1);
   if (pInput && !pInput.dataset.touched) pInput.value = Math.round(ftp * 1.05);
   runClimbSimulation();
+  // Pre-warm popular climb presets in the background for instant playback
+  Object.values(CLIMB_PRESETS).forEach(p => {
+    if (p.name !== "Custom Climb") {
+      prewarmAnaAudio(`${p.name}. ${p.distKm} kilometers at ${p.gradePct} percent average gradient. ${p.note}`);
+    }
+  });
 }
 
 function runClimbSimulation() {
@@ -2323,10 +2331,15 @@ function toggleRestOverrideToday(checked) {
 }
 
 // ============================================================
-// TEXT-TO-SPEECH (GEMINI NEURAL VOICE + BROWSER FALLBACK)
+// TEXT-TO-SPEECH (LOW-LATENCY GEMINI NEURAL VOICE + INSTANT FALLBACK)
 // ============================================================
-const GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-tts"];
+const GEMINI_TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 const ANA_GEMINI_VOICE = "Kore";
+
+let preferredTtsModel = localStorage.getItem("ana_preferred_tts_model") || "";
+const anaTtsMemoryCache = new Map();
+const anaTtsInflight = new Map();
+let anaSpeechSeq = 0;
 
 let anaWelcomeSpokenThisLoad = false;
 let anaSpeechActiveTarget = null;
@@ -2334,6 +2347,7 @@ let anaAudioPlayer = null;
 let anaAudioUrl = null;
 
 function stopAnaSpeech() {
+  anaSpeechSeq++;
   if (anaAudioPlayer) {
     try {
       anaAudioPlayer.pause();
@@ -2354,7 +2368,15 @@ function stopAnaSpeech() {
 
 function updateSpeechButtonsUI() {
   const coachBtn = document.getElementById("speakCoachBtn");
-  if (coachBtn) coachBtn.textContent = anaSpeechActiveTarget === "coach" ? "Stop" : "Listen";
+  if (coachBtn) {
+    if (anaSpeechActiveTarget === "coach_loading") {
+      coachBtn.textContent = "Loading...";
+    } else if (anaSpeechActiveTarget === "coach") {
+      coachBtn.textContent = "Stop";
+    } else {
+      coachBtn.textContent = "Listen";
+    }
+  }
 }
 
 function cleanSpeechText(raw) {
@@ -2369,43 +2391,101 @@ function base64ToBlob(base64, mimeType = "audio/wav") {
   return new Blob([bytes], { type: mimeType });
 }
 
+async function fetchSingleTtsModel(model, phrase, geminiKey, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+    const res = await fetch(url, {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: phrase }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: ANA_GEMINI_VOICE
+              }
+            }
+          }
+        }
+      })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const audioPart = parts.find(p => p.inlineData && p.inlineData.data);
+    if (!audioPart) return null;
+    return {
+      model,
+      base64: audioPart.inlineData.data,
+      mimeType: audioPart.inlineData.mimeType || "audio/wav"
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function synthesizeWithGeminiTts(phrase) {
   const { geminiKey } = getCreds();
   if (!geminiKey) return null;
 
-  for (const model of GEMINI_TTS_MODELS) {
+  if (anaTtsMemoryCache.has(phrase)) {
+    return anaTtsMemoryCache.get(phrase);
+  }
+  if (anaTtsInflight.has(phrase)) {
+    return anaTtsInflight.get(phrase);
+  }
+
+  const task = (async () => {
+    // 1. If we already know a working TTS model, try it directly with a tight timeout
+    if (preferredTtsModel) {
+      const hit = await fetchSingleTtsModel(preferredTtsModel, phrase, geminiKey, 4500);
+      if (hit) {
+        anaTtsMemoryCache.set(phrase, hit);
+        return hit;
+      }
+      preferredTtsModel = "";
+      localStorage.removeItem("ana_preferred_tts_model");
+    }
+
+    // 2. Otherwise race all candidate models in parallel so the fastest valid one wins immediately
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: phrase }] }],
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: ANA_GEMINI_VOICE
-                }
-              }
-            }
-          }
+      const winner = await Promise.any(
+        GEMINI_TTS_MODELS.map(async m => {
+          const r = await fetchSingleTtsModel(m, phrase, geminiKey, 4500);
+          if (!r) throw new Error("no audio");
+          return r;
         })
-      });
-      if (!res.ok) continue;
-      const data = await res.json();
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      const audioPart = parts.find(p => p.inlineData && p.inlineData.data);
-      if (audioPart) {
-        return {
-          base64: audioPart.inlineData.data,
-          mimeType: audioPart.inlineData.mimeType || "audio/wav"
-        };
+      );
+      if (winner) {
+        preferredTtsModel = winner.model;
+        localStorage.setItem("ana_preferred_tts_model", winner.model);
+        anaTtsMemoryCache.set(phrase, winner);
+        return winner;
       }
     } catch {}
+
+    return null;
+  })();
+
+  anaTtsInflight.set(phrase, task);
+  try {
+    return await task;
+  } finally {
+    anaTtsInflight.delete(phrase);
   }
-  return null;
+}
+
+function prewarmAnaAudio(text) {
+  const phrase = cleanSpeechText(text);
+  if (!phrase) return;
+  synthesizeWithGeminiTts(phrase).catch(() => {});
 }
 
 function speakBrowserFallback(phrase, opts = {}) {
@@ -2416,7 +2496,7 @@ function speakBrowserFallback(phrase, opts = {}) {
     if (opts.cancelFirst !== false) synth.cancel();
 
     const utter = new SpeechSynthesisUtterance(phrase);
-    utter.rate = opts.rate || 0.99;
+    utter.rate = opts.rate || 1.03;
     utter.pitch = opts.pitch || 1.02;
     utter.volume = 1.0;
 
@@ -2452,6 +2532,31 @@ function speakBrowserFallback(phrase, opts = {}) {
   }
 }
 
+function playAudioBlob(audioObj, phrase, target, seq) {
+  if (seq !== anaSpeechSeq) return;
+  const blob = base64ToBlob(audioObj.base64, audioObj.mimeType);
+  anaAudioUrl = URL.createObjectURL(blob);
+  anaAudioPlayer = new Audio(anaAudioUrl);
+  anaSpeechActiveTarget = target || null;
+  updateSpeechButtonsUI();
+
+  anaAudioPlayer.onended = () => {
+    if (seq === anaSpeechSeq) {
+      stopAnaSpeech();
+    }
+  };
+  anaAudioPlayer.onerror = () => {
+    if (seq === anaSpeechSeq) {
+      speakBrowserFallback(phrase, { target, cancelFirst: false });
+    }
+  };
+  anaAudioPlayer.play().catch(() => {
+    if (seq === anaSpeechSeq) {
+      speakBrowserFallback(phrase, { target, cancelFirst: false });
+    }
+  });
+}
+
 function speakAnaPhrase(text, opts = {}) {
   const phrase = cleanSpeechText(text);
   if (!phrase) return false;
@@ -2460,38 +2565,46 @@ function speakAnaPhrase(text, opts = {}) {
     stopAnaSpeech();
   }
 
-  anaSpeechActiveTarget = opts.target || null;
-  updateSpeechButtonsUI();
-
+  const seq = ++anaSpeechSeq;
+  const target = opts.target || null;
   const { geminiKey } = getCreds();
+
+  // Instant path: no Gemini key OR already pre-cached in memory -> zero network wait
   if (!geminiKey) {
     return speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
   }
+  if (anaTtsMemoryCache.has(phrase)) {
+    playAudioBlob(anaTtsMemoryCache.get(phrase), phrase, target, seq);
+    return true;
+  }
+
+  anaSpeechActiveTarget = target === "coach" ? "coach_loading" : target;
+  updateSpeechButtonsUI();
+
+  // Safety guard: if Gemini TTS takes longer than 1.8s, start instant browser speech instead of making the user wait
+  let settled = false;
+  const quickFallbackTimer = setTimeout(() => {
+    if (!settled && seq === anaSpeechSeq) {
+      settled = true;
+      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: false });
+    }
+  }, 1800);
 
   synthesizeWithGeminiTts(phrase).then(audioObj => {
-    if (!audioObj || anaSpeechActiveTarget !== (opts.target || null)) {
-      if (anaSpeechActiveTarget === (opts.target || null)) {
-        speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
-      }
+    clearTimeout(quickFallbackTimer);
+    if (settled || seq !== anaSpeechSeq) return;
+    settled = true;
+
+    if (!audioObj) {
+      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: false });
       return;
     }
-
-    const blob = base64ToBlob(audioObj.base64, audioObj.mimeType);
-    anaAudioUrl = URL.createObjectURL(blob);
-    anaAudioPlayer = new Audio(anaAudioUrl);
-    anaAudioPlayer.onended = () => {
-      if (anaSpeechActiveTarget === (opts.target || null)) {
-        stopAnaSpeech();
-      }
-    };
-    anaAudioPlayer.onerror = () => {
-      speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
-    };
-    anaAudioPlayer.play().catch(() => {
-      speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
-    });
+    playAudioBlob(audioObj, phrase, target, seq);
   }).catch(() => {
-    speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+    clearTimeout(quickFallbackTimer);
+    if (settled || seq !== anaSpeechSeq) return;
+    settled = true;
+    speakBrowserFallback(phrase, { ...opts, target, cancelFirst: false });
   });
 
   return true;
