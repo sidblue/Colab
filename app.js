@@ -1457,6 +1457,12 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       bealach_na_ba: { name: "Bealach na Bà (Applecross)", distKm: 9.1, gradePct: 7.0, pr: null, note: "Iconic Scottish Highlands ascent (~623 m gain, max ~20%) — true mountain endurance test." },
       great_dun_fell: { name: "Great Dun Fell (North Pennines)", distKm: 7.5, gradePct: 8.5, pr: null, note: "High-altitude radar station slog (~638 m gain, steep ramps near 20%+)." },
       hardknott_pass: { name: "Hardknott Pass (Lake District)", distKm: 2.8, gradePct: 12.5, pr: null, note: "Brutal Lake District hairpins with ~30% pitches — pack easy gears and manage leg burn." },
+      wrynose_pass: { name: "Wrynose Pass (Lake District)", distKm: 2.5, gradePct: 11.0, elevGainM: 278, pr: null, note: "Steep west-side ramps & rough hairpins — steady seated effort and smooth gearing." },
+      honister_pass: { name: "Honister Pass (Lake District)", distKm: 3.2, gradePct: 8.2, elevGainM: 262, pr: null, note: "Sustained valley climb into slate country — pace evenly near threshold/sweet spot." },
+      rosedale_chimney: { name: "Rosedale Chimney Bank (North York Moors)", distKm: 1.3, gradePct: 14.0, elevGainM: 183, pr: null, note: "Short steep brute with ~30% hairpins — control early surge before the steep bends." },
+      trooper_lane: { name: "Trooper Lane (West Yorkshire)", distKm: 0.7, gradePct: 18.0, elevGainM: 125, pr: null, note: "Cobbled wall testing traction & max torque — stay balanced and keep cadence steady." },
+      oxnop_scar: { name: "Oxnop Scar (Yorkshire Dales)", distKm: 2.1, gradePct: 9.2, elevGainM: 193, pr: null, note: "Punchy Dales climb linking Swaledale & Wensleydale — great 6–8 min climbing test." },
+      bwlch_penbarras: { name: "Bwlch Penbarras (Clwydian Range, Wales)", distKm: 3.4, gradePct: 6.5, elevGainM: 221, pr: null, note: "Steady Welsh ridge climb — rhythmically build into tempo/threshold." },
       custom: { name: "Custom Climb", distKm: 5.0, gradePct: 7.5, pr: null, note: "Enter your own distance and gradient below." }
     };
 
