@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=337").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=345").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -25,6 +25,7 @@ if ("serviceWorker" in navigator) {
     let selectedClimbRideId = null;
     let coachChatHistory = [];
     let lastParsedGpx = null;
+    let cachedStravaArchive = null;
 
     let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
     let restOverrideToday =
@@ -73,6 +74,7 @@ if ("serviceWorker" in navigator) {
         requestAnimationFrame(() => {
           drawTrendChart();
           drawDailyLoadChart();
+          drawStravaYearlyChart();
         });
       }
       if (clamped === 3 && cachedRides[0]) {
@@ -963,10 +965,14 @@ if ("serviceWorker" in navigator) {
         `${(r.start_date_local || "").slice(0, 10)}: ${r.name} (${fmtDur(r.moving_time)}, ${Math.round((r.distance || 0) / 1000)}km, ${Math.round(r.total_elevation_gain || 0)}m, NP ${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W, Load ${Math.round(r.icu_training_load || 0)})`
       ).join("\n");
 
+      const archiveLine = cachedStravaArchive
+        ? `\n- Strava Career History (${cachedStravaArchive.dateRange}): ${cachedStravaArchive.rideCount} rides, ${Math.round(cachedStravaArchive.totalKm).toLocaleString()} km, ${Math.round(cachedStravaArchive.totalElevM).toLocaleString()} m climbing. Career PRs: Longest ${cachedStravaArchive.prs.longestDist?.valStr || "N/A"}, Biggest Climb ${cachedStravaArchive.prs.biggestClimb?.valStr || "N/A"}, Peak Power ${cachedStravaArchive.prs.maxWatts?.valStr || "N/A"}, Best Weighted Power ${cachedStravaArchive.prs.bestNp?.valStr || "N/A"}.`
+        : "";
+
       return `Athlete Profile & Telemetry:
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
-- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.
+- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${archiveLine}
 - Recent Rides:
 ${recentRidesSummary || "None"}`;
     }
@@ -2443,6 +2449,375 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
     }
 
     // ============================================================
+    // STRAVA ARCHIVE (ACTIVITIES.CSV) IMPORTER & PR EXTRACTOR
+    // ============================================================
+    function handleStravaCsvDrop(e) {
+      e.preventDefault();
+      const zone = document.getElementById("stravaArchiveDropZone");
+      if (zone) zone.style.borderColor = "var(--border)";
+      const file = e.dataTransfer?.files?.[0];
+      if (file) processStravaCsvFile(file);
+    }
+
+    function handleStravaCsvUpload(input) {
+      const file = input?.files?.[0];
+      if (file) processStravaCsvFile(file);
+      if (input) input.value = "";
+    }
+
+    function processStravaCsvFile(file) {
+      if (!file) return;
+      const statusEl = document.getElementById("stravaArchiveStatus");
+      if (statusEl) statusEl.textContent = `Parsing ${file.name}...`;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = parseStravaActivitiesCsv(String(reader.result || ""));
+          cachedStravaArchive = parsed;
+          localStorage.setItem("strava_archive_summary_v1", JSON.stringify(parsed));
+          renderStravaArchive();
+        } catch (err) {
+          showError(err.message || "Could not parse Strava activities.csv.");
+          if (statusEl) statusEl.textContent = `Failed to parse ${file.name}`;
+        }
+      };
+      reader.onerror = () => showError("Unable to read Strava CSV file.");
+      reader.readAsText(file);
+    }
+
+    function clearStravaArchive() {
+      cachedStravaArchive = null;
+      localStorage.removeItem("strava_archive_summary_v1");
+      renderStravaArchive();
+    }
+
+    function parseCsvMatrix(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(field);
+            field = "";
+          } else if (ch === "\r") {
+            if (text[i + 1] === "\n") i++;
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else if (ch === "\n") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function parseStravaActivitiesCsv(csvText) {
+      const matrix = parseCsvMatrix(csvText);
+      if (matrix.length < 2) {
+        throw new Error("CSV appears empty or missing activity rows.");
+      }
+
+      // Deduplicate Strava's repeated column headers (e.g., Distance, Distance.1)
+      const seen = {};
+      const headers = matrix[0].map(raw => {
+        const clean = String(raw || "").trim();
+        if (!seen[clean]) {
+          seen[clean] = 1;
+          return clean;
+        }
+        const suffix = seen[clean];
+        seen[clean] += 1;
+        return `${clean}.${suffix}`;
+      });
+
+      const colIdx = name => headers.indexOf(name);
+      const iDate = colIdx("Activity Date");
+      const iName = colIdx("Activity Name");
+      const iType = colIdx("Activity Type");
+      const iDist = colIdx("Distance");
+      const iDistM = colIdx("Distance.1");
+      const iMove = colIdx("Moving Time");
+      const iAvgSpd = colIdx("Average Speed");
+      const iMaxSpd = colIdx("Max Speed");
+      const iElev = colIdx("Elevation Gain");
+      const iMaxW = colIdx("Max Watts");
+      const iWap = colIdx("Weighted Average Power");
+      const iAvgW = colIdx("Average Watts");
+      const iCal = colIdx("Calories");
+      const iFlag = colIdx("Flagged");
+
+      if (iType < 0 || iDist < 0) {
+        throw new Error("Missing expected Strava columns (Activity Type, Distance).");
+      }
+
+      let totalActivities = 0;
+      let rideCount = 0;
+      let totalKm = 0;
+      let totalElevM = 0;
+      let totalSecs = 0;
+      let minTs = Infinity;
+      let maxTs = -Infinity;
+      let minDateStr = "";
+      let maxDateStr = "";
+
+      const yearlyMap = {};
+      const prs = {
+        longestDist: null,
+        biggestClimb: null,
+        longestTime: null,
+        maxWatts: null,
+        bestNp: null,
+        fastestAvg: null,
+        maxCalories: null
+      };
+
+      const maybeUpdatePr = (key, val, item) => {
+        if (!Number.isFinite(val) || val <= 0) return;
+        if (!prs[key] || val > prs[key].val) {
+          prs[key] = { val, ...item };
+        }
+      };
+
+      for (let r = 1; r < matrix.length; r++) {
+        const cols = matrix[r];
+        if (!cols || cols.length < 3) continue;
+        totalActivities++;
+
+        const actType = String(cols[iType] || "").trim();
+        if (!/Ride|Virtual Ride|E-Bike Ride|Gravel Ride|Mountain Bike Ride/i.test(actType)) continue;
+
+        const flaggedVal = iFlag >= 0 ? String(cols[iFlag] || "").trim().toLowerCase() : "";
+        if (flaggedVal === "true" || flaggedVal === "1") continue;
+
+        rideCount++;
+        const rawDate = iDate >= 0 ? String(cols[iDate] || "").trim() : "";
+        const shortDate = rawDate.split(",").slice(0, 2).join(",").trim() || rawDate.slice(0, 12);
+        const actName = (iName >= 0 ? String(cols[iName] || "").trim() : "") || actType;
+
+        const ts = Date.parse(rawDate);
+        let yearKey = "Unknown";
+        if (Number.isFinite(ts)) {
+          const dObj = new Date(ts);
+          yearKey = String(dObj.getFullYear());
+          if (ts < minTs) { minTs = ts; minDateStr = shortDate; }
+          if (ts > maxTs) { maxTs = ts; maxDateStr = shortDate; }
+        } else {
+          const ym = rawDate.match(/\b(20\d{2})\b/);
+          if (ym) yearKey = ym[1];
+        }
+
+        let distKm = parseFloat(cols[iDist]);
+        if (!Number.isFinite(distKm) && iDistM >= 0) {
+          const dm = parseFloat(cols[iDistM]);
+          if (Number.isFinite(dm)) distKm = dm / 1000;
+        }
+        if (!Number.isFinite(distKm) || distKm < 0) distKm = 0;
+
+        const elevM = iElev >= 0 ? (parseFloat(cols[iElev]) || 0) : 0;
+        const moveSecs = iMove >= 0 ? (parseFloat(cols[iMove]) || 0) : 0;
+        const avgSpdMs = iAvgSpd >= 0 ? parseFloat(cols[iAvgSpd]) : NaN;
+        const maxW = iMaxW >= 0 ? parseFloat(cols[iMaxW]) : NaN;
+        const wap = iWap >= 0 ? parseFloat(cols[iWap]) : NaN;
+        const avgW = iAvgW >= 0 ? parseFloat(cols[iAvgW]) : NaN;
+        const cals = iCal >= 0 ? parseFloat(cols[iCal]) : NaN;
+
+        totalKm += distKm;
+        totalElevM += Math.max(0, elevM);
+        totalSecs += Math.max(0, moveSecs);
+
+        if (yearKey !== "Unknown") {
+          if (!yearlyMap[yearKey]) yearlyMap[yearKey] = { year: yearKey, rides: 0, km: 0, elevM: 0 };
+          yearlyMap[yearKey].rides += 1;
+          yearlyMap[yearKey].km += distKm;
+          yearlyMap[yearKey].elevM += Math.max(0, elevM);
+        }
+
+        const metaBase = { name: actName, date: shortDate, type: actType };
+        maybeUpdatePr("longestDist", distKm, { ...metaBase, valStr: `${distKm.toFixed(1)} km` });
+        maybeUpdatePr("biggestClimb", elevM, { ...metaBase, valStr: `${Math.round(elevM).toLocaleString()} m` });
+        maybeUpdatePr("longestTime", moveSecs, { ...metaBase, valStr: fmtDur(moveSecs) });
+
+        if (Number.isFinite(maxW) && maxW > 0 && maxW <= 2200) {
+          maybeUpdatePr("maxWatts", maxW, { ...metaBase, valStr: `${Math.round(maxW)} W` });
+        }
+
+        const powerMetric = Number.isFinite(wap) && wap > 0 ? wap : (Number.isFinite(avgW) && avgW > 0 && avgW <= 600 && moveSecs >= 600 ? avgW : NaN);
+        if (Number.isFinite(powerMetric) && powerMetric <= 600) {
+          maybeUpdatePr("bestNp", powerMetric, { ...metaBase, valStr: `${Math.round(powerMetric)} W` });
+        }
+
+        // Filter out obvious GPS glitches (>48 km/h outdoor or >55 km/h virtual, or "GPS failure" title)
+        const avgKmh = Number.isFinite(avgSpdMs) ? avgSpdMs * 3.6 : (moveSecs > 0 ? (distKm / (moveSecs / 3600)) : 0);
+        const isGlitch = /gps\s*fail|battery\s*died/i.test(actName) || avgKmh > (/virtual/i.test(actType) ? 55 : 48);
+        if (!isGlitch && distKm >= 10 && avgKmh > 0) {
+          maybeUpdatePr("fastestAvg", avgKmh, { ...metaBase, valStr: `${avgKmh.toFixed(1)} km/h` });
+        }
+
+        if (Number.isFinite(cals) && cals > 0) {
+          maybeUpdatePr("maxCalories", cals, { ...metaBase, valStr: `${Math.round(cals).toLocaleString()} kcal` });
+        }
+      }
+
+      if (!rideCount) {
+        throw new Error("No cycling activities found in this CSV.");
+      }
+
+      const yearly = Object.values(yearlyMap).sort((a, b) => a.year.localeCompare(b.year));
+      const dateRange = minDateStr && maxDateStr ? `${minDateStr} – ${maxDateStr}` : `${yearly[0]?.year || ""} – ${yearly[yearly.length - 1]?.year || ""}`;
+
+      return {
+        importedAt: new Date().toISOString().slice(0, 10),
+        totalActivities,
+        rideCount,
+        totalKm: +totalKm.toFixed(1),
+        totalElevM: Math.round(totalElevM),
+        totalHours: Math.round(totalSecs / 3600),
+        dateRange,
+        yearly,
+        prs
+      };
+    }
+
+    function renderStravaArchive() {
+      const statusEl = document.getElementById("stravaArchiveStatus");
+      const bodyEl = document.getElementById("stravaArchiveBody");
+      const clearBtn = document.getElementById("clearStravaCsvBtn");
+      const gridEl = document.getElementById("stravaCareerGrid");
+      const prListEl = document.getElementById("stravaPrList");
+
+      if (!cachedStravaArchive) {
+        if (statusEl) statusEl.textContent = "Drop or upload Strava activities.csv to unlock all-time PRs & yearly volume";
+        if (bodyEl) bodyEl.style.display = "none";
+        if (clearBtn) clearBtn.style.display = "none";
+        return;
+      }
+
+      const arc = cachedStravaArchive;
+      if (statusEl) statusEl.textContent = `${arc.rideCount.toLocaleString()} rides imported (${arc.dateRange})`;
+      if (bodyEl) bodyEl.style.display = "block";
+      if (clearBtn) clearBtn.style.display = "inline-block";
+
+      if (gridEl) {
+        gridEl.innerHTML = `
+          <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+            <div class="sub">Career Distance</div>
+            <div style="font-size:15px; font-weight:800; color:var(--amber);">${Math.round(arc.totalKm).toLocaleString()} km</div>
+            <div class="sub">${arc.rideCount.toLocaleString()} rides</div>
+          </div>
+          <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+            <div class="sub">Total Climbing</div>
+            <div style="font-size:15px; font-weight:800; color:var(--accent);">${arc.totalElevM.toLocaleString()} m</div>
+            <div class="sub">${(arc.totalElevM / 8848).toFixed(1)}× Everest</div>
+          </div>
+          <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+            <div class="sub">Saddle Time</div>
+            <div style="font-size:15px; font-weight:800; color:var(--green);">${arc.totalHours.toLocaleString()} hrs</div>
+            <div class="sub">all-time</div>
+          </div>
+        `;
+      }
+
+      const prRows = [
+        { label: "Longest Ride", item: arc.prs.longestDist },
+        { label: "Biggest Climb", item: arc.prs.biggestClimb },
+        { label: "Longest Moving Time", item: arc.prs.longestTime },
+        { label: "Peak Sprint Watts", item: arc.prs.maxWatts },
+        { label: "Best Weighted Power", item: arc.prs.bestNp },
+        { label: "Fastest Avg Speed (≥10km)", item: arc.prs.fastestAvg },
+        { label: "Biggest Burn", item: arc.prs.maxCalories }
+      ].filter(r => r.item);
+
+      if (prListEl) {
+        prListEl.innerHTML = prRows.map((r, idx) => `
+          <div class="climb-pill" style="padding:7px 10px; ${idx === prRows.length - 1 ? "margin-bottom:0;" : "margin-bottom:6px;"} display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="min-width:0;">
+              <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--muted);">${escapeHtml(r.label)}</div>
+              <div style="font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.item.name)}</div>
+              <div class="sub">${escapeHtml(r.item.date)} • ${escapeHtml(r.item.type)}</div>
+            </div>
+            <div style="color:var(--amber); font-weight:800; font-size:14px; white-space:nowrap;">${escapeHtml(r.item.valStr)}</div>
+          </div>
+        `).join("");
+      }
+
+      requestAnimationFrame(() => drawStravaYearlyChart());
+    }
+
+    function drawStravaYearlyChart() {
+      const canvas = document.getElementById("stravaYearlyCanvas");
+      if (!canvas || !cachedStravaArchive || !Array.isArray(cachedStravaArchive.yearly) || !cachedStravaArchive.yearly.length) return;
+
+      const data = cachedStravaArchive.yearly;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(240, rect.width || 320);
+      const h = 140;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const maxKm = Math.max(1000, ...data.map(d => d.km));
+      const padL = 36, padR = 10, padT = 14, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const barW = (plotW / data.length) * 0.62;
+
+      ctx.strokeStyle = "#334155";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px sans-serif";
+      [0, 0.5, 1].forEach(frac => {
+        const y = padT + plotH * (1 - frac);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(`${Math.round((maxKm * frac) / 1000)}k`, 4, y + 3);
+      });
+
+      data.forEach((d, i) => {
+        const x = padL + (i + 0.5) * (plotW / data.length) - barW / 2;
+        const barH = (d.km / maxKm) * plotH;
+        const y = padT + plotH - barH;
+        ctx.fillStyle = i === data.length - 1 ? "#f59e0b" : "#38bdf8";
+        ctx.fillRect(x, y, barW, Math.max(2, barH));
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText(d.year.slice(2), x + Math.max(0, barW / 2 - 7), h - 6);
+      });
+    }
+
+    // ============================================================
     // BOOTSTRAP
     // ============================================================
     function initApp() {
@@ -2458,6 +2833,13 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       if (aEl) aEl.value = athleteId;
       if (iEl) iEl.value = icuKey;
       if (gEl) gEl.value = geminiKey;
+
+      try {
+        cachedStravaArchive = JSON.parse(localStorage.getItem("strava_archive_summary_v1") || "null");
+      } catch {
+        cachedStravaArchive = null;
+      }
+      renderStravaArchive();
 
       hydrateCachedData();
       armAutoWelcomeSpeech();

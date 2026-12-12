@@ -659,6 +659,28 @@
             </div>
           </div>
 
+          <div class="card" id="stravaArchiveCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <div class="kpi-label" style="color:var(--amber);">Strava Archive · PRs &amp; History</div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" id="clearStravaCsvBtn" class="secondary" style="display:none; padding:5px 8px; font-size:11px;" onclick="clearStravaArchive()">Clear</button>
+                <label for="stravaCsvInput" style="margin:0; cursor:pointer; background:rgba(245,158,11,0.16); color:var(--amber); border:1px solid var(--amber); border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700;">Import activities.csv</label>
+                <input id="stravaCsvInput" type="file" accept=".csv,text/csv" style="display:none;" onchange="handleStravaCsvUpload(this)" />
+              </div>
+            </div>
+            <div id="stravaArchiveDropZone" onclick="document.getElementById('stravaCsvInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--amber)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleStravaCsvDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:10px; text-align:center; cursor:pointer;">
+              <div id="stravaArchiveStatus" class="sub" style="color:var(--text); font-weight:600;">Drop or upload Strava activities.csv to unlock all-time PRs &amp; yearly volume</div>
+              <div class="sub" style="margin-top:2px;">Saved locally in your browser &amp; shared with Coach Ana for long-term context</div>
+            </div>
+            <div id="stravaArchiveBody" style="display:none; margin-top:10px;">
+              <div id="stravaCareerGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;"></div>
+              <div class="kpi-label" style="margin-bottom:6px;">Annual Ride Distance</div>
+              <canvas id="stravaYearlyCanvas" style="width:100%; height:140px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:10px;"></canvas>
+              <div class="kpi-label" style="margin-bottom:6px;">All-Time Activity PRs</div>
+              <div id="stravaPrList"></div>
+            </div>
+          </div>
+
           <div id="mallorcaPlanCard"></div>
           <div id="localClimbsCard"></div>
         </section>
@@ -890,7 +912,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=344" defer></script>
+  <script src="./app.js?v=345" defer></script>
 
 </body>
 </html>
