@@ -329,7 +329,7 @@
       align-items: center;
       justify-content: center;
       overflow-y: auto;
-      padding: calc(env(safe-area-inset-top, 14px) + 18px) 16px calc(env(safe-area-inset-bottom, 18px) + 18px) 16px;
+      padding: calc(env(safe-area-inset-top, 14px) + 12px) 16px calc(env(safe-area-inset-bottom, 18px) + 18px) 16px;
       opacity: 1;
       transition: opacity 0.25s ease;
     }
@@ -342,23 +342,32 @@
     .splash-stack {
       width: 100%;
       max-width: 440px;
-      margin: auto;
+      margin: 0 auto auto auto;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
     }
 
     .splash-header-label {
+      width: 100%;
       font-size: clamp(32px, 8.5vw, 44px);
       font-weight: 900;
       letter-spacing: 0.24em;
       text-transform: uppercase;
       color: var(--accent);
       text-align: center;
-      margin-bottom: 4px;
+      margin-bottom: 0;
       line-height: 1.05;
       flex-shrink: 0;
+    }
+
+    .splash-logo-img {
+      display: block;
+      max-width: 340px;
+      width: 88vw;
+      height: auto;
+      margin: 0 auto;
     }
 
     .splash-sub-label {
@@ -385,8 +394,8 @@
 
     .ana-stage {
       position: relative;
-      width: min(74vw, 290px, 38dvh);
-      height: min(74vw, 290px, 38dvh);
+      width: min(70vw, 270px, 34dvh);
+      height: min(70vw, 270px, 34dvh);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       overflow: hidden;
@@ -404,8 +413,8 @@
     }
 
     .splash-fallback {
-      width: min(72vw, 280px, 36dvh);
-      height: min(72vw, 280px, 36dvh);
+      width: min(68vw, 260px, 32dvh);
+      height: min(68vw, 260px, 32dvh);
       border-radius: 50%;
       align-items: center;
       justify-content: center;
@@ -440,7 +449,7 @@
   <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
     <div class="splash-stack">
       <div class="splash-header-label" aria-label="COLAB">
-        <img src="./colab-logo.png" alt="COLAB · Connected Athlete Lab" style="display:block; max-width:260px; width:72vw; height:auto; margin:0 auto;" />
+        <img src="./colab-logo.png" alt="COLAB · Connected Athlete Lab" class="splash-logo-img" />
       </div>
       <div class="splash-hero-wrap">
         <div id="anaStage" class="ana-stage">
@@ -2168,7 +2177,6 @@ async function analyzeRideClimb(activityId) {
   }
   if (!out) return;
 
-  // Speak climb details immediately on click so there is zero wait while AI pacing loads
   if (ride && typeof speakAnaPhrase === "function") {
     speakAnaPhrase(`${ride.name}. ${durLabel}, ${distKm} kilometers, ${elevGain} meters climbing, ${npWatts} watts.`, { target: "coach" });
   }
@@ -2344,7 +2352,8 @@ function selectClimbPreset(key) {
   if (typeof speakAnaPhrase === "function") {
     const prSpoken = formatPrSpoken(preset.pr);
     const pacingCue = getClimbPacingRecommendation(preset);
-    speakAnaPhrase(`${preset.name}. ${preset.distKm} km at ${preset.gradePct} percent.${prSpoken} ${pacingCue}`, { target: "coach", instant: true });
+    const readout = `${preset.name}. ${preset.distKm} km at ${preset.gradePct} percent.${prSpoken} ${pacingCue}`;
+    speakAnaPhrase(readout, { target: "coach" });
   }
 }
 
@@ -2356,10 +2365,13 @@ function syncClimbSimDefaults() {
   if (wInput && !wInput.dataset.touched) wInput.value = (wt + 8.0).toFixed(1);
   if (pInput && !pInput.dataset.touched) pInput.value = Math.round(ftp * 1.05);
   runClimbSimulation();
-  // Pre-warm popular climb presets in the background for instant playback
+
+  // Pre-warm popular climb presets using the exact spoken readout for instant Gemini TTS playback
   Object.values(CLIMB_PRESETS).forEach(p => {
     if (p.name !== "Custom Climb") {
-      prewarmAnaAudio(`${p.name}. ${p.distKm} kilometers at ${p.gradePct} percent average gradient.${formatPrSpoken(p.pr)} ${p.note}`);
+      const prSpoken = formatPrSpoken(p.pr);
+      const pacingCue = getClimbPacingRecommendation(p);
+      prewarmAnaAudio(`${p.name}. ${p.distKm} km at ${p.gradePct} percent.${prSpoken} ${pacingCue}`);
     }
   });
 }
@@ -2587,7 +2599,6 @@ async function synthesizeWithGeminiTts(phrase) {
   }
 
   const task = (async () => {
-    // 1. If we already know a working TTS model, try it directly with a tight timeout
     if (preferredTtsModel) {
       const hit = await fetchSingleTtsModel(preferredTtsModel, phrase, geminiKey, 4500);
       if (hit) {
@@ -2598,7 +2609,6 @@ async function synthesizeWithGeminiTts(phrase) {
       localStorage.removeItem("ana_preferred_tts_model");
     }
 
-    // 2. Otherwise race all candidate models in parallel so the fastest valid one wins immediately
     try {
       const winner = await Promise.any(
         GEMINI_TTS_MODELS.map(async m => {
@@ -2713,26 +2723,21 @@ function speakAnaPhrase(text, opts = {}) {
   const target = opts.target || null;
   const { geminiKey } = getCreds();
 
-  // Instant path: already pre-cached in memory -> zero network wait
   if (anaTtsMemoryCache.has(phrase)) {
     playAudioBlob(anaTtsMemoryCache.get(phrase), phrase, target, seq);
     return true;
   }
 
-  // No Gemini key -> use natural browser speechSynthesis immediately
   if (!geminiKey) {
     return speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
   }
 
-  // When explicit instant preview is requested (e.g. tapping a climb preset), start browser voice
-  // right away while pre-warming Gemini TTS in the background
   if (opts.instant === true) {
     const started = speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
     synthesizeWithGeminiTts(phrase).catch(() => {});
     return started;
   }
 
-  // Default for briefs, chat replies, and Listen button: use natural Gemini neural voice
   anaSpeechActiveTarget = target === "coach" ? "coach_loading" : target;
   updateSpeechButtonsUI();
 
