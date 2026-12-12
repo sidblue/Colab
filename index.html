@@ -694,20 +694,9 @@
                 <button id="coachTabWorkout" type="button" class="tab-btn" onclick="switchCoachTab('workout')">Workout</button>
                 <button id="coachTabClimb" type="button" class="tab-btn" onclick="switchCoachTab('climb')">Climb Sim</button>
               </div>
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                <button type="button" class="secondary" style="padding:5px 9px; font-size:11px; border-radius:7px;" onclick="switchCoachTab('climb')">Open Climb Sim</button>
-                <div style="display:flex; align-items:center; gap:6px;">
-                <select id="anaVoiceSelect" onchange="setAnaVoice(this.value)" aria-label="Ana voice" style="width:auto; padding:6px 8px; font-size:12px; font-weight:700; border-radius:8px;">
-                  <option value="Leda">Leda</option>
-                  <option value="Kore">Kore</option>
-                  <option value="Zephyr">Zephyr</option>
-                  <option value="Aoede">Aoede</option>
-                  <option value="Sulafat">Sulafat</option>
-                  <option value="Vindemiatrix">Vindemiatrix</option>
-                </select>
+              <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px;">
                 <button id="speakCoachBtn" type="button" class="secondary" onclick="toggleSpeakCoach()">Listen</button>
                 <button type="button" class="secondary" onclick="refreshActiveCoach()">Refresh</button>
-                </div>
               </div>
             </div>
 
@@ -917,7 +906,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=347" defer></script>
+  <script src="./app.js?v=348" defer></script>
 
 </body>
 </html>
