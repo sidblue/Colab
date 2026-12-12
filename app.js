@@ -761,55 +761,175 @@ function drawDailyLoadChart() {
   });
 }
 
+function buildLocalAndTopClimbs() {
+  const wt = getLatestWeight();
+  const ftp = getEffectiveFtp();
+  const target4mW = Math.round(wt * TARGET_4M_WKG);
+  const target78W = Math.round(TARGET_WEIGHT * TARGET_4M_WKG);
+
+  // Pull real climbing rides first, and enrich with local Bristol / Mallorca benchmark climbs so the portal is never empty
+  const rideClimbs = cachedRides
+    .filter(r => (Number(r.total_elevation_gain) || 0) > 10)
+    .map(r => {
+      const distKm = Math.max(0.2, (Number(r.distance) || 1000) / 1000);
+      const elevM = Math.max(15, Number(r.total_elevation_gain) || 0);
+      const gradePct = (elevM / (distKm * 1000)) * 100;
+      const np = Math.round(r.icu_weighted_avg_watts || r.average_watts || ftp);
+      const wkg = +(np / Math.max(40, wt)).toFixed(2);
+      return {
+        id: "ride_" + String(r.id || r.start_date_local || r.name),
+        name: r.name || "Recorded Climb Ride",
+        region: "Recent Ride",
+        distKm: +distKm.toFixed(1),
+        elevM: Math.round(elevM),
+        gradePct: +gradePct.toFixed(1),
+        rideNp: np,
+        wkg,
+        sourceType: "ride"
+      };
+    });
+
+  const localBenchmarkClimbs = [
+    { id: "loc_bridge_valley", name: "Bridge Valley Road (Avon Gorge)", region: "Bristol Local", distKm: 1.1, elevM: 76, gradePct: 6.9, sourceType: "local" },
+    { id: "loc_nightingale", name: "Nightingale Valley", region: "Bristol Local", distKm: 1.4, elevM: 78, gradePct: 5.6, sourceType: "local" },
+    { id: "loc_burwalls", name: "Burwalls / Leigh Woods", region: "Bristol Local", distKm: 1.2, elevM: 68, gradePct: 5.7, sourceType: "local" },
+    { id: "loc_dursley_hill", name: "Dursley / Cotswold Escarpment", region: "Bristol / Cotswolds", distKm: 2.3, elevM: 148, gradePct: 6.4, sourceType: "local" },
+    { id: "loc_cheddar_gorge", name: "Cheddar Gorge Climb", region: "Mendips Local", distKm: 4.2, elevM: 195, gradePct: 4.6, sourceType: "local" }
+  ];
+
+  const top10Climbs = [
+    { id: "top_sa_calobra", name: "Sa Calobra (Coll dels Reis)", region: "Mallorca Top 10", distKm: 9.4, elevM: 668, gradePct: 7.1, sourceType: "top10" },
+    { id: "top_puig_major", name: "Puig Major (from Sóller)", region: "Mallorca Top 10", distKm: 14.3, elevM: 845, gradePct: 5.9, sourceType: "top10" },
+    { id: "top_coll_femenia", name: "Coll de Femenia (from Pollensa)", region: "Mallorca Top 10", distKm: 7.6, elevM: 440, gradePct: 5.8, sourceType: "top10" },
+    { id: "top_cap_formentor", name: "Cap de Formentor Lighthouse Climb", region: "Mallorca Top 10", distKm: 5.8, elevM: 315, gradePct: 5.4, sourceType: "top10" },
+    { id: "top_soller_north", name: "Coll de Sóller (North)", region: "Mallorca Top 10", distKm: 5.4, elevM: 365, gradePct: 6.8, sourceType: "top10" },
+    { id: "top_orient", name: "Coll d'Orient", region: "Mallorca Top 10", distKm: 6.1, elevM: 325, gradePct: 5.3, sourceType: "top10" },
+    { id: "top_randa", name: "Puig de Randa (Santuari de Cura)", region: "Mallorca Top 10", distKm: 5.1, elevM: 355, gradePct: 7.0, sourceType: "top10" },
+    { id: "top_santa_magdalena", name: "Ermita de Santa Magdalena", region: "Mallorca Top 10", distKm: 3.6, elevM: 255, gradePct: 7.1, sourceType: "top10" },
+    { id: "top_betlem", name: "Ermita de Betlem", region: "Mallorca Top 10", distKm: 4.5, elevM: 252, gradePct: 5.6, sourceType: "top10" },
+    { id: "top_gall_ferr", name: "Coll des Gall / Serra de Tramuntana", region: "Mallorca Top 10", distKm: 8.2, elevM: 465, gradePct: 5.7, sourceType: "top10" }
+  ];
+
+  const enrich = (item) => {
+    const estNp = item.rideNp || Math.round(ftp * (item.gradePct >= 6.5 ? 1.04 : 0.96));
+    const estWkg = item.wkg || +(estNp / Math.max(40, wt)).toFixed(2);
+    const gapW = Math.max(0, target4mW - estNp);
+    return { ...item, estNp, estWkg, gapW, target4mW, target78W };
+  };
+
+  return {
+    rides: rideClimbs.map(enrich),
+    local: localBenchmarkClimbs.map(enrich),
+    top10: top10Climbs.map(enrich)
+  };
+}
+
+function getSelectedClimbEntry() {
+  const catalog = buildLocalAndTopClimbs();
+  const all = [...catalog.rides, ...catalog.local, ...catalog.top10];
+  if (!all.length) return null;
+  if (selectedClimbRideId) {
+    const found = all.find(c => String(c.id) === String(selectedClimbRideId));
+    if (found) return found;
+  }
+  selectedClimbRideId = catalog.rides[0]?.id || catalog.local[0]?.id || catalog.top10[0]?.id;
+  return all.find(c => String(c.id) === String(selectedClimbRideId)) || all[0];
+}
+
+function renderLocalAndTopClimbsCard() {
+  let card = document.getElementById("localTopClimbsCard");
+  if (!card) {
+    const page3 = document.querySelector('.collab-page[data-page="3"]');
+    if (!page3) return;
+    card = document.createElement("div");
+    card.id = "localTopClimbsCard";
+    card.className = "collab-card";
+    const climbSim = document.getElementById("climbSimCard");
+    if (climbSim && climbSim.nextSibling) {
+      page3.insertBefore(card, climbSim.nextSibling);
+    } else {
+      page3.appendChild(card);
+    }
+  }
+
+  const catalog = buildLocalAndTopClimbs();
+  const chosen = getSelectedClimbEntry();
+  const wt = getLatestWeight();
+  const target4mW = Math.round(wt * TARGET_4M_WKG);
+  const target78W = Math.round(TARGET_WEIGHT * TARGET_4M_WKG);
+
+  const renderRow = (c) => {
+    const isSel = chosen && String(chosen.id) === String(c.id);
+    return `
+      <div onclick="selectClimbRide('${escapeHtml(c.id)}')" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; background:${isSel ? "rgba(56,189,248,0.12)" : "#0f172a"}; border:1px solid ${isSel ? "#38bdf8" : "#1e293b"};">
+        <div style="min-width:0;">
+          <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.name)}</div>
+          <div class="collab-muted" style="font-size:11px;">${escapeHtml(c.region)} • ${c.distKm} km • ${c.elevM} m • ${c.gradePct}%</div>
+        </div>
+        <div style="text-align:right; flex-shrink:0;">
+          <div style="font-size:12px; font-weight:800; color:${c.gapW > 0 ? "#f59e0b" : "#22c55e"};">${c.estNp}W (${c.estWkg})</div>
+          <div class="collab-muted" style="font-size:11px;">${c.gapW > 0 ? `+${c.gapW}W to 5.0` : "5.0+ W/kg"}</div>
+        </div>
+      </div>
+    `;
+  };
+
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <div class="collab-metric">LOCAL &amp; TOP 10 CLIMBS</div>
+      <span style="color:#38bdf8; font-size:11px; font-weight:700;">5.0 W/kg: ${target4mW}W now / ${target78W}W @ 78kg</span>
+    </div>
+
+    ${catalog.rides.length ? `
+      <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Your Recorded Climb Rides (${catalog.rides.length})</div>
+      <div style="display:grid; gap:6px; margin-bottom:12px;">
+        ${catalog.rides.slice(0, 5).map(renderRow).join("")}
+      </div>
+    ` : ""}
+
+    <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Local Bristol &amp; Mendips Climbs (${catalog.local.length})</div>
+    <div style="display:grid; gap:6px; margin-bottom:12px;">
+      ${catalog.local.map(renderRow).join("")}
+    </div>
+
+    <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Top 10 Mallorca Climbs (${catalog.top10.length})</div>
+    <div style="display:grid; gap:6px;">
+      ${catalog.top10.map(renderRow).join("")}
+    </div>
+  `;
+}
+
 function renderClimbSimulator() {
   const host = document.getElementById("climbSimCard");
   if (!host) return;
 
-  const ridesWithClimbing = cachedRides.filter(r => (Number(r.distance) || 0) > 500 && (Number(r.total_elevation_gain) || 0) > 10);
-  if (!selectedClimbRideId && ridesWithClimbing.length) {
-    selectedClimbRideId = String(ridesWithClimbing[0].id || ridesWithClimbing[0].start_date_local || "");
-  }
-
-  const chosen = ridesWithClimbing.find(r => String(r.id || r.start_date_local || "") === String(selectedClimbRideId)) || ridesWithClimbing[0] || null;
+  const catalog = buildLocalAndTopClimbs();
+  const allClimbs = [...catalog.rides, ...catalog.local, ...catalog.top10];
+  const chosen = getSelectedClimbEntry();
   const wt = getLatestWeight();
-  const ftp = getEffectiveFtp();
   const targetW = Math.round(wt * TARGET_4M_WKG);
 
   if (!chosen) {
-    host.innerHTML = `
-      <div class="collab-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <div class="collab-muted" style="font-size:11px; text-transform:uppercase;">Climb Simulator</div>
-          <span style="color:#38bdf8; font-size:12px; font-weight:700;">5.0 W/kg Target</span>
-        </div>
-        <div class="collab-muted" style="font-size:12px;">Sync rides with elevation data to simulate climb gradient, power, and 5.0 W/kg targets.</div>
-      </div>
-    `;
+    renderLocalAndTopClimbsCard();
     return;
   }
 
-  const distKm = Math.max(0.1, (Number(chosen.distance) || 0) / 1000);
-  const elevM = Math.max(0, Number(chosen.total_elevation_gain) || 0);
-  const avgGrade = (elevM / (distKm * 1000)) * 100;
-  const rideNp = Math.round(chosen.icu_weighted_avg_watts || chosen.average_watts || ftp);
-  const rideWkg = (rideNp / Math.max(40, wt)).toFixed(2);
-  const gapTo5Wkg = Math.max(0, targetW - rideNp);
-
-  const optionsHtml = ridesWithClimbing.slice(0, 12).map(r => {
-    const rid = String(r.id || r.start_date_local || "");
-    const sel = chosen && String(chosen.id || chosen.start_date_local || "") === rid ? "selected" : "";
-    const label = `${(r.start_date_local || "").slice(0, 10)} • ${r.name || "Ride"} (${Math.round((r.total_elevation_gain || 0))}m)`;
-    return `<option value="${escapeHtml(rid)}" ${sel}>${escapeHtml(label)}</option>`;
+  const optionsHtml = allClimbs.map(c => {
+    const sel = String(chosen.id) === String(c.id) ? "selected" : "";
+    return `<option value="${escapeHtml(c.id)}" ${sel}>${escapeHtml(`${c.region}: ${c.name} (${c.elevM}m @ ${c.gradePct}%)`)}</option>`;
   }).join("");
 
   host.innerHTML = `
     <div class="collab-card">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
         <div class="collab-muted" style="font-size:11px; text-transform:uppercase;">Climb Simulator</div>
-        <span style="color:#38bdf8; font-size:12px; font-weight:700;">${avgGrade.toFixed(1)}% Avg Grade</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="color:#38bdf8; font-size:12px; font-weight:700;">${chosen.gradePct.toFixed(1)}% Avg Grade</span>
+          <button id="speakClimbBtn" type="button" onclick="toggleSpeakClimbPortal()" style="padding:3px 9px; border-radius:6px; border:1px solid #334155; background:#0b1120; color:#f8fafc; font-size:11px;">${anaSpeechActiveTarget === "climb" ? "Stop" : "Listen"}</button>
+        </div>
       </div>
       <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:8px;">
-        Select Ride Profile
+        Select Climb Profile
         <select onchange="selectClimbRide(this.value)" style="width:100%; margin-top:4px; padding:7px 8px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc; font-size:12px;">
           ${optionsHtml}
         </select>
@@ -817,19 +937,21 @@ function renderClimbSimulator() {
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
         <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px;">
           <div class="collab-muted" style="font-size:11px;">Elev / Dist</div>
-          <div style="font-size:14px; font-weight:800;">${Math.round(elevM)}m / ${distKm.toFixed(1)}km</div>
+          <div style="font-size:14px; font-weight:800;">${chosen.elevM}m / ${chosen.distKm}km</div>
         </div>
         <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px;">
-          <div class="collab-muted" style="font-size:11px;">Ride NP / W/kg</div>
-          <div style="font-size:14px; font-weight:800; color:#22c55e;">${rideNp}W (${rideWkg})</div>
+          <div class="collab-muted" style="font-size:11px;">Power / W/kg</div>
+          <div style="font-size:14px; font-weight:800; color:#22c55e;">${chosen.estNp}W (${chosen.estWkg})</div>
         </div>
         <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px;">
           <div class="collab-muted" style="font-size:11px;">5.0 W/kg (${targetW}W)</div>
-          <div style="font-size:14px; font-weight:800; color:#38bdf8;">${gapTo5Wkg > 0 ? `+${gapTo5Wkg}W` : "At/Above"}</div>
+          <div style="font-size:14px; font-weight:800; color:#38bdf8;">${chosen.gapW > 0 ? `+${chosen.gapW}W` : "At/Above"}</div>
         </div>
       </div>
     </div>
   `;
+
+  renderLocalAndTopClimbsCard();
 }
 
 function selectClimbRide(rideId) {
@@ -1236,6 +1358,8 @@ function stopAnaSpeech() {
 function updateSpeechButtonsUI() {
   const coachBtn = document.getElementById("speakCoachBtn");
   if (coachBtn) coachBtn.textContent = anaSpeechActiveTarget === "coach" ? "Stop" : "Listen";
+  const climbBtn = document.getElementById("speakClimbBtn");
+  if (climbBtn) climbBtn.textContent = anaSpeechActiveTarget === "climb" ? "Stop" : "Listen";
 }
 
 function cleanSpeechText(raw) {
@@ -1277,6 +1401,30 @@ function speakAnaPhrase(text, opts = {}) {
     updateSpeechButtonsUI();
     return false;
   }
+}
+
+function buildClimbPortalSpeechText() {
+  const chosen = getSelectedClimbEntry();
+  const wt = getLatestWeight();
+  const targetW = Math.round(wt * TARGET_4M_WKG);
+
+  if (!chosen) {
+    return `Climb portal ready. Four minute target at ${wt.toFixed(1)} kilograms is ${targetW} watts, or 390 watts at your 78 kilogram goal weight.`;
+  }
+
+  const gapPhrase = chosen.gapW > 0
+    ? `${chosen.gapW} watts below your 5.0 watt per kilogram target of ${targetW} watts`
+    : `at or above your ${targetW} watt target`;
+
+  return `${chosen.region}: ${chosen.name}. ${chosen.distKm} kilometers, ${chosen.elevM} meters climbing, averaging ${chosen.gradePct.toFixed(1)} percent gradient. Power is ${chosen.estNp} watts, or ${chosen.estWkg} watts per kilogram at ${wt.toFixed(1)} kilograms, leaving you ${gapPhrase}.`;
+}
+
+function toggleSpeakClimbPortal() {
+  if (anaSpeechActiveTarget === "climb") {
+    stopAnaSpeech();
+    return;
+  }
+  speakAnaPhrase(buildClimbPortalSpeechText(), { target: "climb" });
 }
 
 function toggleSpeakCoach() {
