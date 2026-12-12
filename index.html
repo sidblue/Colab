@@ -696,13 +696,6 @@
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('formentor')">Cap de Formentor (4.2km @ 6.5%)</button>
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('custom')">Custom</button>
                 </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('sa_calobra')">Sa Calobra (9.4km @ 7.1%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('puig_major')">Puig Major (14.0km @ 6.2%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('femenia')">Coll de Femenia (7.6km @ 5.8%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('formentor')">Cap de Formentor (4.2km @ 6.5%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('custom')">Custom</button>
-                </div>
                 <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
                   <div>
                     <label for="simClimbDistKm">Distance (km)</label>
@@ -760,6 +753,10 @@
   </div>
 
   <script>
+    window.addEventListener("error", function(e) {
+      var box = document.getElementById("errorBox");
+      if (box) box.textContent = "Script error: " + (e.message || "unknown error");
+    });
     function enterCoachApp(targetPage = 0) {
       if (typeof speakAnaWelcomeBack === "function") {
         speakAnaWelcomeBack(false);
@@ -2167,29 +2164,6 @@ Analyze climb pacing for "${ride?.name || activityId}" (${fmtDur(ride?.moving_ti
 // ============================================================
 // INTERACTIVE CLIMB PACING & TIME SIMULATOR
 // ============================================================
-const CLIMB_PRESETS = {
-  sa_calobra: { name: "Sa Calobra (Coll dels Reis)", distKm: 9.4, gradePct: 7.1, note: "Sustained switchbacks — hold Sweet Spot/Threshold and save a match for the final 3 km." },
-  puig_major: { name: "Puig Major (via Sóller)", distKm: 14.0, gradePct: 6.2, note: "Long steady climb — fuel 65–80 g/hr and pace evenly to avoid blowing up near the top." },
-  femenia: { name: "Coll de Femenia", distKm: 7.6, gradePct: 5.8, note: "Rhythmic climbing — great test for steady Z3/Z4 pacing and weight-to-power efficiency." },
-  formentor: { name: "Cap de Formentor (Main Climb)", distKm: 4.2, gradePct: 6.5, note: "Punchy 4-minute VO2 repeatability effort — build into your target 4-minute power." },
-  custom: { name: "Custom Climb", distKm: 5.0, gradePct: 7.5, note: "Enter your own distance and gradient below." }
-};
-
-function selectClimbPreset(key) {
-  const preset = CLIMB_PRESETS[key] || CLIMB_PRESETS.custom;
-  const dEl = document.getElementById("simClimbDistKm");
-  const gEl = document.getElementById("simClimbGradePct");
-  const sumBox = document.getElementById("climbSummaryBox");
-
-  if (dEl && key !== "custom") dEl.value = preset.distKm;
-  if (gEl && key !== "custom") gEl.value = preset.gradePct;
-
-  if (sumBox) {
-    sumBox.innerHTML = `<div class="climb-pill"><strong>${escapeHtml(preset.name)}</strong><div class="sub">${preset.distKm} km • ${preset.gradePct}% avg — ${escapeHtml(preset.note)}</div></div>`;
-  }
-  runClimbSimulation();
-}
-
 const CLIMB_PRESETS = {
   sa_calobra: { name: "Sa Calobra (Coll dels Reis)", distKm: 9.4, gradePct: 7.1, note: "Sustained switchbacks — hold Sweet Spot/Threshold and save a match for the final 3 km." },
   puig_major: { name: "Puig Major (via Sóller)", distKm: 14.0, gradePct: 6.2, note: "Long steady climb — fuel 65–80 g/hr and pace evenly to avoid blowing up near the top." },
