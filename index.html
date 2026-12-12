@@ -737,25 +737,32 @@
                   <div class="kpi-label" style="color:var(--accent);">Climb Pacing &amp; Time Simulator</div>
                   <span class="sub" style="color:var(--green); font-weight:700;">Live Physics</span>
                 </div>
-                <div class="sub" style="margin-bottom:5px; font-weight:700; color:var(--amber);">Top 10 Climbs</div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('bealach_na_ba')">1. Bealach na Bà (9.1km @ 7.0%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('great_dun_fell')">2. Great Dun Fell (7.5km @ 8.5%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('hardknott_pass')">3. Hardknott Pass (2.8km @ 12.5%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('sa_calobra')">Sa Calobra (9.4km @ 7.1%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('puig_major')">Puig Major (14.0km @ 6.2%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('femenia')">Coll de Femenia (7.6km @ 5.8%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('formentor')">Cap de Formentor (4.2km @ 6.5%)</button>
-                </div>
-                <div class="sub" style="margin-bottom:5px; font-weight:700; color:var(--green);">Local Bristol &amp; Mendip Climbs</div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('burrington_combe')">Burrington Combe (4.0km @ 5.4%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('cheddar_gorge')">Cheddar Gorge (3.5km @ 4.7%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('brockley_combe')">Brockley Combe (1.6km @ 7.8%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('brockley_tall_pine')">Brockley to Tall Pine Sign (3.23km @ 3.4%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('bridge_valley')">Bridge Valley / Avon Gorge (1.2km @ 7.2%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('blagdon_two_trees')">Blagdon Hill / Two Trees (1.5km @ 11.5%)</button>
-                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('custom')">Custom</button>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                  <div>
+                    <label for="topClimbsSelect" style="color:var(--amber);">Top 10 Climbs</label>
+                    <select id="topClimbsSelect" onchange="handleClimbDropdownChange(this.value, 'topClimbsSelect')">
+                      <option value="">Choose climb...</option>
+                      <option value="bealach_na_ba">1. Bealach na Bà (9.1km @ 7.0%)</option>
+                      <option value="great_dun_fell">2. Great Dun Fell (7.5km @ 8.5%)</option>
+                      <option value="hardknott_pass">3. Hardknott Pass (2.8km @ 12.5%)</option>
+                      <option value="sa_calobra">Sa Calobra (9.4km @ 7.1%)</option>
+                      <option value="puig_major">Puig Major (14.0km @ 6.2%)</option>
+                      <option value="femenia">Coll de Femenia (7.6km @ 5.8%)</option>
+                      <option value="formentor">Cap de Formentor (4.2km @ 6.5%)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="localClimbsSelect" style="color:var(--green);">Local Bristol &amp; Mendip</label>
+                    <select id="localClimbsSelect" onchange="handleClimbDropdownChange(this.value, 'localClimbsSelect')">
+                      <option value="">Choose local climb...</option>
+                      <option value="burrington_combe">Burrington Combe (4.0km @ 5.4%)</option>
+                      <option value="cheddar_gorge">Cheddar Gorge (3.5km @ 4.7%)</option>
+                      <option value="brockley_combe">Brockley Combe (1.6km @ 7.8%)</option>
+                      <option value="brockley_tall_pine">Brockley to Tall Pine Sign (3.23km @ 3.4%)</option>
+                      <option value="bridge_valley">Bridge Valley / Avon Gorge (1.2km @ 7.2%)</option>
+                      <option value="blagdon_two_trees">Blagdon Hill / Two Trees (1.5km @ 11.5%)</option>
+                    </select>
+                  </div>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
                   <div>
@@ -1769,7 +1776,8 @@ function buildAthleteSnapshot() {
   const wt = getLatestWeight();
   const recentRidesSummary = cachedRides.slice(0, 5).map(r =>
     `${(r.start_date_local || "").slice(0, 10)}: ${r.name} (${fmtDur(r.moving_time)}, ${Math.round((r.distance || 0) / 1000)}km, ${Math.round(r.total_elevation_gain || 0)}m, NP ${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W, Load ${Math.round(r.icu_training_load || 0)})`
-  ).join("\n");
+  ).join("
+");
 
   return `Athlete Profile & Telemetry:
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
@@ -1870,7 +1878,8 @@ async function runGemini(overridePrompt = null) {
 
   try {
     const modeNote = isSkipOrEasyHome
-      ? "\nATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
+      ? "
+ATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
       : "";
     const prompt = `${buildAthleteSnapshot()}${modeNote}
 
@@ -2010,7 +2019,8 @@ Cooldown
   try {
     const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W. Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % or W grouped under Warmup, Main Set, Cooldown. No markdown code fences.`;
     const steps = await callGemini(prompt);
-    stepsEl.value = steps.replace(/```[a-z]*\n?/gi, "").trim();
+    stepsEl.value = steps.replace(/```[a-z]*
+?/gi, "").trim();
   } catch {
     stepsEl.value = `Warmup
 - 12m ramp 50%-70%
@@ -2143,7 +2153,7 @@ function renderRidesTab() {
             ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} •
             ${Math.round((r.distance || 0) / 1000)} km • ${Math.round(r.total_elevation_gain || 0)} m
           </div>
-          ${stravaId ? `<a href="[https://www.strava.com/activities/$](https://www.strava.com/activities/$){stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber);">Strava</a>` : ""}
+          ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber);">Strava</a>` : ""}
         </div>
         <div style="text-align:right;">
           <div style="font-weight:800; color:var(--accent);">${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W</div>
@@ -2372,6 +2382,14 @@ function renderLocalAndTopClimbs() {
   `;
 }
 
+function handleClimbDropdownChange(key, activeSelectId) {
+  if (!key) return;
+  const otherId = activeSelectId === "topClimbsSelect" ? "localClimbsSelect" : "topClimbsSelect";
+  const otherEl = document.getElementById(otherId);
+  if (otherEl) otherEl.value = "";
+  selectClimbPreset(key);
+}
+
 function selectClimbPreset(key) {
   const preset = CLIMB_PRESETS[key] || CLIMB_PRESETS.custom;
   const dEl = document.getElementById("simClimbDistKm");
@@ -2588,7 +2606,7 @@ async function fetchSingleTtsModel(model, phrase, geminiKey, timeoutMs = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
     const res = await fetch(url, {
       method: "POST",
       signal: controller.signal,
