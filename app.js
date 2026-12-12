@@ -210,7 +210,7 @@ async function icuFetch(path, options = {}) {
   return ct.includes("application/json") ? res.json() : res.text();
 }
 
-async function syncAll(forceAi = false) {
+async async function syncAll(forceAi = false) {
   const { icuKey } = getCreds();
   if (!icuKey) {
     toggleSettings(true);
@@ -1050,8 +1050,6 @@ function renderLastRidePowerZones(ride) {
 // ============================================================
 // MANUAL FEEL (1-10) & REST OVERRIDE
 // ============================================================
-let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
-let restOverrideToday = localStorage.getItem("icu_rest_override_date") === isoDate(0) && localStorage.getItem("icu_rest_override_val") === "1";
 
 function getFeelLabel(score) {
   if (!score) return "Tap 1–10";
@@ -1061,6 +1059,9 @@ function getFeelLabel(score) {
   if (score <= 8) return `${score} — Good`;
   return `${score} — Fresh`;
 }
+
+let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
+let restOverrideToday = localStorage.getItem("icu_rest_override_date") === isoDate(0) && localStorage.getItem("icu_rest_override_val") === "1";
 
 function renderFeedbackWidget() {
   const card = document.getElementById("quickFeedbackCard");
