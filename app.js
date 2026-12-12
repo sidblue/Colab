@@ -927,7 +927,7 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
     // ============================================================
-    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"];
 
     async function callGemini(promptText) {
       const { geminiKey } = getCreds();
@@ -1720,7 +1720,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     // ============================================================
     // TEXT-TO-SPEECH (NATURAL GEMINI NEURAL VOICE + SMART FALLBACK)
     // ============================================================
-    const GEMINI_TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts"];
+    const GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
     const ANA_GEMINI_VOICE = "Aoede";
 
     localStorage.removeItem("ana_preferred_tts_model");
