@@ -96,8 +96,8 @@
         <input id="geminiKeyInput" type="password" style="width:100%; margin-top:4px; padding:8px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" />
       </label>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button type="button" onclick="toggleSettings(false)" style="padding:8px 12px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#f8fafc;">Cancel</button>
-        <button type="button" onclick="saveKeys()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Save &amp; Sync</button>
+        <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" type="button" onclick="toggleSettings(false)" style="padding:8px 12px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#f8fafc;">Cancel</button>
+        <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" type="button" onclick="saveKeys()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Save &amp; Sync</button>
       </div>
     </div>
   </div>
@@ -110,8 +110,8 @@
           <div id="statusText" class="collab-muted" style="font-size:12px; margin-top:4px;">Ready</div>
         </div>
         <div style="display:flex; gap:8px;">
-          <button type="button" onclick="toggleSettings()" style="padding:6px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Keys</button>
-          <button id="syncBtn" type="button" onclick="syncAll(false)" style="padding:6px 12px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700; font-size:12px;">Sync</button>
+          <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" type="button" onclick="toggleSettings()" style="padding:6px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Keys</button>
+          <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" id="syncBtn" type="button" onclick="syncAll(false)" style="padding:6px 12px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700; font-size:12px;">Sync</button>
         </div>
       </div>
 
@@ -150,14 +150,14 @@
     <section class="collab-card">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
         <div class="collab-metric">DAILY BRIEF</div>
-        <button id="speakCoachBtn" type="button" onclick="toggleSpeakCoach()" style="padding:4px 10px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Listen</button>
+        <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" id="speakCoachBtn" type="button" onclick="toggleSpeakCoach()" style="padding:4px 10px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Listen</button>
       </div>
       <div id="coachOutput" style="white-space:pre-wrap; line-height:1.5; font-size:14px;">Ready.</div>
       <div id="coachChatThread" style="display:none; flex-direction:column; gap:8px; margin-top:12px;"></div>
       <div style="display:flex; gap:8px; margin-top:12px;">
         <input id="customQuestion" type="text" placeholder="Ask Ana about today's session or recovery..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" onkeydown="if(event.key==='Enter') runGemini()" />
-        <button id="askCoachBtn" type="button" onclick="runGemini()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Ask</button>
-        <button id="clearChatBtn" type="button" onclick="clearCoachChat()" style="display:none; padding:8px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#94a3b8;">Clear</button>
+        <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" id="askCoachBtn" type="button" onclick="runGemini()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Ask</button>
+        <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" id="clearChatBtn" type="button" onclick="clearCoachChat()" style="display:none; padding:8px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#94a3b8;">Clear</button>
       </div>
     </section>
 
@@ -170,9 +170,9 @@
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
         <div class="collab-metric">TRENDS</div>
         <div style="display:flex; gap:6px;">
-          <button id="tabLoad" type="button" onclick="setChartMode('load')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Load</button>
-          <button id="tabWeight" type="button" onclick="setChartMode('weight')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Weight</button>
-          <button id="tabHrv" type="button" onclick="setChartMode('hrv')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">HRV</button>
+          <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" id="tabLoad" type="button" onclick="setChartMode('load')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Load</button>
+          <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" id="tabWeight" type="button" onclick="setChartMode('weight')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Weight</button>
+          <button style="touch-action:manipulation;pointer-events:auto;position:relative;z-index:10;" id="tabHrv" type="button" onclick="setChartMode('hrv')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">HRV</button>
         </div>
       </div>
       <canvas id="trendCanvas" style="width:100%; height:220px;"></canvas>
@@ -198,5 +198,21 @@
   </main>
 
   <script src="./app.js?v=316" defer></script>
+<script>
+document.addEventListener("click", function(e) {
+  var btn = e.target.closest("button");
+  if (!btn) return;
+  var txt = (btn.textContent || "").trim().toLowerCase();
+  if (txt === "keys" && typeof window.toggleSettings === "function") {
+    window.toggleSettings();
+  } else if (txt === "sync" && typeof window.syncAll === "function") {
+    window.syncAll(false);
+  } else if (txt === "ask" && typeof window.runGemini === "function") {
+    window.runGemini();
+  } else if ((txt === "listen" || txt === "stop") && typeof window.toggleSpeakCoach === "function") {
+    window.toggleSpeakCoach();
+  }
+}, true);
+</script>
 </body>
 </html>
