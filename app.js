@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=349").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=350").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -969,10 +969,33 @@ if ("serviceWorker" in navigator) {
         ? `\n- Strava Career History (${cachedStravaArchive.dateRange}): ${cachedStravaArchive.rideCount} rides, ${Math.round(cachedStravaArchive.totalKm).toLocaleString()} km, ${Math.round(cachedStravaArchive.totalElevM).toLocaleString()} m climbing. Career PRs: Longest ${cachedStravaArchive.prs.longestDist?.valStr || "N/A"}, Biggest Climb ${cachedStravaArchive.prs.biggestClimb?.valStr || "N/A"}, Peak Power ${cachedStravaArchive.prs.maxWatts?.valStr || "N/A"}, Best Weighted Power ${cachedStravaArchive.prs.bestNp?.valStr || "N/A"}.`
         : "";
 
+      const simDist = document.getElementById("simClimbDistKm")?.value || "";
+      const simGrade = document.getElementById("simClimbGradePct")?.value || "";
+      const simWatts = document.getElementById("simClimbWatts")?.value || "";
+      const simMass = document.getElementById("simRiderWeightKg")?.value || "";
+      const simOutText = (document.getElementById("climbSimResults")?.innerText || "").replace(/\s+/g, " ").trim();
+      const simSummaryText = (document.getElementById("climbSummaryBox")?.innerText || "").replace(/\s+/g, " ").trim();
+      const climbSimLine = (simDist || simGrade || simOutText)
+        ? `\n- Climb Simulator State: ${simSummaryText ? simSummaryText + " | " : ""}Dist ${simDist}km @ ${simGrade}%, Target ${simWatts}W, Mass ${simMass}kg${simOutText ? " (" + simOutText + ")" : ""}.`
+        : "";
+
+      let gpxLine = "";
+      if (lastParsedGpx) {
+        const g = lastParsedGpx;
+        const topClimbs = Array.isArray(g.climbs) && g.climbs.length
+          ? g.climbs.map((c, idx) => `C${idx + 1}: ${c.distKm}km @ ${c.avgGradePct}% (+${c.gainM}m)`).join("; ")
+          : "None categorised";
+        gpxLine = `\n- Loaded GPX Route ("${g.name}"): ${g.distKm} km, ${g.gainM} m gain, ${g.climbSharePct}% climbing, ≥8% gradients ${g.steep8Km} km (max ~${g.maxGradePct}%), est. ~${fmtDur(g.estDurationSecs)} / ~${g.estTss} TSS @ ~${g.estAvgWatts}W (IF ${g.intensityFactor}), Focus: ${g.focusTag}. Climbs: ${topClimbs}.`;
+      }
+
+      const upcomingLine = Array.isArray(cachedUpcoming) && cachedUpcoming.length
+        ? `\n- Scheduled Upcoming Events: ${cachedUpcoming.slice(0, 5).map(e => `${(e.start_date_local || "").slice(0, 10)} — ${e.name || e.category}`).join("; ")}.`
+        : "";
+
       return `Athlete Profile & Telemetry:
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
-- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${archiveLine}
+- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${archiveLine}${climbSimLine}${gpxLine}${upcomingLine}
 - Recent Rides:
 ${recentRidesSummary || "None"}`;
     }
@@ -1018,7 +1041,8 @@ ${recentRidesSummary || "None"}`;
 
       const { todayStr, todayEvents, isRestScheduled } = getTodayScheduledContext();
       const readiness = evaluateReadinessFlags();
-      const currentSig = `${todayStr}|rest=${isRestScheduled}|ovr=${restOverrideToday}|feel=${selectedFeelScore ?? ""}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}`;
+      const gpxSig = lastParsedGpx ? `${lastParsedGpx.name}:${lastParsedGpx.distKm}:${lastParsedGpx.gainM}` : "";
+      const currentSig = `${todayStr}|rest=${isRestScheduled}|ovr=${restOverrideToday}|feel=${selectedFeelScore ?? ""}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}|gpx=${gpxSig}`;
 
       if (!force && localStorage.getItem("icu_brief_date") === todayStr && localStorage.getItem("icu_brief_sig") === currentSig && localStorage.getItem("icu_cached_brief")) {
         out.textContent = localStorage.getItem("icu_cached_brief");
