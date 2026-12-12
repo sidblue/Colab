@@ -2243,6 +2243,19 @@ const TOP_TEN_CLIMBS = [
   { rank: 10, key: "burrington_combe", title: "10. Burrington Combe / Cheddar Loop (South West)", meta: "4.0 km • 5.4% avg • ~212 m gain • Premier South West training climb near Bristol" }
 ];
 
+
+function getClimbPacingRecommendation(preset) {
+  const distKm = Number(preset?.distKm) || 0;
+  const grade = Number(preset?.gradePct) || 0;
+  if (grade >= 10 || (grade >= 7.5 && distKm <= 2.5)) {
+    return "Pacing recommendation: settle into a steady seated rhythm early, keep cadence smooth on steep ramps, and avoid redlining before the final crest.";
+  }
+  if (distKm >= 7 || grade >= 6.0) {
+    return "Pacing recommendation: hold a controlled tempo or threshold effort in the lower half, fuel consistently, and keep a match in reserve for the final push.";
+  }
+  return "Pacing recommendation: build smoothly into your target power over the opening third, hold an even effort through the middle, and finish strong without blowing up early.";
+}
+
 function formatPrSpoken(pr) {
   if (!pr || !pr.time) return "";
   const parts = String(pr.time).split(":");
@@ -2335,7 +2348,8 @@ function selectClimbPreset(key) {
   runClimbSimulation();
   if (typeof speakAnaPhrase === "function") {
     const prSpoken = formatPrSpoken(preset.pr);
-    speakAnaPhrase(`${preset.name}. ${preset.distKm} kilometers at ${preset.gradePct} percent average gradient. ${preset.note}${prSpoken}`, { target: "coach" });
+    const pacingCue = getClimbPacingRecommendation(preset);
+    speakAnaPhrase(`${preset.name}. ${preset.distKm} kilometers at ${preset.gradePct} percent average gradient. ${preset.note}${prSpoken} ${pacingCue}`, { target: "coach" });
   }
 }
 
@@ -2715,30 +2729,16 @@ function speakAnaPhrase(text, opts = {}) {
   anaSpeechActiveTarget = target === "coach" ? "coach_loading" : target;
   updateSpeechButtonsUI();
 
-  // Safety guard: if Gemini TTS takes longer than 1.8s, start instant browser speech instead of making the user wait
-  let settled = false;
-  const quickFallbackTimer = setTimeout(() => {
-    if (!settled && seq === anaSpeechSeq) {
-      settled = true;
-      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: false });
-    }
-  }, 1800);
-
   synthesizeWithGeminiTts(phrase).then(audioObj => {
-    clearTimeout(quickFallbackTimer);
-    if (settled || seq !== anaSpeechSeq) return;
-    settled = true;
-
+    if (seq !== anaSpeechSeq) return;
     if (!audioObj) {
-      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: false });
+      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: true });
       return;
     }
     playAudioBlob(audioObj, phrase, target, seq);
   }).catch(() => {
-    clearTimeout(quickFallbackTimer);
-    if (settled || seq !== anaSpeechSeq) return;
-    settled = true;
-    speakBrowserFallback(phrase, { ...opts, target, cancelFirst: false });
+    if (seq !== anaSpeechSeq) return;
+    speakBrowserFallback(phrase, { ...opts, target, cancelFirst: true });
   });
 
   return true;
