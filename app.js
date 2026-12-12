@@ -1445,12 +1445,12 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       cheddar_gorge: { name: "Cheddar Gorge (Full Climb)", distKm: 3.5, gradePct: 4.7, pr: null, note: "Sharp early ramps up to ~16% before easing onto the Mendip plateau (~150–165 m gain)." },
       brockley_combe: { name: "Brockley Combe (North Somerset)", distKm: 1.6, gradePct: 7.8, pr: null, note: "Punchy 4–6 minute effort close to Bristol — ideal for threshold/VO2 repeatability." },
       brockley_tall_pine: {
-        name: "Brockley Combe to Tall Pine Sign",
+        name: "Brockley to Tall Pine Sign",
         distKm: 3.23,
         gradePct: 3.4,
         elevGainM: 112,
         pr: { time: "6:57", date: "6 August", efforts: 14, rankAllTime: 211, rankMen: 206, stars: 443 },
-        note: "112 m gain — full Strava segment up Brockley Combe to the Tall Pine Sign."
+        note: "112 m gain • 443 stars — full Strava segment up Brockley to the Tall Pine Sign."
       },
       bridge_valley: { name: "Bridge Valley Road (Avon Gorge)", distKm: 1.2, gradePct: 7.2, pr: null, note: "Right on Bristol's doorstep — steady gradient leading up toward Clifton & the Downs." },
       blagdon_two_trees: { name: "Blagdon Hill / Two Trees", distKm: 1.5, gradePct: 11.5, pr: null, note: "Steep punchy Mendip ramp overlooking Blagdon Lake — test seated torque & low-cadence power." },
@@ -1470,7 +1470,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       { key: "burrington_combe", title: "1. Burrington Combe", meta: "4.0 km • 5.4% avg • ~212 m gain • Mendip staple for steady threshold/VO2 work" },
       { key: "cheddar_gorge", title: "2. Cheddar Gorge (Full Ascent)", meta: "3.5 km • 4.7% avg • ~160 m gain • Steep opening bends (~16%) into rolling moorland" },
       { key: "brockley_combe", title: "3. Brockley Combe (Steep Section)", meta: "1.6 km • 7.8% avg • ~125 m gain • Crisp local climb near Bristol Airport for 4–6m efforts" },
-      { key: "brockley_tall_pine", title: "4. Brockley Combe to Tall Pine Sign (Full Segment)", meta: "3.23 km • 3.4% avg • 112 m gain • PR 6:57 (6 August • 14 efforts • #211 All-Time)" },
+      { key: "brockley_tall_pine", title: "4. Brockley to Tall Pine Sign", meta: "3.23 km • 3.4% avg • 112 m gain • PR 6:57 (6 August • 14 efforts • #211 All-Time, #206 Men)" },
       { key: "bridge_valley", title: "5. Bridge Valley Road (Avon Gorge)", meta: "1.2 km • 7.2% avg • ~86 m gain • Direct gorge climb linking the river valley to Clifton" },
       { key: "blagdon_two_trees", title: "6. Blagdon Hill ('Two Trees')", meta: "1.5 km • 11.5% avg • ~170 m gain • Steep punchy ramp above Blagdon Lake" },
       { key: "custom", title: "7. Harptree Hill / Chew Valley Ramps", meta: "1.8 km • 6.8% avg • ~122 m gain • Great Mendip northern escarpment repeats" }
