@@ -23,17 +23,40 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       padding: 16px;
     }
-    .wrap { max-width: 720px; margin: 0 auto; }
+    .wrap { max-width: 780px; margin: 0 auto; }
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       flex-wrap: wrap;
     }
     h1 { margin: 0; font-size: 20px; }
     .muted { color: var(--muted); font-size: 12px; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: #0f172a;
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #071324;
+      border-color: var(--accent);
+    }
+    .page { display: none; }
+    .page.active { display: block; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -43,8 +66,9 @@
     }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    @media (max-width: 540px) { .grid-2 { grid-template-columns: 1fr; } }
-    input {
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 600px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    input, select {
       width: 100%;
       background: #0f172a;
       color: var(--text);
@@ -85,6 +109,14 @@
       color: #071324;
       border-color: var(--accent);
     }
+    .stat {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-val { font-size: 18px; font-weight: 800; margin-top: 2px; }
     .brief { white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
     .box {
       margin-top: 10px;
@@ -93,13 +125,21 @@
       border-radius: 10px;
       padding: 11px;
     }
-    .adj-item {
-      background: #111827;
+    .item {
+      background: #0f172a;
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 8px 10px;
-      margin-top: 6px;
+      padding: 9px 11px;
+      margin-top: 7px;
       font-size: 12px;
+    }
+    canvas {
+      width: 100%;
+      height: 170px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: block;
     }
   </style>
 </head>
@@ -117,7 +157,7 @@
     </header>
 
     <div id="keysCard" class="card" style="display:none;">
-      <div class="grid-2">
+      <div class="grid-3">
         <div>
           <label for="athleteIdInput">Intervals.icu Athlete ID</label>
           <input id="athleteIdInput" type="text" placeholder="i304327" />
@@ -126,34 +166,128 @@
           <label for="icuKeyInput">Intervals.icu API Key</label>
           <input id="icuKeyInput" type="password" placeholder="API key" />
         </div>
+        <div>
+          <label for="geminiKeyInput">Gemini API Key</label>
+          <input id="geminiKeyInput" type="password" placeholder="Gemini key" />
+        </div>
       </div>
-      <div style="margin-top:8px;">
-        <label for="geminiKeyInput">Gemini API Key</label>
-        <input id="geminiKeyInput" type="password" placeholder="Gemini key" />
+      <div class="grid-2" style="margin-top:8px;">
+        <div>
+          <label for="ftpInput">eFTP / FTP (W)</label>
+          <input id="ftpInput" type="number" min="100" max="600" placeholder="290" />
+        </div>
+        <div>
+          <label for="weightInput">Rider Weight (kg)</label>
+          <input id="weightInput" type="number" min="40" max="150" step="0.1" placeholder="83" />
+        </div>
       </div>
       <div class="row" style="margin-top:10px;">
-        <button type="button" onclick="saveKeys()">Save &amp; Sync</button>
+        <button type="button" onclick="saveSettings()">Save &amp; Sync</button>
         <button class="secondary" type="button" onclick="toggleKeys(false)">Close</button>
       </div>
     </div>
 
-    <div class="card">
-      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-        <strong style="font-size:12px; text-transform:uppercase; color:var(--accent);">Today's Coaching Brief</strong>
-        <button class="secondary" type="button" onclick="generateBrief(true)">Refresh</button>
-      </div>
-      <div id="coachOutput" class="brief">Tap Sync or Refresh for today's brief.</div>
-      <div id="offScriptHost"></div>
+    <div class="tabs" role="tablist">
+      <button id="tab-coach" class="tab-btn active" type="button" onclick="switchTab('coach')">Coach</button>
+      <button id="tab-gpx" class="tab-btn" type="button" onclick="switchTab('gpx')">GPX Analyser</button>
+      <button id="tab-rides" class="tab-btn" type="button" onclick="switchTab('rides')">Rides &amp; Plan</button>
+      <button id="tab-trends" class="tab-btn" type="button" onclick="switchTab('trends')">Trends</button>
     </div>
 
-    <div class="card">
-      <label for="askInput">Ask Ana</label>
-      <div class="row">
-        <input id="askInput" type="text" placeholder="e.g. Skip today's session for an easy spin home" />
-        <button type="button" onclick="askAna()">Ask</button>
+    <!-- PAGE 1: COACH -->
+    <section id="page-coach" class="page active">
+      <div class="card">
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div class="stat"><div class="stat-lbl">CTL (Fitness)</div><div id="statCtl" class="stat-val">--</div></div>
+          <div class="stat"><div class="stat-lbl">ATL (Fatigue)</div><div id="statAtl" class="stat-val">--</div></div>
+          <div class="stat"><div class="stat-lbl">TSB (Form)</div><div id="statTsb" class="stat-val">--</div></div>
+        </div>
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <strong style="font-size:12px; text-transform:uppercase; color:var(--accent);">Today's Coaching Brief</strong>
+          <button class="secondary" type="button" onclick="generateBrief(true)">Refresh</button>
+        </div>
+        <div id="coachOutput" class="brief">Tap Sync or Refresh for today's brief.</div>
+        <div id="offScriptHost"></div>
       </div>
-      <div id="chatLog" style="margin-top:10px;"></div>
-    </div>
+
+      <div class="card">
+        <label for="askInput">Ask Ana</label>
+        <div class="row">
+          <input id="askInput" type="text" placeholder="e.g. Skip today's session for an easy spin home" />
+          <button type="button" onclick="askAna()">Ask</button>
+        </div>
+        <div id="chatLog" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: GPX ROUTE TRAINING ANALYSER -->
+    <section id="page-gpx" class="page">
+      <div class="card">
+        <strong style="font-size:12px; text-transform:uppercase; color:var(--accent); display:block; margin-bottom:8px;">GPX Route Training Analyser</strong>
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div>
+            <label for="gpxFileInput">Upload GPX File</label>
+            <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,text/xml" onchange="handleGpxFile(event)" />
+          </div>
+          <div>
+            <label for="gpxEffortSelect">Target Effort</label>
+            <select id="gpxEffortSelect" onchange="recalcGpx()">
+              <option value="endurance">Endurance (Z2 / ~0.68 IF)</option>
+              <option value="tempo">Tempo / Climbing (~0.80 IF)</option>
+              <option value="threshold">Threshold / Race (~0.92 IF)</option>
+            </select>
+          </div>
+          <div>
+            <label for="gpxClimbSelect">Detected Climbs</label>
+            <select id="gpxClimbSelect" onchange="renderClimbSim()">
+              <option value="">Upload a GPX to detect climbs</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="gpxSummary" class="muted" style="margin-bottom:10px;">No GPX file loaded yet.</div>
+
+        <div class="grid-3" style="margin-bottom:10px;">
+          <div class="stat"><div class="stat-lbl">Distance &amp; Gain</div><div id="gpxDistElev" class="stat-val">--</div></div>
+          <div class="stat"><div class="stat-lbl">Est. Time &amp; NP</div><div id="gpxTimeNp" class="stat-val">--</div></div>
+          <div class="stat"><div class="stat-lbl">Est. TSS &amp; IF</div><div id="gpxTssIf" class="stat-val">--</div></div>
+        </div>
+
+        <canvas id="gpxProfileCanvas" width="720" height="170"></canvas>
+
+        <div id="climbSimBox" class="box" style="display:none;">
+          <div style="font-size:12px; font-weight:800; color:var(--accent); margin-bottom:4px;">Climb Simulator</div>
+          <div id="climbSimDetails" class="brief" style="font-size:13px;"></div>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <button type="button" onclick="analyseGpxWithAna()">Analyse GPX with Ana</button>
+          <button class="secondary" type="button" onclick="speakText(document.getElementById('gpxAnaOutput')?.textContent || '')">Speak Analysis</button>
+        </div>
+        <div id="gpxAnaOutput" class="box brief" style="display:none; font-size:13px;"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: RIDES & PLAN -->
+    <section id="page-rides" class="page">
+      <div class="card">
+        <strong style="font-size:12px; text-transform:uppercase; color:var(--accent); display:block; margin-bottom:6px;">Upcoming Workouts</strong>
+        <div id="upcomingList"><div class="muted">Sync to load upcoming workouts.</div></div>
+      </div>
+      <div class="card">
+        <strong style="font-size:12px; text-transform:uppercase; color:var(--accent); display:block; margin-bottom:6px;">Recent Rides (Last 14 Days)</strong>
+        <div id="ridesList"><div class="muted">Sync to load recent rides.</div></div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: TRENDS -->
+    <section id="page-trends" class="page">
+      <div class="card">
+        <strong style="font-size:12px; text-transform:uppercase; color:var(--accent); display:block; margin-bottom:8px;">CTL / ATL / TSB Trend (14 Days)</strong>
+        <canvas id="trendCanvas" width="720" height="170"></canvas>
+        <div id="trendSummary" class="muted" style="margin-top:8px;">Sync to view 14-day load trend.</div>
+      </div>
+    </section>
   </div>
 
   <script>
@@ -166,6 +300,7 @@
     let offScript = loadOffScript();
     let pickerOpen = false;
     let selectedContext = "mates_group_ride";
+    let gpxData = null;
 
     function todayStr(offsetDays = 0) {
       const d = new Date();
@@ -184,12 +319,23 @@
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
 
-    function getCreds() {
+    function getSettings() {
       return {
         athleteId: (localStorage.getItem("icu_athlete_id") || "i304327").trim(),
         icuKey: (localStorage.getItem("icu_key") || "").trim(),
-        geminiKey: (localStorage.getItem("gemini_key") || "").trim()
+        geminiKey: (localStorage.getItem("gemini_key") || "").trim(),
+        ftp: Number(localStorage.getItem("ana_ftp") || 290) || 290,
+        weight: Number(localStorage.getItem("ana_weight") || 83) || 83
       };
+    }
+
+    function switchTab(name) {
+      ["coach", "gpx", "rides", "trends"].forEach(t => {
+        document.getElementById(`tab-${t}`)?.classList.toggle("active", t === name);
+        document.getElementById(`page-${t}`)?.classList.toggle("active", t === name);
+      });
+      if (name === "trends") drawTrendChart();
+      if (name === "gpx" && gpxData) { drawGpxProfile(); renderClimbSim(); }
     }
 
     function toggleKeys(force) {
@@ -198,16 +344,20 @@
       el.style.display = typeof force === "boolean" ? (force ? "block" : "none") : (el.style.display === "none" ? "block" : "none");
     }
 
-    function saveKeys() {
+    function saveSettings() {
       localStorage.setItem("icu_athlete_id", (document.getElementById("athleteIdInput")?.value || "i304327").trim());
       localStorage.setItem("icu_key", (document.getElementById("icuKeyInput")?.value || "").trim());
       localStorage.setItem("gemini_key", (document.getElementById("geminiKeyInput")?.value || "").trim());
+      localStorage.setItem("ana_ftp", String(Number(document.getElementById("ftpInput")?.value || 290) || 290));
+      localStorage.setItem("ana_weight", String(Number(document.getElementById("weightInput")?.value || 83) || 83));
       toggleKeys(false);
+      renderStats();
+      if (gpxData) recalcGpx();
       syncData();
     }
 
     async function icuGet(path) {
-      const { athleteId, icuKey } = getCreds();
+      const { athleteId, icuKey } = getSettings();
       const res = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`, {
         headers: { Authorization: "Basic " + btoa("API_KEY:" + icuKey) }
       });
@@ -216,7 +366,7 @@
     }
 
     async function callGemini(prompt) {
-      const { geminiKey } = getCreds();
+      const { geminiKey } = getSettings();
       if (!geminiKey) throw new Error("Add Gemini key in Keys.");
       let lastErr = null;
       for (const model of GEMINI_MODELS) {
@@ -235,8 +385,73 @@
       throw lastErr || new Error("Gemini error");
     }
 
+    function speakText(text) {
+      if (!text || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      window.speechSynthesis.speak(u);
+    }
+
+    function renderStats() {
+      const w = cachedWellness[cachedWellness.length - 1] || {};
+      const ctl = w.ctl != null ? Math.round(w.ctl) : null;
+      const atl = w.atl != null ? Math.round(w.atl) : null;
+      const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
+      document.getElementById("statCtl").textContent = ctl ?? "--";
+      document.getElementById("statAtl").textContent = atl ?? "--";
+      document.getElementById("statTsb").textContent = tsb != null ? (tsb > 0 ? `+${tsb}` : `${tsb}`) : "--";
+    }
+
+    function renderRidesAndPlan() {
+      const upEl = document.getElementById("upcomingList");
+      const rdEl = document.getElementById("ridesList");
+      if (upEl) {
+        upEl.innerHTML = cachedUpcoming.length
+          ? cachedUpcoming.slice(0, 6).map(ev => `<div class="item"><strong>${esc(String(ev.start_date_local || "").slice(0, 10))}</strong> · ${esc(ev.name || "Workout")} <span class="muted">${ev.moving_time ? `(${fmtDur(ev.moving_time)})` : ""}</span></div>`).join("")
+          : `<div class="muted">No upcoming workouts found.</div>`;
+      }
+      if (rdEl) {
+        rdEl.innerHTML = cachedRides.length
+          ? cachedRides.slice(0, 8).map(r => `<div class="item"><strong>${esc(String(r.start_date_local || "").slice(0, 10))}</strong> · ${esc(r.name || "Ride")} <span class="muted">(${fmtDur(r.moving_time)} · ${Math.round((r.distance || 0) / 1000)}km · ${Math.round(r.total_elevation_gain || 0)}m · Load ${Math.round(r.icu_training_load || 0)})</span></div>`).join("")
+          : `<div class="muted">No recent rides found.</div>`;
+      }
+    }
+
+    function drawTrendChart() {
+      const canvas = document.getElementById("trendCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const pts = cachedWellness.slice(-14);
+      if (pts.length < 2) {
+        document.getElementById("trendSummary").textContent = "Need at least 2 wellness days to draw trend.";
+        return;
+      }
+      const vals = pts.flatMap(p => [Number(p.ctl || 0), Number(p.atl || 0)]);
+      const maxV = Math.max(...vals, 10);
+      const minV = Math.min(...vals, 0);
+      const pad = 20;
+      const plotLine = (getter, color) => {
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        pts.forEach((p, i) => {
+          const x = pad + (i / (pts.length - 1)) * (w - pad * 2);
+          const v = getter(p);
+          const y = h - pad - ((v - minV) / Math.max(1, maxV - minV)) * (h - pad * 2);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      plotLine(p => Number(p.ctl || 0), "#38bdf8");
+      plotLine(p => Number(p.atl || 0), "#f59e0b");
+      const last = pts[pts.length - 1];
+      document.getElementById("trendSummary").textContent = `CTL (blue): ${Math.round(last.ctl || 0)} · ATL (amber): ${Math.round(last.atl || 0)} over ${pts.length} days.`;
+    }
+
     async function syncData() {
-      const { icuKey } = getCreds();
+      const { icuKey } = getSettings();
       if (!icuKey) { toggleKeys(true); return; }
       document.getElementById("statusText").textContent = "Syncing...";
       try {
@@ -252,6 +467,9 @@
         localStorage.setItem("icu_cache_rides", JSON.stringify(cachedRides));
         localStorage.setItem("icu_cache_upcoming", JSON.stringify(cachedUpcoming));
         document.getElementById("statusText").textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+        renderStats();
+        renderRidesAndPlan();
+        drawTrendChart();
         generateBrief(true);
         renderOffScript();
       } catch (err) {
@@ -259,6 +477,149 @@
       }
     }
 
+    // GPX Route Training Analyser + Climb Simulator
+    function haversineKm(a, b) {
+      const R = 6371, toRad = x => x * Math.PI / 180;
+      const dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
+      const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(s));
+    }
+
+    function parseGpxText(xmlText, fileName) {
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const trkpts = Array.from(doc.querySelectorAll("trkpt"));
+      const pts = trkpts.map(p => ({
+        lat: parseFloat(p.getAttribute("lat")),
+        lon: parseFloat(p.getAttribute("lon")),
+        ele: parseFloat(p.querySelector("ele")?.textContent || "0")
+      })).filter(p => !Number.isNaN(p.lat) && !Number.isNaN(p.lon));
+
+      let distKm = 0, gainM = 0;
+      const samples = [{ distKm: 0, ele: pts[0]?.ele || 0, grade: 0 }];
+      for (let i = 1; i < pts.length; i++) {
+        const dKm = haversineKm(pts[i - 1], pts[i]);
+        const dEle = (pts[i].ele || 0) - (pts[i - 1].ele || 0);
+        if (dKm > 0.0005) {
+          distKm += dKm;
+          if (dEle > 0) gainM += dEle;
+          const grade = (dEle / (dKm * 1000)) * 100;
+          samples.push({ distKm, ele: pts[i].ele || 0, grade });
+        }
+      }
+
+      const climbs = [];
+      let seg = null;
+      for (let i = 1; i < samples.length; i++) {
+        const segDistKm = samples[i].distKm - samples[i - 1].distKm;
+        const segGainM = samples[i].ele - samples[i - 1].ele;
+        const g = segDistKm > 0 ? (segGainM / (segDistKm * 1000)) * 100 : 0;
+        if (g >= 3.5 && segDistKm > 0) {
+          if (!seg) seg = { startKm: samples[i - 1].distKm, endKm: samples[i].distKm, gainM: Math.max(0, segGainM) };
+          else { seg.endKm = samples[i].distKm; seg.gainM += Math.max(0, segGainM); }
+        } else if (seg) {
+          const lenKm = seg.endKm - seg.startKm;
+          if (lenKm >= 0.6 && seg.gainM >= 35) {
+            climbs.push({ ...seg, lenKm, avgGrade: (seg.gainM / (lenKm * 1000)) * 100 });
+          }
+          seg = null;
+        }
+      }
+      climbs.sort((x, y) => y.gainM - x.gainM);
+      const name = doc.querySelector("trk > name, metadata > name")?.textContent?.trim() || fileName || "GPX Route";
+      return { name, distKm, gainM, samples, climbs: climbs.slice(0, 6) };
+    }
+
+    function handleGpxFile(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        gpxData = parseGpxText(String(reader.result || ""), file.name);
+        const sel = document.getElementById("gpxClimbSelect");
+        sel.innerHTML = gpxData.climbs.length
+          ? gpxData.climbs.map((c, idx) => `<option value="${idx}">Climb ${idx + 1}: ${c.lenKm.toFixed(1)}km @ ${c.avgGrade.toFixed(1)}% (+${Math.round(c.gainM)}m)</option>`).join("")
+          : `<option value="">No major climbs detected</option>`;
+        recalcGpx();
+      };
+      reader.readAsText(file);
+    }
+
+    function recalcGpx() {
+      if (!gpxData) return;
+      const { ftp, weight } = getSettings();
+      const effort = document.getElementById("gpxEffortSelect")?.value || "endurance";
+      const ifTarget = effort === "threshold" ? 0.92 : effort === "tempo" ? 0.80 : 0.68;
+      const estNp = Math.round(ftp * ifTarget);
+      const baseSpeedKmh = effort === "threshold" ? 28.5 : effort === "tempo" ? 26.0 : 23.5;
+      const climbPenaltyHrs = gpxData.gainM / 1100;
+      const estHours = Math.max(0.25, (gpxData.distKm / baseSpeedKmh) + climbPenaltyHrs * 0.35);
+      const estTss = Math.round(estHours * (ifTarget ** 2) * 100);
+
+      gpxData.estNp = estNp;
+      gpxData.ifTarget = ifTarget;
+      gpxData.estHours = estHours;
+      gpxData.estTss = estTss;
+      gpxData.wkg = (estNp / weight).toFixed(2);
+
+      document.getElementById("gpxSummary").textContent = `${gpxData.name} · ${gpxData.climbs.length} key climbs detected (FTP ${ftp}W, ${weight}kg)`;
+      document.getElementById("gpxDistElev").textContent = `${gpxData.distKm.toFixed(1)} km · +${Math.round(gpxData.gainM)} m`;
+      document.getElementById("gpxTimeNp").textContent = `${fmtDur(estHours * 3600)} · ${estNp}W (${gpxData.wkg} W/kg)`;
+      document.getElementById("gpxTssIf").textContent = `${estTss} TSS · IF ${ifTarget.toFixed(2)}`;
+      drawGpxProfile();
+      renderClimbSim();
+    }
+
+    function drawGpxProfile() {
+      const canvas = document.getElementById("gpxProfileCanvas");
+      if (!canvas || !gpxData?.samples?.length) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      const eles = gpxData.samples.map(s => s.ele);
+      const minE = Math.min(...eles), maxE = Math.max(...eles, minE + 10);
+      const pad = 16;
+      ctx.beginPath();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      gpxData.samples.forEach((s, i) => {
+        const x = pad + (i / (gpxData.samples.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((s.ele - minE) / (maxE - minE)) * (h - pad * 2);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function renderClimbSim() {
+      const box = document.getElementById("climbSimBox");
+      const det = document.getElementById("climbSimDetails");
+      if (!box || !det) return;
+      const idx = Number(document.getElementById("gpxClimbSelect")?.value);
+      const c = gpxData?.climbs?.[idx];
+      if (!c) { box.style.display = "none"; return; }
+      const { ftp, weight } = getSettings();
+      const climbPower = Math.round(ftp * (0.85 + Math.min(0.25, c.avgGrade * 0.02)));
+      const speedMs = Math.max(2.2, climbPower / (9.81 * (weight + 9) * (c.avgGrade / 100 + 0.005)));
+      const climbSecs = (c.lenKm * 1000) / speedMs;
+      box.style.display = "block";
+      det.textContent = `${c.lenKm.toFixed(2)} km at ${c.avgGrade.toFixed(1)}% (+${Math.round(c.gainM)}m, km ${c.startKm.toFixed(1)}–${c.endKm.toFixed(1)}) → Est. ${climbPower}W (${(climbPower / weight).toFixed(2)} W/kg) in ~${fmtDur(climbSecs)}.`;
+    }
+
+    async function analyseGpxWithAna() {
+      if (!gpxData) return;
+      const out = document.getElementById("gpxAnaOutput");
+      out.style.display = "block";
+      out.textContent = "Ana is analysing route...";
+      const topClimb = gpxData.climbs[0];
+      const climbNote = topClimb ? `Main climb: ${topClimb.lenKm.toFixed(1)}km @ ${topClimb.avgGrade.toFixed(1)}% (+${Math.round(topClimb.gainM)}m).` : "Rolling / no steep sustained climbs.";
+      try {
+        const txt = await callGemini(`As Coach Ana, give concise training & pacing advice (under 110 words) for route "${gpxData.name}": ${gpxData.distKm.toFixed(1)}km, +${Math.round(gpxData.gainM)}m gain, est. ${fmtDur(gpxData.estHours * 3600)}, est. NP ${gpxData.estNp}W, IF ${gpxData.ifTarget.toFixed(2)}, ~${gpxData.estTss} TSS. ${climbNote}`);
+        out.textContent = txt;
+      } catch (e) {
+        out.textContent = e.message;
+      }
+    }
+
+    // Off-script & 48-72h debrief
     function loadOffScript() {
       try {
         const s = JSON.parse(localStorage.getItem(STATE_KEY) || "null");
@@ -304,21 +665,12 @@
       });
       const heavy = load >= 110;
       if (!windowEvents.length) {
-        return [{
-          date: todayStr(1),
-          before: "No upcoming workouts in 48–72h",
-          after: heavy ? "Easy recovery spin only" : "Normal progression",
-          reason: `${contextLabel(ctx)} (${load} load)`,
-          changed: heavy,
-          reverted: false
-        }];
+        return [{ date: todayStr(1), before: "No upcoming workouts in 48–72h", after: heavy ? "Easy recovery spin only" : "Normal progression", reason: `${contextLabel(ctx)} (${load} load)`, changed: heavy, reverted: false }];
       }
       return windowEvents.map((ev, idx) => {
         const title = ev.name || "Workout";
         const mins = ev.moving_time ? Math.round(ev.moving_time / 60) : null;
-        if (!heavy && idx > 0) {
-          return { date: String(ev.start_date_local).slice(0, 10), before: title, after: title, reason: "Kept as planned", changed: false, reverted: false };
-        }
+        if (!heavy && idx > 0) return { date: String(ev.start_date_local).slice(0, 10), before: title, after: title, reason: "Kept as planned", changed: false, reverted: false };
         const afterTitle = heavy && idx === 0 ? "Recovery Spin (40m Z1/Z2)" : `Trimmed: ${title}${mins ? ` (${Math.max(30, Math.round(mins * 0.65))}m)` : ""}`;
         return { date: String(ev.start_date_local).slice(0, 10), before: title, after: afterTitle, reason: `Auto-adjusted for ${contextLabel(ctx)} load`, changed: true, reverted: false };
       });
@@ -327,15 +679,12 @@
     async function runDebrief() {
       if (!offScript) return;
       const ride = cachedRides.find(r => String(r.start_date_local || "").startsWith(offScript.date)) || cachedRides[0];
-      if (!ride) {
-        document.getElementById("statusText").textContent = "No ride found to debrief yet.";
-        return;
-      }
+      if (!ride) { document.getElementById("statusText").textContent = "No ride found to debrief yet."; return; }
       const load = Math.round(ride.icu_training_load || 0);
       const adjustments = build48to72hAdjustments(load, offScript.rideContext);
       let summary = `Debriefed ${ride.name || "Ride"} (${fmtDur(ride.moving_time)}, ${load} load) after ${contextLabel(offScript.rideContext)}. Updated next 48–72h sessions.`;
       try {
-        if (getCreds().geminiKey) {
+        if (getSettings().geminiKey) {
           summary = await callGemini(`As Coach Ana, write a concise post-ride debrief (under 80 words) for riding off-script (${contextLabel(offScript.rideContext)}): ride "${ride.name}", ${fmtDur(ride.moving_time)}, ${Math.round((ride.distance||0)/1000)}km, ${Math.round(ride.total_elevation_gain||0)}m, NP ${Math.round(ride.icu_weighted_avg_watts||ride.average_watts||0)}W, load ${load}. Note the 48–72h workout adjustments.`);
         }
       } catch {}
@@ -377,7 +726,7 @@
       }
       const d = offScript.debrief;
       const hasChanged = (d.adjustments || []).some(a => a.changed && !a.reverted);
-      host.innerHTML = `<div class="box" style="border-color:var(--green);"><div style="font-size:12px; font-weight:800; color:var(--green); margin-bottom:6px;">Post-Ride Debrief · ${esc(d.rideName)} (${d.dur}, ${d.load} load)</div><div class="brief" style="font-size:13px;">${esc(d.summary)}</div>${(d.adjustments||[]).map(a => `<div class="adj-item"><strong>${esc(a.date)}</strong>: ${esc(a.before)} &rarr; <strong>${esc(a.after)}</strong> <span class="muted">(${esc(a.reason)})</span></div>`).join("")}<div class="row" style="margin-top:10px;">${hasChanged ? `<button class="secondary" type="button" onclick="undoAdjustments()">Undo 48–72h Adjustments</button>` : ""}<button class="secondary" type="button" onclick="resetOffScript()">Done</button></div></div>`;
+      host.innerHTML = `<div class="box" style="border-color:var(--green);"><div style="font-size:12px; font-weight:800; color:var(--green); margin-bottom:6px;">Post-Ride Debrief · ${esc(d.rideName)} (${d.dur}, ${d.load} load)</div><div class="brief" style="font-size:13px;">${esc(d.summary)}</div>${(d.adjustments||[]).map(a => `<div class="item"><strong>${esc(a.date)}</strong>: ${esc(a.before)} &rarr; <strong>${esc(a.after)}</strong> <span class="muted">(${esc(a.reason)})</span></div>`).join("")}<div class="row" style="margin-top:10px;">${hasChanged ? `<button class="secondary" type="button" onclick="undoAdjustments()">Undo 48–72h Adjustments</button>` : ""}<button class="secondary" type="button" onclick="resetOffScript()">Done</button></div></div>`;
     }
 
     async function generateBrief(force = false) {
@@ -387,12 +736,14 @@
         renderOffScript();
         return;
       }
-      if (!getCreds().geminiKey) { renderOffScript(); return; }
+      if (!getSettings().geminiKey) { renderOffScript(); return; }
       out.textContent = "Checking readiness...";
       const w = cachedWellness[cachedWellness.length - 1] || {};
+      const lastRide = cachedRides[0];
+      const rideCtx = lastRide ? `Last ride: ${lastRide.name} (${fmtDur(lastRide.moving_time)}, ${Math.round(lastRide.icu_training_load||0)} load).` : "";
       const skippedNote = offScript?.status === "skipped_pending_debrief" ? `Athlete skipped today's plan for an off-script ${contextLabel(offScript.rideContext)}. Do not prescribe structured intervals today.` : "";
       try {
-        const txt = await callGemini(`As Coach Ana, give a crisp daily brief (under 100 words). CTL ${Math.round(w.ctl||0)}, ATL ${Math.round(w.atl||0)}. ${skippedNote}`);
+        const txt = await callGemini(`As Coach Ana, give a crisp daily brief (under 100 words). CTL ${Math.round(w.ctl||0)}, ATL ${Math.round(w.atl||0)}. ${rideCtx} ${skippedNote}`);
         out.textContent = txt;
         localStorage.setItem("ana_simple_brief_date", todayStr(0));
         localStorage.setItem("ana_simple_brief_txt", txt);
@@ -412,31 +763,36 @@
       }
       const log = document.getElementById("chatLog");
       const uDiv = document.createElement("div");
-      uDiv.className = "adj-item";
+      uDiv.className = "item";
       uDiv.innerHTML = `<strong>You:</strong> ${esc(q)}`;
       log.appendChild(uDiv);
       try {
         const ans = await callGemini(`As Coach Ana, answer concisely: ${q}`);
         const aDiv = document.createElement("div");
-        aDiv.className = "adj-item";
+        aDiv.className = "item";
         aDiv.style.borderColor = "var(--accent)";
         aDiv.innerHTML = `<strong style="color:var(--accent);">Ana:</strong> <span class="brief">${esc(ans)}</span>`;
         log.appendChild(aDiv);
       } catch (e) {
         const eDiv = document.createElement("div");
-        eDiv.className = "adj-item";
+        eDiv.className = "item";
         eDiv.textContent = e.message;
         log.appendChild(eDiv);
       }
     }
 
     (function init() {
-      const { athleteId, icuKey, geminiKey } = getCreds();
+      const { athleteId, icuKey, geminiKey, ftp, weight } = getSettings();
       if (document.getElementById("athleteIdInput")) document.getElementById("athleteIdInput").value = athleteId;
       if (document.getElementById("icuKeyInput")) document.getElementById("icuKeyInput").value = icuKey;
       if (document.getElementById("geminiKeyInput")) document.getElementById("geminiKeyInput").value = geminiKey;
+      if (document.getElementById("ftpInput")) document.getElementById("ftpInput").value = ftp;
+      if (document.getElementById("weightInput")) document.getElementById("weightInput").value = weight;
       const savedTxt = localStorage.getItem("ana_simple_brief_txt");
       if (savedTxt) document.getElementById("coachOutput").textContent = savedTxt;
+      renderStats();
+      renderRidesAndPlan();
+      drawTrendChart();
       renderOffScript();
       if (icuKey) syncData();
     })();
