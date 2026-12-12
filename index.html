@@ -2340,7 +2340,7 @@ function selectClimbPreset(key) {
   if (typeof speakAnaPhrase === "function") {
     const prSpoken = formatPrSpoken(preset.pr);
     const pacingCue = getClimbPacingRecommendation(preset);
-    speakAnaPhrase(`${preset.name}. ${preset.distKm} kilometers at ${preset.gradePct} percent average gradient. ${preset.note}${prSpoken} ${pacingCue}`, { target: "coach" });
+    speakAnaPhrase(`${preset.name}. ${preset.distKm} km at ${preset.gradePct} percent.${prSpoken} ${pacingCue}`, { target: "coach", instant: true });
   }
 }
 
@@ -2709,13 +2709,24 @@ function speakAnaPhrase(text, opts = {}) {
   const target = opts.target || null;
   const { geminiKey } = getCreds();
 
-  // Instant path: no Gemini key OR already pre-cached in memory -> zero network wait
-  if (!geminiKey) {
-    return speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
-  }
+  // Instant path: already pre-cached in memory -> zero network wait
   if (anaTtsMemoryCache.has(phrase)) {
     playAudioBlob(anaTtsMemoryCache.get(phrase), phrase, target, seq);
     return true;
+  }
+
+  // If instant voice mode is enabled (default), speak immediately via browser speechSynthesis
+  // and optionally upgrade/cache Gemini TTS in the background without blocking start
+  if (opts.instant !== false && (!geminiKey || opts.preferInstant !== false)) {
+    const started = speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+    if (geminiKey) {
+      synthesizeWithGeminiTts(phrase).catch(() => {});
+    }
+    return started;
+  }
+
+  if (!geminiKey) {
+    return speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
   }
 
   anaSpeechActiveTarget = target === "coach" ? "coach_loading" : target;
