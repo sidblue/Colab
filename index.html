@@ -579,6 +579,7 @@
           </div>
 
           <div id="mallorcaPlanCard"></div>
+          <div id="localClimbsCard"></div>
         </section>
 
         <!-- PAGE 2: COACH ANA (Brief, Chat, Workout Builder & Climb Simulator) -->
@@ -689,11 +690,27 @@
                   <div class="kpi-label" style="color:var(--accent);">Climb Pacing &amp; Time Simulator</div>
                   <span class="sub" style="color:var(--green); font-weight:700;">Live Physics</span>
                 </div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                <div class="sub" style="margin-bottom:5px; font-weight:700; color:var(--text);">Mallorca</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('sa_calobra')">Sa Calobra (9.4km @ 7.1%)</button>
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('puig_major')">Puig Major (14.0km @ 6.2%)</button>
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('femenia')">Coll de Femenia (7.6km @ 5.8%)</button>
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('formentor')">Cap de Formentor (4.2km @ 6.5%)</button>
+                </div>
+                <div class="sub" style="margin-bottom:5px; font-weight:700; color:var(--green);">Local Bristol &amp; Mendip</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('burrington_combe')">Burrington Combe (4.0km @ 5.4%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('cheddar_gorge')">Cheddar Gorge (3.5km @ 4.7%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('brockley_combe')">Brockley Combe (1.6km @ 7.8%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('brockley_tall_pine')">Brockley to tall pine sign</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('bridge_valley')">Bridge Valley / Avon Gorge (1.2km @ 7.2%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('blagdon_two_trees')">Blagdon Hill / Two Trees (1.5km @ 11.5%)</button>
+                </div>
+                <div class="sub" style="margin-bottom:5px; font-weight:700; color:var(--amber);">Top UK &amp; Custom</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('bealach_na_ba')">Bealach na Bà (9.1km @ 7.0%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('great_dun_fell')">Great Dun Fell (7.5km @ 8.5%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('hardknott_pass')">Hardknott Pass (2.8km @ 12.5%)</button>
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('custom')">Custom</button>
                 </div>
                 <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
@@ -1179,6 +1196,7 @@ function renderAll() {
   drawTrendChart();
   drawDailyLoadChart();
   renderMallorcaRoutes();
+  renderLocalAndTopClimbs();
   renderWorkoutBuilderState();
   renderUpcomingWorkouts();
   renderRidesTab();
@@ -2177,15 +2195,100 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
 }
 
 // ============================================================
-// INTERACTIVE CLIMB PACING & TIME SIMULATOR
+// INTERACTIVE CLIMB PACING & TIME SIMULATOR + TOP 10 & LOCAL CLIMBS
 // ============================================================
 const CLIMB_PRESETS = {
   sa_calobra: { name: "Sa Calobra (Coll dels Reis)", distKm: 9.4, gradePct: 7.1, note: "Sustained switchbacks — hold Sweet Spot/Threshold and save a match for the final 3 km." },
   puig_major: { name: "Puig Major (via Sóller)", distKm: 14.0, gradePct: 6.2, note: "Long steady climb — fuel 65–80 g/hr and pace evenly to avoid blowing up near the top." },
   femenia: { name: "Coll de Femenia", distKm: 7.6, gradePct: 5.8, note: "Rhythmic climbing — great test for steady Z3/Z4 pacing and weight-to-power efficiency." },
   formentor: { name: "Cap de Formentor (Main Climb)", distKm: 4.2, gradePct: 6.5, note: "Punchy 4-minute VO2 repeatability effort — build into your target 4-minute power." },
+  burrington_combe: { name: "Burrington Combe (Mendip)", distKm: 4.0, gradePct: 5.4, note: "Classic local threshold/tempo climb out of the Mendips (~212 m gain, max ~15%)." },
+  cheddar_gorge: { name: "Cheddar Gorge (Full Climb)", distKm: 3.5, gradePct: 4.7, note: "Sharp early ramps up to ~16% before easing onto the Mendip plateau (~150–165 m gain)." },
+  brockley_combe: { name: "Brockley Combe (North Somerset)", distKm: 1.6, gradePct: 7.8, note: "Punchy 4–6 minute effort close to Bristol — ideal for threshold/VO2 repeatability." },
+  brockley_tall_pine: { name: "Brockley to tall pine sign", distKm: 1.8, gradePct: 8.2, note: "Local Brockley ascent up to the tall pine sign — punchy threshold/4-minute climbing test." },
+  bridge_valley: { name: "Bridge Valley Road (Avon Gorge)", distKm: 1.2, gradePct: 7.2, note: "Right on Bristol's doorstep — steady gradient leading up toward Clifton & the Downs." },
+  blagdon_two_trees: { name: "Blagdon Hill / Two Trees", distKm: 1.5, gradePct: 11.5, note: "Steep punchy Mendip ramp overlooking Blagdon Lake — test seated torque & low-cadence power." },
+  bealach_na_ba: { name: "Bealach na Bà (Applecross)", distKm: 9.1, gradePct: 7.0, note: "Iconic Scottish Highlands ascent (~623 m gain, max ~20%) — true mountain endurance test." },
+  great_dun_fell: { name: "Great Dun Fell (North Pennines)", distKm: 7.5, gradePct: 8.5, note: "High-altitude radar station slog (~638 m gain, steep ramps near 20%+)." },
+  hardknott_pass: { name: "Hardknott Pass (Lake District)", distKm: 2.8, gradePct: 12.5, note: "Brutal Lake District hairpins with ~30% pitches — pack easy gears and manage leg burn." },
   custom: { name: "Custom Climb", distKm: 5.0, gradePct: 7.5, note: "Enter your own distance and gradient below." }
 };
+
+const LOCAL_BRISTOL_CLIMBS = [
+  { key: "burrington_combe", title: "1. Burrington Combe", meta: "4.0 km • 5.4% avg • ~212 m gain • Mendip staple for steady threshold/VO2 work" },
+  { key: "cheddar_gorge", title: "2. Cheddar Gorge (Full Ascent)", meta: "3.5 km • 4.7% avg • ~160 m gain • Steep opening bends (~16%) into rolling moorland" },
+  { key: "brockley_combe", title: "3. Brockley Combe", meta: "1.6 km • 7.8% avg • ~125 m gain • Crisp local climb near Bristol Airport for 4–6m efforts" },
+  { key: "brockley_tall_pine", title: "Brockley to tall pine sign", meta: "1.8 km • 8.2% avg • ~148 m gain • Local ascent to the tall pine sign for threshold & 4m power" },
+  { key: "bridge_valley", title: "4. Bridge Valley Road (Avon Gorge)", meta: "1.2 km • 7.2% avg • ~86 m gain • Direct gorge climb linking the river valley to Clifton" },
+  { key: "blagdon_two_trees", title: "5. Blagdon Hill ('Two Trees')", meta: "1.5 km • 11.5% avg • ~170 m gain • Steep punchy ramp above Blagdon Lake" },
+  { key: "custom", title: "6. Harptree Hill / Chew Valley Ramps", meta: "1.8 km • 6.8% avg • ~122 m gain • Great Mendip northern escarpment repeats" }
+];
+
+const TOP_TEN_CLIMBS = [
+  { rank: 1, key: "bealach_na_ba", title: "1. Bealach na Bà (Scottish Highlands)", meta: "9.1 km • 7.0% avg • ~623 m gain • Max ~20% — Benchmark British mountain climb" },
+  { rank: 2, key: "great_dun_fell", title: "2. Great Dun Fell (Cumbria / Pennines)", meta: "7.5 km • 8.5% avg • ~638 m gain • Long exposed climb to the summit radar" },
+  { rank: 3, key: "hardknott_pass", title: "3. Hardknott Pass (Lake District)", meta: "2.8 km • 12.5% avg • ~350 m gain • Infamous switchbacks & pitches up to ~30%" },
+  { rank: 4, key: "wrynose_pass", keyFallback: "hardknott_pass", title: "4. Wrynose Pass (Lake District)", meta: "2.5 km • 11.0% avg • ~278 m gain • Steep west-side ramps & rough hairpins" },
+  { rank: 5, key: "honister_pass", keyFallback: "burrington_combe", title: "5. Honister Pass (Lake District)", meta: "3.2 km • 8.2% avg • ~262 m gain • Sustained valley climb into slate country" },
+  { rank: 6, key: "rosedale_chimney", keyFallback: "blagdon_two_trees", title: "6. Rosedale Chimney Bank (North York Moors)", meta: "1.3 km • 14.0% avg • ~183 m gain • Short steep brute with ~30% hairpins" },
+  { rank: 7, key: "trooper_lane", keyFallback: "brockley_combe", title: "7. Trooper Lane (West Yorkshire)", meta: "0.7 km • 18.0% avg • ~125 m gain • Cobbled wall testing traction & max torque" },
+  { rank: 8, key: "oxnop_scar", keyFallback: "burrington_combe", title: "8. Oxnop Scar (Yorkshire Dales)", meta: "2.1 km • 9.2% avg • ~193 m gain • Punchy Dales climb linking Swaledale & Wensleydale" },
+  { rank: 9, key: "bwlch_penbarras", keyFallback: "cheddar_gorge", title: "9. Bwlch Penbarras (Clwydian Range, Wales)", meta: "3.4 km • 6.5% avg • ~221 m gain • Steady Welsh ridge climb" },
+  { rank: 10, key: "burrington_combe", title: "10. Burrington Combe / Cheddar Loop (South West)", meta: "4.0 km • 5.4% avg • ~212 m gain • Premier South West training climb near Bristol" }
+];
+
+function loadPresetIntoClimbSim(presetKey, customTitle, customMeta) {
+  goToPage(2);
+  switchCoachTab("climb");
+  if (CLIMB_PRESETS[presetKey]) {
+    selectClimbPreset(presetKey);
+  } else {
+    selectClimbPreset("custom");
+    const sumBox = document.getElementById("climbSummaryBox");
+    if (sumBox && customTitle) {
+      sumBox.innerHTML = `<div class="climb-pill"><strong>${escapeHtml(customTitle)}</strong><div class="sub">${escapeHtml(customMeta || "")}</div></div>`;
+    }
+  }
+}
+
+function renderLocalAndTopClimbs() {
+  const host = document.getElementById("localClimbsCard");
+  if (!host) return;
+
+  const localHtml = LOCAL_BRISTOL_CLIMBS.map((c, idx) => `
+    <div class="climb-pill" style="cursor:pointer; ${idx === LOCAL_BRISTOL_CLIMBS.length - 1 ? "margin-bottom:0;" : ""}" onclick="loadPresetIntoClimbSim('${escapeHtml(c.key)}', '${escapeHtml(c.title)}', '${escapeHtml(c.meta)}')">
+      <strong>${escapeHtml(c.title)}</strong>
+      <div class="sub">${escapeHtml(c.meta)}</div>
+    </div>
+  `).join("");
+
+  const topTenHtml = TOP_TEN_CLIMBS.map((c, idx) => {
+    const presetTarget = CLIMB_PRESETS[c.key] ? c.key : (c.keyFallback || "custom");
+    return `
+      <div class="climb-pill" style="cursor:pointer; ${idx === TOP_TEN_CLIMBS.length - 1 ? "margin-bottom:0;" : ""}" onclick="loadPresetIntoClimbSim('${escapeHtml(presetTarget)}', '${escapeHtml(c.title)}', '${escapeHtml(c.meta)}')">
+        <strong>${escapeHtml(c.title)}</strong>
+        <div class="sub">${escapeHtml(c.meta)}</div>
+      </div>
+    `;
+  }).join("");
+
+  host.innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="kpi-label">Local Bristol &amp; Mendip Climbs</div>
+        <span class="sub" style="color:var(--green); font-weight:700;">Tap to Simulate</span>
+      </div>
+      ${localHtml}
+    </div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="kpi-label">Top 10 UK Climbs</div>
+        <span class="sub" style="color:var(--amber); font-weight:700;">Tap to Simulate</span>
+      </div>
+      ${topTenHtml}
+    </div>
+  `;
+}
 
 function selectClimbPreset(key) {
   const preset = CLIMB_PRESETS[key] || CLIMB_PRESETS.custom;
