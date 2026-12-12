@@ -732,6 +732,27 @@
             <!-- SUB-TAB: CLIMB SIMULATOR & RIDE CLIMB ANALYSIS -->
             <div id="climbView" style="display:none;">
               <div id="climbSummaryBox"></div>
+                            <div id="gpxRoutePanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                  <div class="kpi-label" style="color:var(--purple);">GPX Route Training Analyser</div>
+                  <label for="gpxFileInput" style="margin:0; cursor:pointer; background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid var(--purple); border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700;">Choose .GPX</label>
+                  <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none;" onchange="handleGpxFileUpload(this)" />
+                </div>
+                <div id="gpxDropZone" onclick="document.getElementById('gpxFileInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--accent)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleGpxDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:10px; text-align:center; cursor:pointer; margin-bottom:8px;">
+                  <div id="gpxFileLabel" class="sub" style="color:var(--text); font-weight:600;">Upload or drop a .gpx route to inspect elevation, climbs, load &amp; training focus</div>
+                  <div class="sub" style="margin-top:2px;">Supports Garmin, Strava, Komoot &amp; rideWithGPS track/route GPX files</div>
+                </div>
+                <div id="gpxAnalysisBody" style="display:none;">
+                  <div id="gpxStatsGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;"></div>
+                  <canvas id="gpxProfileCanvas" style="width:100%; height:120px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:8px;"></canvas>
+                  <div id="gpxClimbsList" style="margin-bottom:8px;"></div>
+                  <div id="gpxTrainingSummary" class="climb-pill" style="margin-bottom:8px;"></div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="secondary" onclick="loadGpxMainClimbToSim()">Load Main Climb to Sim</button>
+                    <button type="button" onclick="askAnaAboutGpxRoute()">Ask Ana to Analyse</button>
+                  </div>
+                </div>
+              </div>
               <div id="climbSimPanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
                   <div class="kpi-label" style="color:var(--accent);">Climb Pacing &amp; Time Simulator</div>
@@ -1952,6 +1973,8 @@ function refreshActiveCoach() {
     generateDailyBrief(true);
   } else if (activeCoachTab === "workout") {
     generateWorkout();
+  } else if (typeof lastParsedGpx !== "undefined" && lastParsedGpx) {
+    askAnaAboutGpxRoute();
   } else if (selectedClimbRideId) {
     analyzeRideClimb(selectedClimbRideId);
   }
@@ -2879,6 +2902,389 @@ function initApp() {
     syncAll(false);
   } else {
     setStatus("Tap Keys to start");
+  }
+}
+
+
+// ============================================================
+// GPX FILE UPLOAD & TRAINING ROUTE ANALYSIS
+// ============================================================
+let lastParsedGpx = null;
+
+function handleGpxDrop(e) {
+  e.preventDefault();
+  const zone = document.getElementById("gpxDropZone");
+  if (zone) zone.style.borderColor = "var(--border)";
+  const file = e.dataTransfer?.files?.[0];
+  if (file) processGpxFile(file);
+}
+
+function handleGpxFileUpload(input) {
+  const file = input?.files?.[0];
+  if (file) processGpxFile(file);
+  if (input) input.value = "";
+}
+
+function processGpxFile(file) {
+  if (!file) return;
+  const label = document.getElementById("gpxFileLabel");
+  if (label) label.textContent = `Reading ${file.name}...`;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = parseGpxXml(String(reader.result || ""), file.name);
+      lastParsedGpx = parsed;
+      renderGpxAnalysis(parsed);
+    } catch (err) {
+      showError(err.message || "Could not parse GPX file.");
+      if (label) label.textContent = `Failed to parse ${file.name}`;
+    }
+  };
+  reader.onerror = () => showError("Unable to read GPX file.");
+  reader.readAsText(file);
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = d => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function parseGpxXml(xmlText, fallbackName = "Uploaded GPX") {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlText, "application/xml");
+  if (doc.querySelector("parsererror")) {
+    throw new Error("Invalid GPX XML format.");
+  }
+
+  const nameNode = doc.querySelector("metadata > name") || doc.querySelector("trk > name") || doc.querySelector("rte > name");
+  const routeName = (nameNode?.textContent || fallbackName.replace(/\.gpx$/i, "")).trim();
+
+  let ptNodes = Array.from(doc.querySelectorAll("trkpt"));
+  if (!ptNodes.length) ptNodes = Array.from(doc.querySelectorAll("rtept"));
+  if (ptNodes.length < 2) {
+    throw new Error("GPX needs at least 2 track/route points.");
+  }
+
+  const rawPts = [];
+  for (const node of ptNodes) {
+    const lat = parseFloat(node.getAttribute("lat"));
+    const lon = parseFloat(node.getAttribute("lon"));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const eleNode = node.querySelector("ele");
+    const ele = eleNode ? parseFloat(eleNode.textContent) : null;
+    const timeNode = node.querySelector("time");
+    const tMs = timeNode ? Date.parse(timeNode.textContent) : NaN;
+    rawPts.push({ lat, lon, ele: Number.isFinite(ele) ? ele : null, tMs: Number.isFinite(tMs) ? tMs : null });
+  }
+
+  if (rawPts.length < 2) {
+    throw new Error("No valid coordinates found in GPX.");
+  }
+
+  // Smooth elevation slightly to filter GPS noise while preserving climbs
+  const hasEle = rawPts.some(p => p.ele != null);
+  let lastValidEle = rawPts.find(p => p.ele != null)?.ele ?? 0;
+  const filledEle = rawPts.map(p => {
+    if (p.ele != null) { lastValidEle = p.ele; return p.ele; }
+    return lastValidEle;
+  });
+
+  const smoothEle = filledEle.map((_, i) => {
+    const start = Math.max(0, i - 2);
+    const end = Math.min(filledEle.length, i + 3);
+    const slice = filledEle.slice(start, end);
+    return slice.reduce((a, b) => a + b, 0) / slice.length;
+  });
+
+  let cumDistM = 0;
+  let gainM = 0;
+  let lossM = 0;
+  let climbDistM = 0;
+  let steep8DistM = 0;
+  let steep12DistM = 0;
+  let maxGradePct = 0;
+
+  const samples = [{ distKm: 0, ele: smoothEle[0], gradePct: 0 }];
+
+  for (let i = 1; i < rawPts.length; i++) {
+    const segM = haversineMeters(rawPts[i - 1].lat, rawPts[i - 1].lon, rawPts[i].lat, rawPts[i].lon);
+    if (segM < 0.2) continue;
+    const dEle = smoothEle[i] - smoothEle[i - 1];
+    if (dEle > 0) gainM += dEle;
+    else lossM += Math.abs(dEle);
+
+    const gradePct = (dEle / segM) * 100;
+    if (gradePct > 0.5) {
+      climbDistM += segM;
+      if (gradePct > maxGradePct && segM >= 5) maxGradePct = Math.min(35, gradePct);
+    }
+    if (gradePct >= 8.0) steep8DistM += segM;
+    if (gradePct >= 12.0) steep12DistM += segM;
+
+    cumDistM += segM;
+    samples.push({ distKm: cumDistM / 1000, ele: smoothEle[i], gradePct });
+  }
+
+  // Detect notable climb segments (>= 300m distance and >= 25m gain)
+  const climbs = [];
+  let inClimb = false;
+  let cStartIdx = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const g = samples[i].gradePct;
+    if (!inClimb && g >= 2.5) {
+      inClimb = true;
+      cStartIdx = Math.max(0, i - 1);
+    } else if (inClimb && g < 1.0) {
+      const cDistM = (samples[i - 1].distKm - samples[cStartIdx].distKm) * 1000;
+      const cGainM = samples[i - 1].ele - samples[cStartIdx].ele;
+      if (cDistM >= 350 && cGainM >= 25) {
+        climbs.push({
+          distKm: +(cDistM / 1000).toFixed(2),
+          gainM: Math.round(cGainM),
+          avgGradePct: +((cGainM / cDistM) * 100).toFixed(1)
+        });
+      }
+      inClimb = false;
+    }
+  }
+  if (inClimb) {
+    const last = samples[samples.length - 1];
+    const cDistM = (last.distKm - samples[cStartIdx].distKm) * 1000;
+    const cGainM = last.ele - samples[cStartIdx].ele;
+    if (cDistM >= 350 && cGainM >= 25) {
+      climbs.push({
+        distKm: +(cDistM / 1000).toFixed(2),
+        gainM: Math.round(cGainM),
+        avgGradePct: +((cGainM / cDistM) * 100).toFixed(1)
+      });
+    }
+  }
+
+  climbs.sort((a, b) => b.gainM - a.gainM);
+
+  const distKm = cumDistM / 1000;
+  const ftp = getEffectiveFtp();
+  const wt = getLatestWeight();
+  const totalMass = wt + 8.0;
+
+  // Estimate ride duration & NP via simple gravity + rolling + aero balance
+  const avgSlope = cumDistM > 0 ? Math.max(0, gainM / cumDistM) : 0;
+  const estAvgWatts = Math.round(ftp * (0.68 + Math.min(0.24, avgSlope * 2.2)));
+  const fGrav = totalMass * 9.80665 * Math.sin(Math.atan(avgSlope));
+  const fRoll = totalMass * 9.80665 * 0.0045 * Math.cos(Math.atan(avgSlope));
+  const fAeroK = 0.5 * 1.225 * 0.36;
+  let v = 6.5;
+  for (let i = 0; i < 25; i++) {
+    const fTot = fGrav + fRoll + fAeroK * v * v;
+    const pNow = v * fTot;
+    const dpDv = fTot + 2 * fAeroK * v * v;
+    if (Math.abs(dpDv) < 1e-6) break;
+    v = Math.max(1.5, v - (pNow - estAvgWatts * 0.975) / dpDv);
+  }
+
+  const estDurationSecs = Math.round(cumDistM / v);
+  const intensityFactor = +(estAvgWatts / Math.max(100, ftp)).toFixed(2);
+  const estTss = Math.round((estDurationSecs / 3600) * intensityFactor * intensityFactor * 100);
+  const climbSharePct = cumDistM > 0 ? Math.round((climbDistM / cumDistM) * 100) : 0;
+
+  let focusTag = "Endurance / Aerobic Base";
+  if (steep12DistM >= 250 || climbs.some(c => c.avgGradePct >= 8 && c.distKm >= 1.2)) {
+    focusTag = "Climbing & Torque / VO2 Repeats";
+  } else if (gainM >= 900 || climbSharePct >= 35) {
+    focusTag = "Sustained Climbing & Threshold";
+  } else if (distKm >= 85) {
+    focusTag = "Long Endurance & Carb Fueling";
+  }
+
+  return {
+    name: routeName,
+    hasEle,
+    distKm: +distKm.toFixed(1),
+    gainM: hasEle ? Math.round(gainM) : 0,
+    lossM: hasEle ? Math.round(lossM) : 0,
+    climbSharePct,
+    steep8Km: +(steep8DistM / 1000).toFixed(2),
+    steep12Km: +(steep12DistM / 1000).toFixed(2),
+    maxGradePct: +maxGradePct.toFixed(1),
+    climbs: climbs.slice(0, 4),
+    estDurationSecs,
+    estAvgWatts,
+    estTss,
+    intensityFactor,
+    focusTag,
+    samples
+  };
+}
+
+function renderGpxAnalysis(gpx) {
+  const label = document.getElementById("gpxFileLabel");
+  const body = document.getElementById("gpxAnalysisBody");
+  const stats = document.getElementById("gpxStatsGrid");
+  const climbsEl = document.getElementById("gpxClimbsList");
+  const sumEl = document.getElementById("gpxTrainingSummary");
+
+  if (label) label.textContent = `Route: ${gpx.name}`;
+  if (body) body.style.display = "block";
+
+  if (stats) {
+    stats.innerHTML = `
+      <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+        <div class="sub">Distance / Gain</div>
+        <div style="font-size:15px; font-weight:800; color:var(--accent);">${gpx.distKm} km</div>
+        <div class="sub">${gpx.hasEle ? gpx.gainM + " m gain" : "No elevation"}</div>
+      </div>
+      <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+        <div class="sub">Est. Time / Load</div>
+        <div style="font-size:15px; font-weight:800; color:var(--amber);">${gpx.estTss} TSS</div>
+        <div class="sub">~${fmtDur(gpx.estDurationSecs)} @ ~${gpx.estAvgWatts}W</div>
+      </div>
+      <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+        <div class="sub">Climbing / Steep</div>
+        <div style="font-size:15px; font-weight:800; color:var(--green);">${gpx.climbSharePct}% climb</div>
+        <div class="sub">Max ~${gpx.maxGradePct}% • ≥8%: ${gpx.steep8Km}km</div>
+      </div>
+    `;
+  }
+
+  if (climbsEl) {
+    if (gpx.climbs.length) {
+      climbsEl.innerHTML = gpx.climbs.map((c, idx) => `
+        <div class="climb-pill" style="padding:7px 10px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <strong>Climb ${idx + 1}</strong> <span class="sub">• ${c.distKm} km @ ${c.avgGradePct}% avg</span>
+          </div>
+          <span style="color:var(--accent); font-weight:800; font-size:12px;">+${c.gainM} m</span>
+        </div>
+      `).join("");
+    } else {
+      climbsEl.innerHTML = "";
+    }
+  }
+
+  if (sumEl) {
+    const carbCue = gpx.estDurationSecs >= 4500 || gpx.gainM >= 900 ? "Target 60–80 g carbs/hr on-bike." : "Light pre-ride fuel; keep deficit off-bike.";
+    sumEl.innerHTML = `<strong>Training Focus: ${escapeHtml(gpx.focusTag)}</strong><div class="sub">Est. IF ${gpx.intensityFactor} • ${escapeHtml(carbCue)}</div>`;
+  }
+
+  drawGpxElevationProfile(gpx.samples);
+}
+
+function drawGpxElevationProfile(samples) {
+  const canvas = document.getElementById("gpxProfileCanvas");
+  if (!canvas || !Array.isArray(samples) || samples.length < 2) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(240, rect.width || 320);
+  const h = 120;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  const eles = samples.map(s => s.ele);
+  const minE = Math.min(...eles);
+  const maxE = Math.max(...eles);
+  const spanE = maxE - minE || 10;
+  const maxD = samples[samples.length - 1].distKm || 1;
+
+  const padL = 34, padR = 10, padT = 10, padB = 20;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  ctx.strokeStyle = "#334155";
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "10px sans-serif";
+  ctx.beginPath();
+  ctx.moveTo(padL, padT);
+  ctx.lineTo(padL, padT + plotH);
+  ctx.lineTo(padL + plotW, padT + plotH);
+  ctx.stroke();
+  ctx.fillText(`${Math.round(maxE)}m`, 2, padT + 8);
+  ctx.fillText(`${Math.round(minE)}m`, 2, padT + plotH);
+  ctx.fillText("0km", padL, h - 5);
+  ctx.fillText(`${maxD.toFixed(1)}km`, Math.max(padL + 20, padL + plotW - 34), h - 5);
+
+  ctx.beginPath();
+  samples.forEach((s, idx) => {
+    const x = padL + (s.distKm / maxD) * plotW;
+    const y = padT + plotH - ((s.ele - minE) / spanE) * plotH;
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = "#a78bfa";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.lineTo(padL + plotW, padT + plotH);
+  ctx.lineTo(padL, padT + plotH);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(167, 139, 250, 0.18)";
+  ctx.fill();
+}
+
+function loadGpxMainClimbToSim() {
+  if (!lastParsedGpx) return;
+  const mainClimb = lastParsedGpx.climbs[0];
+  const distKm = mainClimb ? mainClimb.distKm : Math.max(0.5, lastParsedGpx.distKm);
+  const gradePct = mainClimb
+    ? mainClimb.avgGradePct
+    : (lastParsedGpx.distKm > 0 ? +((lastParsedGpx.gainM / (lastParsedGpx.distKm * 1000)) * 100).toFixed(1) : 4.0);
+
+  const dEl = document.getElementById("simClimbDistKm");
+  const gEl = document.getElementById("simClimbGradePct");
+  if (dEl) dEl.value = distKm;
+  if (gEl) gEl.value = gradePct;
+
+  const sumBox = document.getElementById("climbSummaryBox");
+  if (sumBox) {
+    sumBox.innerHTML = `<div class="climb-pill"><strong>${escapeHtml(lastParsedGpx.name)} (${mainClimb ? "Key Climb" : "Route Avg"})</strong><div class="sub">${distKm} km • ${gradePct}% avg • ${lastParsedGpx.focusTag}</div></div>`;
+  }
+  runClimbSimulation();
+}
+
+async function askAnaAboutGpxRoute() {
+  if (!lastParsedGpx) return;
+  const gpx = lastParsedGpx;
+  const out = document.getElementById("climbOutput");
+  const climbsDesc = gpx.climbs.length
+    ? gpx.climbs.map((c, i) => `C${i + 1}: ${c.distKm}km @ ${c.avgGradePct}% (+${c.gainM}m)`).join(", ")
+    : "Rolling / no major categorised climbs";
+
+  const summaryMsg = `GPX Route "${gpx.name}": ${gpx.distKm} km, ${gpx.gainM} m gain, ${gpx.climbSharePct}% climbing, ≥8% gradients: ${gpx.steep8Km} km (max ~${gpx.maxGradePct}%), climbs [${climbsDesc}], est. ~${fmtDur(gpx.estDurationSecs)} / ~${gpx.estTss} TSS @ ~${gpx.estAvgWatts}W (${gpx.focusTag}).`;
+
+  const { geminiKey } = getCreds();
+  if (!geminiKey) {
+    const fallbackText = `${summaryMsg}
+
+Training Takeaway: ${gpx.focusTag}. Pace climbs steadily below threshold before pushing final ramps, and fuel 60–80 g/hr carbs if out over 75 minutes.`;
+    if (out) out.textContent = fallbackText;
+    return;
+  }
+
+  if (out) out.textContent = "Ana is analysing your GPX route for training...";
+  try {
+    const prompt = `${buildAthleteSnapshot()}
+
+${summaryMsg}
+
+As Ana, give a concise, practical training analysis of this GPX route (under 110 words):
+1) Physiological demand & pacing strategy (including 4-min climbing/Mallorca prep relevance)
+2) Where it fits in a training week (and recovery/placement around key intervals)
+3) One fueling cue for the 78 kg target.`;
+    const reply = await callGemini(prompt);
+    if (out) out.textContent = reply;
+    if (typeof speakAnaPhrase === "function") {
+      speakAnaPhrase(reply, { target: "coach" });
+    }
+  } catch (err) {
+    if (out) out.textContent = `GPX analysis error: ${err.message}`;
   }
 }
 
