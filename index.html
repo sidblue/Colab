@@ -688,13 +688,15 @@
         <!-- PAGE 2: COACH ANA -->
         <section id="page2" class="page-section">
           <div class="card">
-            <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
-              <div class="tab-bar">
-                <button id="coachTabBrief" class="tab-btn active" onclick="switchCoachTab('brief')">Coach</button>
-                <button id="coachTabWorkout" class="tab-btn" onclick="switchCoachTab('workout')">Workout</button>
-                <button id="coachTabClimb" class="tab-btn" onclick="switchCoachTab('climb')">Climb Sim</button>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+              <div class="tab-bar" role="tablist" aria-label="Coach views" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+                <button id="coachTabBrief" type="button" class="tab-btn active" onclick="switchCoachTab('brief')">Coach</button>
+                <button id="coachTabWorkout" type="button" class="tab-btn" onclick="switchCoachTab('workout')">Workout</button>
+                <button id="coachTabClimb" type="button" class="tab-btn" onclick="switchCoachTab('climb')">Climb Sim</button>
               </div>
-              <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="secondary" style="padding:5px 9px; font-size:11px; border-radius:7px;" onclick="switchCoachTab('climb')">Open Climb Sim</button>
+                <div style="display:flex; align-items:center; gap:6px;">
                 <select id="anaVoiceSelect" onchange="setAnaVoice(this.value)" aria-label="Ana voice" style="width:auto; padding:6px 8px; font-size:12px; font-weight:700; border-radius:8px;">
                   <option value="Leda">Leda</option>
                   <option value="Kore">Kore</option>
@@ -703,8 +705,9 @@
                   <option value="Sulafat">Sulafat</option>
                   <option value="Vindemiatrix">Vindemiatrix</option>
                 </select>
-                <button id="speakCoachBtn" class="secondary" onclick="toggleSpeakCoach()">Listen</button>
-                <button class="secondary" onclick="refreshActiveCoach()">Refresh</button>
+                <button id="speakCoachBtn" type="button" class="secondary" onclick="toggleSpeakCoach()">Listen</button>
+                <button type="button" class="secondary" onclick="refreshActiveCoach()">Refresh</button>
+                </div>
               </div>
             </div>
 
@@ -914,7 +917,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=346" defer></script>
+  <script src="./app.js?v=347" defer></script>
 
 </body>
 </html>

@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=346").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=347").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -1125,6 +1125,9 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise and actiona
 
     function switchCoachTab(tab) {
       activeCoachTab = tab;
+      if (currentPageIdx !== 2) {
+        goToPage(2);
+      }
       document.getElementById("coachTabBrief")?.classList.toggle("active", tab === "brief");
       document.getElementById("coachTabWorkout")?.classList.toggle("active", tab === "workout");
       document.getElementById("coachTabClimb")?.classList.toggle("active", tab === "climb");
@@ -1135,7 +1138,10 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise and actiona
       if (bView) bView.style.display = tab === "brief" ? "block" : "none";
       if (wView) wView.style.display = tab === "workout" ? "block" : "none";
       if (cView) cView.style.display = tab === "climb" ? "block" : "none";
-      if (tab === "climb") syncClimbSimDefaults();
+      if (tab === "climb") {
+        syncClimbSimDefaults();
+        cView?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
     }
 
     function refreshActiveCoach() {
