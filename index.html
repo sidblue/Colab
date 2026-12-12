@@ -8,6 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Coach Ana · ICU + Gemini</title>
   <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/jpeg" href="./colab-icon.jpg" />
+  <link rel="apple-touch-icon" href="./colab-icon.jpg" />
   <style>
     :root {
       --bg: #0b1120;
@@ -437,7 +439,9 @@
 <body>
   <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
     <div class="splash-stack">
-      <div class="splash-header-label">COLAB</div>
+      <div class="splash-header-label" aria-label="COLAB">
+        <img src="./colab-logo.png" alt="COLAB · Connected Athlete Lab" style="display:block; max-width:260px; width:72vw; height:auto; margin:0 auto;" />
+      </div>
       <div class="splash-hero-wrap">
         <div id="anaStage" class="ana-stage">
           <img
@@ -2470,10 +2474,10 @@ function toggleRestOverrideToday(checked) {
 }
 
 // ============================================================
-// TEXT-TO-SPEECH (LOW-LATENCY GEMINI NEURAL VOICE + INSTANT FALLBACK)
+// TEXT-TO-SPEECH (NATURAL GEMINI NEURAL VOICE + SMART FALLBACK)
 // ============================================================
-const GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-tts"];
-const ANA_GEMINI_VOICE = "Kore";
+const GEMINI_TTS_MODELS = ["gemini-2.5-flash-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+const ANA_GEMINI_VOICE = "Aoede";
 
 localStorage.removeItem("ana_preferred_tts_model");
 let preferredTtsModel = "";
@@ -2715,20 +2719,20 @@ function speakAnaPhrase(text, opts = {}) {
     return true;
   }
 
-  // If instant voice mode is enabled (default), speak immediately via browser speechSynthesis
-  // and optionally upgrade/cache Gemini TTS in the background without blocking start
-  if (opts.instant !== false && (!geminiKey || opts.preferInstant !== false)) {
-    const started = speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
-    if (geminiKey) {
-      synthesizeWithGeminiTts(phrase).catch(() => {});
-    }
-    return started;
-  }
-
+  // No Gemini key -> use natural browser speechSynthesis immediately
   if (!geminiKey) {
     return speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
   }
 
+  // When explicit instant preview is requested (e.g. tapping a climb preset), start browser voice
+  // right away while pre-warming Gemini TTS in the background
+  if (opts.instant === true) {
+    const started = speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+    synthesizeWithGeminiTts(phrase).catch(() => {});
+    return started;
+  }
+
+  // Default for briefs, chat replies, and Listen button: use natural Gemini neural voice
   anaSpeechActiveTarget = target === "coach" ? "coach_loading" : target;
   updateSpeechButtonsUI();
 
