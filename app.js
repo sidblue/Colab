@@ -210,7 +210,7 @@ async function icuFetch(path, options = {}) {
   return ct.includes("application/json") ? res.json() : res.text();
 }
 
-async async function syncAll(forceAi = false) {
+async function syncAll(forceAi = false) {
   const { icuKey } = getCreds();
   if (!icuKey) {
     toggleSettings(true);
