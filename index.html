@@ -672,6 +672,14 @@
                 <button id="coachTabWorkout" class="tab-btn" onclick="switchCoachTab('workout')">Workout</button>
                 <button id="coachTabClimb" class="tab-btn" onclick="switchCoachTab('climb')">Climb Sim</button>
               </div>
+              <select id="anaVoiceSelect" onchange="setAnaVoice(this.value)" aria-label="Ana voice" style="width:auto; padding:6px 8px; font-size:12px; font-weight:700; border-radius:8px;">
+                <option value="Leda">Leda</option>
+                <option value="Kore">Kore</option>
+                <option value="Zephyr">Zephyr</option>
+                <option value="Aoede">Aoede</option>
+                <option value="Sulafat">Sulafat</option>
+                <option value="Vindemiatrix">Vindemiatrix</option>
+              </select>
               <button id="speakCoachBtn" class="secondary" onclick="toggleSpeakCoach()">Listen</button>
               <button class="secondary" onclick="refreshActiveCoach()">Refresh</button>
             </div>
@@ -882,7 +890,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=343" defer></script>
+  <script src="./app.js?v=344" defer></script>
 
 </body>
 </html>

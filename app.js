@@ -1727,7 +1727,15 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     // TEXT-TO-SPEECH (NATURAL GEMINI NEURAL VOICE + SMART FALLBACK)
     // ============================================================
     const GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
-    const ANA_GEMINI_VOICE = "Aoede";
+    const FEMALE_TTS_VOICES = [
+      { id: "Leda", label: "Leda (Warm & Natural)" },
+      { id: "Kore", label: "Kore (Clear & Engaging)" },
+      { id: "Zephyr", label: "Zephyr (Bright & Conversational)" },
+      { id: "Aoede", label: "Aoede (Expressive)" },
+      { id: "Sulafat", label: "Sulafat (Smooth)" },
+      { id: "Vindemiatrix", label: "Vindemiatrix (Calm)" }
+    ];
+    let ANA_GEMINI_VOICE = localStorage.getItem("ana_gemini_voice") || "Leda";
 
     localStorage.removeItem("ana_preferred_tts_model");
     let preferredTtsModel = "";
@@ -1986,6 +1994,16 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       });
 
       return true;
+    }
+
+    function setAnaVoice(voiceName) {
+      if (!voiceName) return;
+      ANA_GEMINI_VOICE = voiceName;
+      localStorage.setItem("ana_gemini_voice", voiceName);
+      anaTtsMemoryCache.clear();
+      const sel = document.getElementById("anaVoiceSelect");
+      if (sel) sel.value = voiceName;
+      speakAnaPhrase("Hi Simon, how's this voice?", { target: "coach" });
     }
 
     function toggleSpeakCoach() {
@@ -2434,6 +2452,8 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const { athleteId, icuKey, geminiKey } = getCreds();
       const aEl = document.getElementById("athleteIdInput");
       const iEl = document.getElementById("icuKeyInput");
+      const vEl = document.getElementById("anaVoiceSelect");
+      if (vEl) vEl.value = ANA_GEMINI_VOICE;
       const gEl = document.getElementById("geminiKeyInput");
       if (aEl) aEl.value = athleteId;
       if (iEl) iEl.value = icuKey;
