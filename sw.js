@@ -1,8 +1,9 @@
-const CACHE_NAME = "coach-ana-v315";
+const CACHE_NAME = "coach-ana-v316";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./colab-theme.css"
+  "./colab-theme.css",
+  "./app.js"
 ];
 
 self.addEventListener("install", event => {

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Coach Ana</title>
-  <link rel="stylesheet" href="./colab-theme.css?v=315" />
+  <link rel="stylesheet" href="./colab-theme.css?v=316" />
 </head>
 <body>
   <header class="collab-header">
@@ -79,22 +79,124 @@
     />
   </header>
 
+  <div id="errorBox" style="max-width:960px; margin:10px auto 0; padding:0 16px; color:#ef4444; font-size:13px;"></div>
+
+  <div id="settingsPanel" class="collab-card" style="display:none; max-width:960px; margin:12px auto 0;">
+    <div style="display:grid; gap:10px;">
+      <label style="font-size:12px; color:#94a3b8;">
+        Intervals.icu Athlete ID
+        <input id="athleteIdInput" type="text" style="width:100%; margin-top:4px; padding:8px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" />
+      </label>
+      <label style="font-size:12px; color:#94a3b8;">
+        Intervals.icu API Key
+        <input id="icuKeyInput" type="password" style="width:100%; margin-top:4px; padding:8px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" />
+      </label>
+      <label style="font-size:12px; color:#94a3b8;">
+        Gemini API Key
+        <input id="geminiKeyInput" type="password" style="width:100%; margin-top:4px; padding:8px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" />
+      </label>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button type="button" onclick="toggleSettings(false)" style="padding:8px 12px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#f8fafc;">Cancel</button>
+        <button type="button" onclick="saveKeys()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Save &amp; Sync</button>
+      </div>
+    </div>
+  </div>
+
   <main id="app" class="collab-main">
     <section class="collab-card">
-      <div class="collab-metric">BUILD v315 // ACTIVE</div>
-      <p class="collab-muted" style="margin-top:8px; margin-bottom:0;">
-        If you still see an older screen after GitHub Pages finishes deploying, force-reload or clear site data for this app origin.
-      </p>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div>
+          <div class="collab-metric">COACH ANA // v316</div>
+          <div id="statusText" class="collab-muted" style="font-size:12px; margin-top:4px;">Ready</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" onclick="toggleSettings()" style="padding:6px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Keys</button>
+          <button id="syncBtn" type="button" onclick="syncAll(false)" style="padding:6px 12px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700; font-size:12px;">Sync</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-top:14px;">
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+          <div class="collab-muted" style="font-size:11px;">Form (TSB)</div>
+          <div id="tsbVal" style="font-size:18px; font-weight:800;">--</div>
+          <div id="tsbTag" class="collab-muted" style="font-size:11px;">--</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+          <div class="collab-muted" style="font-size:11px;">eFTP / W/kg</div>
+          <div id="ftpKpiVal" style="font-size:18px; font-weight:800;">--</div>
+          <div id="ftpWkgTag" class="collab-muted" style="font-size:11px;">--</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+          <div class="collab-muted" style="font-size:11px;">Weight</div>
+          <div id="weightVal" style="font-size:18px; font-weight:800;">--</div>
+          <div id="weightTag" class="collab-muted" style="font-size:11px;">--</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+          <div class="collab-muted" style="font-size:11px;">Sleep</div>
+          <div id="sleepVal" style="font-size:18px; font-weight:800;">--</div>
+          <div id="sleepTag" class="collab-muted" style="font-size:11px;">--</div>
+          <canvas id="spSleep" style="width:100%; height:24px; margin-top:4px;"></canvas>
+        </div>
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+          <div class="collab-muted" style="font-size:11px;">HRV</div>
+          <div id="hrvVal" style="font-size:18px; font-weight:800;">--</div>
+          <canvas id="spHrv" style="width:100%; height:24px; margin-top:4px;"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickFeedbackCard" class="collab-card"></section>
+
+    <section class="collab-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <div class="collab-metric">DAILY BRIEF</div>
+        <button id="speakCoachBtn" type="button" onclick="toggleSpeakCoach()" style="padding:4px 10px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Listen</button>
+      </div>
+      <div id="coachOutput" style="white-space:pre-wrap; line-height:1.5; font-size:14px;">Ready.</div>
+      <div id="coachChatThread" style="display:none; flex-direction:column; gap:8px; margin-top:12px;"></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <input id="customQuestion" type="text" placeholder="Ask Ana about today's session or recovery..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" onkeydown="if(event.key==='Enter') runGemini()" />
+        <button id="askCoachBtn" type="button" onclick="runGemini()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Ask</button>
+        <button id="clearChatBtn" type="button" onclick="clearCoachChat()" style="display:none; padding:8px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#94a3b8;">Clear</button>
+      </div>
+    </section>
+
+    <div id="overviewSnapshotCards" style="display:grid; gap:12px;"></div>
+    <div id="nutritionPlanCard"></div>
+    <div id="weatherCard"></div>
+    <div id="mallorcaPlanCard"></div>
+
+    <section class="collab-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <div class="collab-metric">TRENDS</div>
+        <div style="display:flex; gap:6px;">
+          <button id="tabLoad" type="button" onclick="setChartMode('load')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Load</button>
+          <button id="tabWeight" type="button" onclick="setChartMode('weight')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Weight</button>
+          <button id="tabHrv" type="button" onclick="setChartMode('hrv')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">HRV</button>
+        </div>
+      </div>
+      <canvas id="trendCanvas" style="width:100%; height:220px;"></canvas>
+      <div id="chartLegend" class="collab-muted" style="font-size:12px; margin-top:6px;"></div>
+      <div id="chartReadout" class="collab-muted" style="font-size:12px;"></div>
+      <canvas id="dailyLoadCanvas" style="width:100%; height:170px; margin-top:12px;"></canvas>
+      <div id="dailyLoadReadout" class="collab-muted" style="font-size:12px; margin-top:4px;"></div>
+    </section>
+
+    <section class="collab-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="collab-metric">RECENT RIDES</div>
+        <span id="ridesSummaryBadge" class="collab-muted" style="font-size:12px;"></span>
+      </div>
+      <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;"></div>
+      <div id="postRideMeta" class="collab-muted" style="font-size:12px; margin-bottom:8px;"></div>
+      <div id="postRideZoneWrap" style="display:none; margin-bottom:10px;">
+        <div id="postRideZoneSummary" class="collab-muted" style="font-size:12px; margin-bottom:4px;"></div>
+        <canvas id="postRideZoneCanvas" style="width:100%; height:145px;"></canvas>
+      </div>
+      <div id="ridesList" style="display:grid; gap:8px;"></div>
     </section>
   </main>
 
-  <script src="./app.js?v=315" defer></script>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=315").then(reg => reg.update()).catch(() => {});
-      });
-    }
-  </script>
+  <script src="./app.js?v=316" defer></script>
 </body>
 </html>
