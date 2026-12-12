@@ -2481,10 +2481,11 @@ function toggleRestOverrideToday(checked) {
 // ============================================================
 // TEXT-TO-SPEECH (LOW-LATENCY GEMINI NEURAL VOICE + INSTANT FALLBACK)
 // ============================================================
-const GEMINI_TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
+const GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-tts"];
 const ANA_GEMINI_VOICE = "Kore";
 
-let preferredTtsModel = localStorage.getItem("ana_preferred_tts_model") || "";
+localStorage.removeItem("ana_preferred_tts_model");
+let preferredTtsModel = "";
 const anaTtsMemoryCache = new Map();
 const anaTtsInflight = new Map();
 let anaSpeechSeq = 0;
@@ -2644,7 +2645,7 @@ function speakBrowserFallback(phrase, opts = {}) {
     if (opts.cancelFirst !== false) synth.cancel();
 
     const utter = new SpeechSynthesisUtterance(phrase);
-    utter.rate = opts.rate || 1.03;
+    utter.rate = opts.rate || 0.99;
     utter.pitch = opts.pitch || 1.02;
     utter.volume = 1.0;
 
