@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Coach Ana</title>
-  <link rel="stylesheet" href="./colab-theme.css?v=323" />
+  <link rel="stylesheet" href="./colab-theme.css?v=325" />
 </head>
 <body>
   <div id="coachSplash" class="coach-splash" role="dialog" aria-modal="true" aria-label="Welcome to Coach Ana">
@@ -15,7 +15,7 @@
         alt="Coach Ana"
         onerror="this.style.display='none';"
       />
-      <div class="collab-metric" style="margin-bottom:6px;">COACH ANA // v323</div>
+      <div class="collab-metric" style="margin-bottom:6px;">COACH ANA // v325</div>
       <h1 style="margin:0 0 8px; font-size:22px; font-weight:800;">Coach Ana</h1>
       <p class="collab-muted" style="margin:0 0 18px; font-size:13px; line-height:1.5;">
         Ready for today's readiness check, daily brief, trends, and Mallorca prep. Swipe horizontally between pages anytime.
@@ -98,10 +98,12 @@
     />
   </header>
 
-  <nav class="collab-page-nav" aria-label="Swipe pages">
-    <button id="pageTab0" type="button" class="collab-page-tab active" onclick="goToPage(0)">1. Brief &amp; Feel</button>
-    <button id="pageTab1" type="button" class="collab-page-tab" onclick="goToPage(1)">2. Trends &amp; Zones</button>
-    <button id="pageTab2" type="button" class="collab-page-tab" onclick="goToPage(2)">3. Rides &amp; Mallorca</button>
+    <nav class="collab-page-nav" aria-label="Swipe pages">
+    <button id="pageTab0" type="button" class="collab-page-tab active" onclick="goToPage(0)">1. Brief</button>
+    <button id="pageTab1" type="button" class="collab-page-tab" onclick="goToPage(1)">2. Trends</button>
+    <button id="pageTab2" type="button" class="collab-page-tab" onclick="goToPage(2)">3. Zones &amp; Fuel</button>
+    <button id="pageTab3" type="button" class="collab-page-tab" onclick="goToPage(3)">4. Rides &amp; Climb</button>
+    <button id="pageTab4" type="button" class="collab-page-tab" onclick="goToPage(4)">5. Mallorca</button>
   </nav>
 
   <div id="errorBox" style="max-width:960px; margin:10px auto 0; padding:0 16px; color:#ef4444; font-size:13px;"></div>
@@ -127,13 +129,13 @@
     </div>
   </div>
 
-  <main id="app" class="collab-deck" role="region" aria-label="Coach Ana pages">
+    <main id="app" class="collab-deck" role="region" aria-label="Coach Ana pages">
     <!-- PAGE 1: BRIEF & READINESS -->
     <section class="collab-page" data-page="0">
       <div class="collab-card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div>
-            <div class="collab-metric">COACH ANA // v323</div>
+            <div class="collab-metric">COACH ANA // v325</div>
             <div id="statusText" class="collab-muted" style="font-size:12px; margin-top:4px;">Ready</div>
           </div>
           <div style="display:flex; gap:8px;">
@@ -189,7 +191,7 @@
       </div>
     </section>
 
-    <!-- PAGE 2: TRENDS & ZONES -->
+    <!-- PAGE 2: TRENDS & DAILY LOAD -->
     <section class="collab-page" data-page="1">
       <div class="collab-card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
@@ -206,14 +208,18 @@
         <canvas id="dailyLoadCanvas" style="width:100%; height:170px; margin-top:12px;"></canvas>
         <div id="dailyLoadReadout" class="collab-muted" style="font-size:12px; margin-top:4px;"></div>
       </div>
-
-      <div id="overviewSnapshotCards" style="display:grid; gap:12px;"></div>
-      <div id="nutritionPlanCard"></div>
-      <div id="weatherCard"></div>
     </section>
 
-    <!-- PAGE 3: RIDES & MALLORCA -->
+    <!-- PAGE 3: ZONES, TARGETS & FUELING -->
     <section class="collab-page" data-page="2">
+      <div id="overviewSnapshotCards" style="display:grid; gap:12px;"></div>
+      <div id="nutritionPlanCard"></div>
+    </section>
+
+    <!-- PAGE 4: RIDES & CLIMB SIMULATOR -->
+    <section class="collab-page" data-page="3">
+      <div id="climbSimCard"></div>
+
       <div class="collab-card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="collab-metric">RECENT RIDES</div>
@@ -227,13 +233,16 @@
         </div>
         <div id="ridesList" style="display:grid; gap:8px;"></div>
       </div>
+    </section>
 
-      <div id="climbSimCard"></div>
+    <!-- PAGE 5: WEATHER & MALLORCA -->
+    <section class="collab-page" data-page="4">
+      <div id="weatherCard"></div>
       <div id="mallorcaPlanCard"></div>
     </section>
   </main>
 
-  <script src="./app.js?v=323" defer></script>
+  <script src="./app.js?v=325" defer></script>
   <script>
     (function() {
       function bindCoachAnaControls() {

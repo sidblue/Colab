@@ -15,7 +15,7 @@ function dismissCoachSplash() {
 function goToPage(pageNum) {
   const deck = document.getElementById("app");
   if (!deck) return;
-  const idx = Math.max(0, Math.min(2, Number(pageNum) || 0));
+  const idx = Math.max(0, Math.min(4, Number(pageNum) || 0));
   const pages = deck.querySelectorAll(".collab-page");
   const targetPage = pages[idx];
   if (targetPage) {
@@ -31,7 +31,7 @@ function goToPage(pageNum) {
 }
 
 function updateActivePageTab(activeIdx) {
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     const tab = document.getElementById("pageTab" + i);
     if (tab) {
       if (i === activeIdx) tab.classList.add("active");
@@ -46,7 +46,7 @@ function bindDeckScrollSync() {
   deck.dataset.boundScroll = "1";
   deck.addEventListener("scroll", () => {
     const w = deck.clientWidth || 1;
-    const idx = Math.max(0, Math.min(2, Math.round(deck.scrollLeft / w)));
+    const idx = Math.max(0, Math.min(4, Math.round(deck.scrollLeft / w)));
     updateActivePageTab(idx);
   }, { passive: true });
 }
