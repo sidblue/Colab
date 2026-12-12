@@ -4,17 +4,72 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Coach Ana</title>
-  <link rel="stylesheet" href="./colab-theme.css" />
+  <link rel="stylesheet" href="./colab-theme.css?v=315" />
 </head>
 <body>
   <header class="collab-header">
-    <div class="collab-header-brand">
-      <img
-        class="collab-wordmark"
-        src="./colab-logo.svg"
-        alt="COLAB Connected Athlete Lab"
-        onerror="this.style.display='none';"
-      />
+    <div class="collab-header-brand" style="height:44px;">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" width="680" height="200" role="img" aria-label="COLAB Connected Athlete Lab">
+  <defs>
+    <linearGradient id="colGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="labGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="telemetryAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#22C55E"/>
+    </linearGradient>
+    <mask id="stencilCut">
+      <rect x="0" y="0" width="680" height="200" fill="white"/>
+      <rect x="60" y="88" width="560" height="5" fill="black"/>
+    </mask>
+  </defs>
+  <g stroke="#64748B" stroke-width="1.5" opacity="0.65">
+    <line x1="18" y1="24" x2="34" y2="24"/><line x1="42" y1="24" x2="58" y2="24"/>
+    <line x1="38" y1="8" x2="38" y2="20"/><line x1="38" y1="28" x2="38" y2="40"/>
+    <line x1="622" y1="24" x2="638" y2="24"/><line x1="646" y1="24" x2="662" y2="24"/>
+    <line x1="642" y1="8" x2="642" y2="20"/><line x1="642" y1="28" x2="642" y2="40"/>
+    <line x1="18" y1="176" x2="34" y2="176"/><line x1="42" y1="176" x2="58" y2="176"/>
+    <line x1="38" y1="160" x2="38" y2="172"/><line x1="38" y1="180" x2="38" y2="192"/>
+    <line x1="622" y1="176" x2="638" y2="176"/><line x1="646" y1="176" x2="662" y2="176"/>
+    <line x1="642" y1="160" x2="642" y2="172"/><line x1="642" y1="180" x2="642" y2="192"/>
+  </g>
+  <g fill="#64748B" opacity="0.55">
+    <rect x="74" y="136" width="4" height="4" rx="1"/><rect x="83" y="136" width="4" height="4" rx="1"/><rect x="92" y="136" width="4" height="4" rx="1"/><rect x="101" y="136" width="4" height="4" rx="1"/>
+    <rect x="74" y="145" width="4" height="4" rx="1"/><rect x="83" y="145" width="4" height="4" rx="1"/><rect x="92" y="145" width="4" height="4" rx="1"/><rect x="101" y="145" width="4" height="4" rx="1"/>
+    <rect x="575" y="38" width="4" height="4" rx="1"/><rect x="584" y="38" width="4" height="4" rx="1"/><rect x="593" y="38" width="4" height="4" rx="1"/><rect x="602" y="38" width="4" height="4" rx="1"/>
+    <rect x="575" y="47" width="4" height="4" rx="1"/><rect x="584" y="47" width="4" height="4" rx="1"/><rect x="593" y="47" width="4" height="4" rx="1"/><rect x="602" y="47" width="4" height="4" rx="1"/>
+  </g>
+  <g mask="url(#stencilCut)">
+    <g fill="url(#colGrad)">
+      <path d="M 102 52 H 164 V 68 H 110 C 104 68 100 72 100 78 V 104 C 100 110 104 114 110 114 H 164 V 130 H 102 C 89 130 82 123 82 110 V 72 C 82 59 89 52 102 52 Z"/>
+      <path d="M 202 52 H 223 V 68 H 210 C 204 68 200 72 200 78 V 104 C 200 110 204 114 210 114 H 223 V 130 H 202 C 189 130 182 123 182 110 V 72 C 182 59 189 52 202 52 Z"/>
+      <path d="M 229 52 H 250 C 263 52 270 59 270 72 V 110 C 270 123 263 130 250 130 H 229 V 114 H 242 C 248 114 252 110 252 104 V 78 C 252 72 248 68 242 68 H 229 V 52 Z"/>
+      <path d="M 290 52 H 308 V 114 H 362 V 130 H 290 V 52 Z"/>
+    </g>
+    <g fill="url(#labGrad)">
+      <path d="M 412 52 H 434 L 470 130 H 450 L 442 112 H 404 L 396 130 H 376 L 412 52 Z M 423 73 L 411 98 H 435 L 423 73 Z"/>
+      <path d="M 488 52 H 546 C 559 52 566 58 566 70 V 76 C 566 83 562 88 555 90 C 563 92 568 97 568 105 V 112 C 568 124 560 130 547 130 H 488 V 52 Z M 506 67 V 83 H 540 C 545 83 548 80 548 75 C 548 70 545 67 540 67 H 506 Z M 506 97 V 115 H 542 C 547 115 550 112 550 106 C 550 100 547 97 542 97 H 506 Z"/>
+    </g>
+  </g>
+  <path d="M 420 144 L 480 144 L 492 134 L 568 134" fill="none" stroke="url(#telemetryAccent)" stroke-width="2.5" stroke-linecap="round"/>
+  <g stroke="#38BDF8" stroke-width="2" opacity="0.9">
+    <line x1="499" y1="142" x2="505" y2="134"/>
+    <line x1="509" y1="142" x2="515" y2="134"/>
+    <line x1="519" y1="142" x2="525" y2="134"/>
+    <line x1="529" y1="142" x2="535" y2="134"/>
+    <line x1="539" y1="142" x2="545" y2="134"/>
+    <line x1="549" y1="142" x2="555" y2="134"/>
+  </g>
+  <text x="340" y="176" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-weight="600" font-size="13" letter-spacing="5">CONNECTED ATHLETE LAB</text>
+</svg>
     </div>
     <img
       class="collab-avatar"
@@ -24,19 +79,20 @@
     />
   </header>
 
-  <main class="collab-main">
+  <main id="app" class="collab-main">
     <section class="collab-card">
-      <div class="collab-metric">COACH ANA // TELEMETRY SHELL</div>
+      <div class="collab-metric">BUILD v315 // ACTIVE</div>
       <p class="collab-muted" style="margin-top:8px; margin-bottom:0;">
-        Status: <span class="collab-badge-ok">ONLINE</span>
+        If you still see an older screen after GitHub Pages finishes deploying, force-reload or clear site data for this app origin.
       </p>
     </section>
   </main>
 
+  <script src="./app.js?v=315" defer></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js?v=315").then(reg => reg.update()).catch(() => {});
       });
     }
   </script>

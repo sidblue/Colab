@@ -2,16 +2,13 @@ const CACHE_NAME = "coach-ana-v315";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./colab-theme.css",
-  "./app.js",
-  "./manifest.json"
+  "./colab-theme.css"
 ];
 
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(CORE_ASSETS))
-      .catch(() => {})
+      .then(cache => Promise.allSettled(CORE_ASSETS.map(url => cache.add(url))))
       .then(() => self.skipWaiting())
   );
 });
@@ -45,7 +42,7 @@ self.addEventListener("fetch", event => {
         if (cached) return cached;
 
         if (event.request.mode === "navigate") {
-          const shell = await caches.match("./index.html");
+          const shell = await caches.match("./index.html", { ignoreSearch: true });
           if (shell) return shell;
         }
 
