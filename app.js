@@ -1982,6 +1982,102 @@ function armAutoWelcomeSpeech() {
   }
 }
 
+
+// ============================================================
+// SPEECH DIAGNOSTICS & FALLBACK
+// ============================================================
+let anaSpeechLastError = "";
+let anaSpeechVoicesCount = 0;
+
+function getSpeechDiagnostics() {
+  const hasSynth = typeof window !== "undefined" && "speechSynthesis" in window;
+  const voices = hasSynth && window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+  anaSpeechVoicesCount = voices.length;
+  const gbVoice = voices.find(v => /en-GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)) || null;
+  return {
+    hasSynth,
+    voicesCount: voices.length,
+    selectedVoice: gbVoice ? `${gbVoice.name} (${gbVoice.lang})` : "none/default",
+    paused: hasSynth ? Boolean(window.speechSynthesis.paused) : false,
+    speaking: hasSynth ? Boolean(window.speechSynthesis.speaking) : false,
+    lastError: anaSpeechLastError
+  };
+}
+
+function testAnaVoiceNow() {
+  anaSpeechLastError = "";
+  const diag = getSpeechDiagnostics();
+  if (!diag.hasSynth) {
+    anaSpeechLastError = "speechSynthesis not supported in this browser/WebView";
+    updateSpeechDiagUI("Speech API unavailable in this browser.");
+    return;
+  }
+
+  try {
+    if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
+      window.speechSynthesis.resume();
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance("Welcome back Simon");
+    utter.rate = 0.98;
+    utter.pitch = 1.02;
+    utter.volume = 1.0;
+
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const preferred =
+      voices.find(v => /en-GB/i.test(v.lang) && /female|kate|serena|sonia|libby|google uk english female/i.test(v.name)) ||
+      voices.find(v => /en-GB/i.test(v.lang)) ||
+      voices.find(v => /^en[-_]/i.test(v.lang)) ||
+      null;
+    if (preferred) utter.voice = preferred;
+
+    utter.onstart = () => {
+      updateSpeechDiagUI(`Speaking via ${preferred ? preferred.name : "system voice"}...`);
+    };
+    utter.onend = () => {
+      updateSpeechDiagUI(`Finished test (${voices.length} voices available).`);
+    };
+    utter.onerror = (ev) => {
+      anaSpeechLastError = ev?.error || "unknown synthesis error";
+      updateSpeechDiagUI(`Speech error: ${anaSpeechLastError} (${voices.length} voices).`);
+    };
+
+    window.speechSynthesis.speak(utter);
+    setTimeout(() => {
+      const latest = getSpeechDiagnostics();
+      if (!latest.speaking && !anaSpeechLastError) {
+        updateSpeechDiagUI(`Queued (${latest.voicesCount} voices, voice: ${latest.selectedVoice}). If silent, check device media volume, mute switch, or TTS engine.`);
+      }
+    }, 350);
+  } catch (err) {
+    anaSpeechLastError = err.message || String(err);
+    updateSpeechDiagUI(`Exception: ${anaSpeechLastError}`);
+  }
+}
+
+function updateSpeechDiagUI(msg) {
+  let box = document.getElementById("anaSpeechDiagBox");
+  if (!box) {
+    const coachCard = document.querySelector("#page3 > .card");
+    if (coachCard) {
+      box = document.createElement("div");
+      box.id = "anaSpeechDiagBox";
+      box.className = "sub";
+      box.style.marginTop = "8px";
+      box.style.padding = "8px 10px";
+      box.style.borderRadius = "8px";
+      box.style.background = "#0f172a";
+      box.style.border = "1px solid var(--border)";
+      box.style.color = "var(--muted)";
+      coachCard.appendChild(box);
+    }
+  }
+  if (box) {
+    const d = getSpeechDiagnostics();
+    box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>${escapeHtml(msg)}</span><button type="button" class="secondary" style="padding:4px 8px; font-size:11px;" onclick="testAnaVoiceNow()">Test Voice</button></div><div style="margin-top:3px; font-size:11px;">Voices: ${d.voicesCount} • Selected: ${escapeHtml(d.selectedVoice)} • Paused: ${d.paused}</div>`;
+  }
+}
+
 // ============================================================
 // BOOTSTRAP
 // ============================================================
@@ -2000,6 +2096,10 @@ function initApp() {
   hydrateCachedData();
   renderAnaWelcome();
   armAutoWelcomeSpeech();
+  setTimeout(() => {
+    const d = getSpeechDiagnostics();
+    updateSpeechDiagUI(d.hasSynth ? "Ready to speak (tap Listen or Test Voice)." : "Browser speechSynthesis not available.");
+  }, 400);
 
   if (icuKey) {
     syncAll(false);
