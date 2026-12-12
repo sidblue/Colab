@@ -768,19 +768,18 @@ function buildLocalAndTopClimbs() {
   const target4mW = Math.round(wt * TARGET_4M_WKG);
   const target78W = Math.round(TARGET_WEIGHT * TARGET_4M_WKG);
 
-  // Pull real climbing rides first, and enrich with local Bristol / Mallorca benchmark climbs so the portal is never empty
+  // Only genuine climbing efforts (>= 3.5% average gradient or >= 250m elevation) qualify as climb rides; flat rides are excluded
   const rideClimbs = cachedRides
-    .filter(r => (Number(r.total_elevation_gain) || 0) > 10)
     .map(r => {
-      const distKm = Math.max(0.2, (Number(r.distance) || 1000) / 1000);
-      const elevM = Math.max(15, Number(r.total_elevation_gain) || 0);
+      const distKm = Math.max(0.2, (Number(r.distance) || 0) / 1000);
+      const elevM = Math.max(0, Number(r.total_elevation_gain) || 0);
       const gradePct = (elevM / (distKm * 1000)) * 100;
       const np = Math.round(r.icu_weighted_avg_watts || r.average_watts || ftp);
       const wkg = +(np / Math.max(40, wt)).toFixed(2);
       return {
         id: "ride_" + String(r.id || r.start_date_local || r.name),
         name: r.name || "Recorded Climb Ride",
-        region: "Recent Ride",
+        region: "Climb Ride",
         distKm: +distKm.toFixed(1),
         elevM: Math.round(elevM),
         gradePct: +gradePct.toFixed(1),
@@ -788,7 +787,8 @@ function buildLocalAndTopClimbs() {
         wkg,
         sourceType: "ride"
       };
-    });
+    })
+    .filter(c => c.elevM >= 25 && (c.gradePct >= 3.5 || c.elevM >= 250));
 
   const localBenchmarkClimbs = [
     { id: "loc_bridge_valley", name: "Bridge Valley Road (Avon Gorge)", region: "Bristol Local", distKm: 1.1, elevM: 76, gradePct: 6.9, sourceType: "local" },
@@ -819,21 +819,21 @@ function buildLocalAndTopClimbs() {
   };
 
   return {
-    rides: rideClimbs.map(enrich),
+    top10: top10Climbs.map(enrich),
     local: localBenchmarkClimbs.map(enrich),
-    top10: top10Climbs.map(enrich)
+    rides: rideClimbs.map(enrich)
   };
 }
 
 function getSelectedClimbEntry() {
   const catalog = buildLocalAndTopClimbs();
-  const all = [...catalog.rides, ...catalog.local, ...catalog.top10];
+  const all = [...catalog.top10, ...catalog.local, ...catalog.rides];
   if (!all.length) return null;
   if (selectedClimbRideId) {
     const found = all.find(c => String(c.id) === String(selectedClimbRideId));
     if (found) return found;
   }
-  selectedClimbRideId = catalog.rides[0]?.id || catalog.local[0]?.id || catalog.top10[0]?.id;
+  selectedClimbRideId = catalog.top10[0]?.id || catalog.local[0]?.id || catalog.rides[0]?.id;
   return all.find(c => String(c.id) === String(selectedClimbRideId)) || all[0];
 }
 
@@ -876,27 +876,27 @@ function renderLocalAndTopClimbsCard() {
   };
 
   card.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-      <div class="collab-metric">LOCAL &amp; TOP 10 CLIMBS</div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+      <div class="collab-metric">TOP 10 &amp; LOCAL CLIMBS</div>
       <span style="color:#38bdf8; font-size:11px; font-weight:700;">5.0 W/kg: ${target4mW}W now / ${target78W}W @ 78kg</span>
     </div>
 
-    ${catalog.rides.length ? `
-      <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Your Recorded Climb Rides (${catalog.rides.length})</div>
-      <div style="display:grid; gap:6px; margin-bottom:12px;">
-        ${catalog.rides.slice(0, 5).map(renderRow).join("")}
-      </div>
-    ` : ""}
+    <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Top 10 Mallorca Climbs (${catalog.top10.length})</div>
+    <div style="display:grid; gap:6px; margin-bottom:14px;">
+      ${catalog.top10.map(renderRow).join("")}
+    </div>
 
     <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Local Bristol &amp; Mendips Climbs (${catalog.local.length})</div>
-    <div style="display:grid; gap:6px; margin-bottom:12px;">
+    <div style="display:grid; gap:6px; margin-bottom:${catalog.rides.length ? "14px" : "0"};">
       ${catalog.local.map(renderRow).join("")}
     </div>
 
-    <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Top 10 Mallorca Climbs (${catalog.top10.length})</div>
-    <div style="display:grid; gap:6px;">
-      ${catalog.top10.map(renderRow).join("")}
-    </div>
+    ${catalog.rides.length ? `
+      <div class="collab-muted" style="font-size:11px; text-transform:uppercase; margin-bottom:6px;">Steep Climb Rides (${catalog.rides.length})</div>
+      <div style="display:grid; gap:6px;">
+        ${catalog.rides.slice(0, 5).map(renderRow).join("")}
+      </div>
+    ` : ""}
   `;
 }
 
@@ -905,7 +905,7 @@ function renderClimbSimulator() {
   if (!host) return;
 
   const catalog = buildLocalAndTopClimbs();
-  const allClimbs = [...catalog.rides, ...catalog.local, ...catalog.top10];
+  const allClimbs = [...catalog.top10, ...catalog.local, ...catalog.rides];
   const chosen = getSelectedClimbEntry();
   const wt = getLatestWeight();
   const targetW = Math.round(wt * TARGET_4M_WKG);
