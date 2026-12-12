@@ -961,8 +961,7 @@ if ("serviceWorker" in navigator) {
       const wt = getLatestWeight();
       const recentRidesSummary = cachedRides.slice(0, 5).map(r =>
         `${(r.start_date_local || "").slice(0, 10)}: ${r.name} (${fmtDur(r.moving_time)}, ${Math.round((r.distance || 0) / 1000)}km, ${Math.round(r.total_elevation_gain || 0)}m, NP ${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W, Load ${Math.round(r.icu_training_load || 0)})`
-      ).join("
-");
+      ).join("\n");
 
       return `Athlete Profile & Telemetry:
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
@@ -1063,8 +1062,7 @@ Write a crisp daily brief (max 120 words) as Ana: state today's call, note any l
 
       try {
         const modeNote = isSkipOrEasyHome
-          ? "
-ATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
+          ? "\nATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
           : "";
         const prompt = `${buildAthleteSnapshot()}${modeNote}
 
@@ -1208,8 +1206,7 @@ Cooldown
       try {
         const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W. Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % or W grouped under Warmup, Main Set, Cooldown. No markdown code fences.`;
         const steps = await callGemini(prompt);
-        stepsEl.value = steps.replace(/```[a-z]*
-?/gi, "").trim();
+        stepsEl.value = steps.replace(/```[a-z]*\n?/gi, "").trim();
       } catch {
         stepsEl.value = `Warmup
 - 12m ramp 50%-70%
