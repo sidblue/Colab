@@ -1,8 +1,9 @@
-const CACHE_NAME = "coach-ana-v312";
+const CACHE_NAME = "coach-ana-v313";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./colab-theme.css",
+  "./colab-logo.svg",
   "./manifest.json"
 ];
 
@@ -28,7 +29,6 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML & app assets so updates never get stuck on a stale build
   event.respondWith(
     (async () => {
       try {
