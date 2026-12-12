@@ -6,7 +6,6 @@ if ("serviceWorker" in navigator) {
 // CONFIG & STATE
 // ============================================================
 const DEFAULT_FTP = 280;
-const DEFAULT_MAX_HR = 185;
 const TARGET_WEIGHT = 78.0;
 const TARGET_4M_WKG = 5.0;
 
@@ -17,12 +16,10 @@ let powerCurve = null;
 let chartMode = "load";
 let activeCoachTab = "brief";
 let selectedClimbRideId = null;
-let lastClimbContext = null;
 let coachChatHistory = [];
-let anaWelcomeDismissed = false;
 
 // ============================================================
-// STORAGE & INITIALIZATION
+// STORAGE & CREDENTIALS
 // ============================================================
 function getCreds() {
   return {
@@ -39,18 +36,13 @@ function setStatus(msg) {
 
 function showError(msg) {
   const box = document.getElementById("errorBox");
-  if (!box) return;
-  box.textContent = msg || "";
+  if (box) box.textContent = msg || "";
 }
 
 function toggleSettings(forceOpen) {
   const panel = document.getElementById("settingsPanel");
   if (!panel) return;
-  if (typeof forceOpen === "boolean") {
-    panel.classList.toggle("open", forceOpen);
-  } else {
-    panel.classList.toggle("open");
-  }
+  panel.classList.toggle("open", typeof forceOpen === "boolean" ? forceOpen : !panel.classList.contains("open"));
 }
 
 function saveKeys() {
@@ -63,157 +55,7 @@ function saveKeys() {
   localStorage.setItem("gemini_key", geminiKey);
 
   toggleSettings(false);
-  renderAnaWelcome();
   syncAll(true);
-}
-
-// ============================================================
-// FULL-SCREEN COACH VIEW LAYOUT
-// ============================================================
-function applyFullScreenCoachLayout() {
-  if (!document.getElementById("anaCoachLayoutOverrides")) {
-    const style = document.createElement("style");
-    style.id = "anaCoachLayoutOverrides";
-    style.textContent = `
-      #page3.page-section {
-        min-height: calc(100dvh - 114px);
-      }
-      #page3 > .card {
-        min-height: calc(100dvh - 134px);
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        margin-bottom: 0;
-      }
-      #page3 #briefView {
-        flex: 1 1 auto;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      #page3 #coachChatThread {
-        max-height: none !important;
-        overflow-y: visible !important;
-        flex: 1 1 auto;
-      }
-      #page3 #climbView {
-        flex: 1 1 auto;
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
-  const thread = document.getElementById("coachChatThread");
-  if (thread) {
-    thread.style.maxHeight = "none";
-    thread.style.overflowY = "visible";
-  }
-
-  const briefView = document.getElementById("briefView");
-  if (briefView) {
-    const promptRow = briefView.querySelector(":scope > div:last-child");
-    if (promptRow && !document.getElementById("briefTopStack")) {
-      const topStack = document.createElement("div");
-      topStack.id = "briefTopStack";
-      topStack.style.display = "flex";
-      topStack.style.flexDirection = "column";
-      topStack.style.gap = "10px";
-      topStack.style.flex = "1 1 auto";
-
-      const coachOutput = document.getElementById("coachOutput");
-      if (coachOutput) topStack.appendChild(coachOutput);
-      if (thread) topStack.appendChild(thread);
-
-      briefView.insertBefore(topStack, promptRow);
-    }
-  }
-}
-
-// ============================================================
-// ANA WELCOME CARD
-// ============================================================
-function dismissAnaWelcome() {
-  anaWelcomeDismissed = true;
-  const splash = document.getElementById("anaSplash");
-  if (splash) {
-    splash.classList.add("hidden");
-    splash.style.display = "none";
-  }
-  renderAnaWelcome();
-}
-
-function showAnaWelcome() {
-  anaWelcomeDismissed = false;
-  const splash = document.getElementById("anaSplash");
-  if (splash) {
-    splash.style.display = "flex";
-    requestAnimationFrame(() => splash.classList.remove("hidden"));
-  }
-  renderAnaWelcome();
-}
-
-function renderAnaWelcome() {
-  const host = document.getElementById("anaWelcomeCard");
-  if (!host) return;
-
-  if (anaWelcomeDismissed) {
-    host.innerHTML = "";
-    return;
-  }
-
-  const { icuKey, geminiKey } = getCreds();
-  const hasKeys = Boolean(icuKey && geminiKey);
-
-  host.innerHTML = `
-    <div style="background: radial-gradient(circle at 50% 28%, rgba(56, 189, 248, 0.14), rgba(11, 19, 36, 0.98) 70%); border: 1px solid var(--border); border-radius: 16px; padding: 24px 18px 20px; text-align: center; margin-bottom: 12px;">
-      <div style="font-size: 11px; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); margin-bottom: 18px;">
-        COLAB
-      </div>
-
-      <div style="position: relative; width: min(78vw, 280px); height: min(78vw, 280px); aspect-ratio: 1 / 1; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center;">
-        <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(56, 189, 248, 0.45); box-shadow: 0 0 36px rgba(56, 189, 248, 0.18);"></div>
-        <div style="position: absolute; inset: 16px; border-radius: 50%; border: 1px solid rgba(148, 163, 184, 0.22);"></div>
-        <img
-          src="./ana-avatar.gif?v=2"
-          alt="Coach Ana"
-          style="width: 82%; height: 82%; border-radius: 50%; object-fit: cover; object-position: center 16%; border: 2px solid var(--accent); background: #0f172a; position: relative; z-index: 1;"
-          onerror="if (!this.dataset.pngTried) { this.dataset.pngTried = '1'; this.src = './ana-avatar.png'; } else { this.style.display = 'none'; this.nextElementSibling.style.display = 'flex'; }"
-        />
-        <div style="display: none; width: 82%; height: 82%; border-radius: 50%; align-items: center; justify-content: center; font-weight: 800; font-size: 24px; color: var(--accent); background: #0f172a; border: 2px solid var(--accent); position: relative; z-index: 1;">
-          ANA
-        </div>
-      </div>
-
-      <div style="font-size: 20px !important; font-weight: 800 !important; letter-spacing: 0.14em !important; text-transform: uppercase; color: #f8fafc !important; margin-bottom: 16px; line-height: 1.05;">
-        COACH ANA
-      </div>
-
-      <div style="background: #131c2e; border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 14px; padding: 18px 16px; max-width: 420px; margin: 0 auto; text-align: center;">
-        <div style="font-size: 17px; font-weight: 800; color: var(--text); margin-bottom: 8px;">
-          Welcome back Simon
-        </div>
-        <div class="sub" style="color: var(--muted); line-height: 1.5; font-size: 13px;">
-          I can help you check your recovery and load trends, review rides and climb pacing, plan sessions and fueling, and build workouts for Intervals.icu.
-        </div>
-
-        <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
-          <button type="button" style="padding: 8px 16px; font-size: 12px; font-weight: 700; border-radius: 8px;" onclick="dismissAnaWelcome(); ${hasKeys ? "syncAll(false);" : "toggleSettings(true);"}">
-            Enter App
-          </button>
-          <button type="button" class="secondary" style="padding: 8px 16px; font-size: 12px; font-weight: 700; border-radius: 8px;" onclick="dismissAnaWelcome(); goToPage(3);">
-            Open Coach
-          </button>
-        </div>
-      </div>
-
-      <div style="margin-top: 12px;">
-        <button type="button" class="secondary" style="padding: 4px 10px; font-size: 11px; border-radius: 999px; opacity: 0.85;" onclick="dismissAnaWelcome()">
-          Hide
-        </button>
-      </div>
-    </div>
-  `;
 }
 
 // ============================================================
@@ -265,12 +107,9 @@ function getLatestWeight() {
 function extractEstimatedFtpFromCurve(curveObj) {
   if (!curveObj || typeof curveObj !== "object") return null;
 
-  const directKeys = ["eftp", "icu_eftp", "estimated_ftp", "ftp", "mftp"];
-  for (const k of directKeys) {
+  for (const k of ["eftp", "icu_eftp", "estimated_ftp", "ftp", "mftp"]) {
     const val = Number(curveObj[k]);
-    if (Number.isFinite(val) && val > 50 && val < 900) {
-      return Math.round(val);
-    }
+    if (Number.isFinite(val) && val > 50 && val < 900) return Math.round(val);
   }
 
   if (curveObj.curve && typeof curveObj.curve === "object") {
@@ -288,9 +127,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
     } else if (wattsArr.length >= 1200) {
       p1200 = Number(wattsArr[1199]);
     }
-    if (Number.isFinite(p1200) && p1200 > 50 && p1200 < 900) {
-      return Math.round(p1200 * 0.95);
-    }
+    if (Number.isFinite(p1200) && p1200 > 50 && p1200 < 900) return Math.round(p1200 * 0.95);
   }
 
   return null;
@@ -313,43 +150,28 @@ async function fetchPowerCurves(days = 42) {
         ? (data.find(item => item && (item.days === safeDays || item.period === `${safeDays}d`)) || data[0] || null)
         : data;
       if (curveObj) {
-        const parsed = {
-          days: safeDays,
-          raw: curveObj,
-          eftp: extractEstimatedFtpFromCurve(curveObj)
-        };
+        const parsed = { days: safeDays, raw: curveObj, eftp: extractEstimatedFtpFromCurve(curveObj) };
         localStorage.setItem("icu_cache_power_curve_42d", JSON.stringify(parsed));
         return parsed;
       }
-    } catch {
-      // Try next endpoint variant
-    }
+    } catch {}
   }
 
   try {
-    const cached = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
-    if (cached && typeof cached === "object") return cached;
+    return JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
   } catch {
-    // Ignore storage error
+    return null;
   }
-
-  return null;
 }
 
 function get42dEstimatedFtp() {
   const fromCurve = powerCurve?.eftp ?? extractEstimatedFtpFromCurve(powerCurve?.raw || powerCurve);
-  if (Number.isFinite(Number(fromCurve)) && Number(fromCurve) > 50) {
-    return Math.round(Number(fromCurve));
-  }
+  if (Number.isFinite(Number(fromCurve)) && Number(fromCurve) > 50) return Math.round(Number(fromCurve));
   try {
     const cached = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
     const cachedEftp = cached?.eftp ?? extractEstimatedFtpFromCurve(cached?.raw || cached);
-    if (Number.isFinite(Number(cachedEftp)) && Number(cachedEftp) > 50) {
-      return Math.round(Number(cachedEftp));
-    }
-  } catch {
-    // Ignore
-  }
+    if (Number.isFinite(Number(cachedEftp)) && Number(cachedEftp) > 50) return Math.round(Number(cachedEftp));
+  } catch {}
   return null;
 }
 
@@ -361,12 +183,10 @@ async function icuFetch(path, options = {}) {
   if (!icuKey) throw new Error("Missing Intervals.icu API key. Tap Keys to configure.");
 
   const url = `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`;
-  const auth = "Basic " + btoa("API_KEY:" + icuKey);
-
   const res = await fetch(url, {
     ...options,
     headers: {
-      "Authorization": auth,
+      "Authorization": "Basic " + btoa("API_KEY:" + icuKey),
       "Content-Type": "application/json",
       ...(options.headers || {})
     }
@@ -401,7 +221,7 @@ async function syncAll(forceAi = false) {
 
     const [wellness, activities, events] = await Promise.all([
       icuFetch(`/wellness?oldest=${oldest}&newest=${newest}`),
-      icuFetch(`/activities?oldest=${isoDate(-14)}&newest=${newest}`),
+      icuFetch(`/activities?oldest=${oldest}&newest=${newest}`),
       icuFetch(`/events?oldest=${newest}&newest=${future}`).catch(() => [])
     ]);
 
@@ -414,37 +234,18 @@ async function syncAll(forceAi = false) {
       .filter(e => e.category === "WORKOUT")
       .sort((a, b) => String(a.start_date_local || "").localeCompare(String(b.start_date_local || "")));
 
-    if (typeof fetchPowerCurves === "function") {
-      powerCurve = await fetchPowerCurves(42).catch(() => null);
-    }
+    powerCurve = await fetchPowerCurves(42).catch(() => null);
 
     localStorage.setItem("icu_cache_wellness", JSON.stringify(cachedWellness));
     localStorage.setItem("icu_cache_rides", JSON.stringify(cachedRides));
     localStorage.setItem("icu_cache_upcoming", JSON.stringify(cachedUpcoming));
-    localStorage.setItem("icu_last_sync", new Date().toISOString());
 
-    try {
-    const cachedCurve = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
-    if (cachedCurve && typeof cachedCurve === "object") {
-      powerCurve = cachedCurve;
-    }
-  } catch {
-    // Ignore
-  }
-
-  renderAll();
+    renderAll();
     fetchWeather();
 
     const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setStatus(`Synced ${nowStr}`);
-
-    if (forceAi) {
-      generateDailyBrief(true);
-      generatePostRideDebrief(true);
-    } else {
-      generateDailyBrief(false);
-      generatePostRideDebrief(false);
-    }
+    generateDailyBrief(forceAi);
   } catch (err) {
     showError(err.message || "Sync failed");
     setStatus("Sync error");
@@ -470,12 +271,6 @@ function hydrateCachedData() {
     if (out) out.textContent = savedBrief;
   }
 
-  const savedDebrief = localStorage.getItem("icu_cached_debrief");
-  if (savedDebrief) {
-    const dOut = document.getElementById("postRideDebriefBody");
-    if (dOut) dOut.textContent = savedDebrief;
-  }
-
   renderAll();
 }
 
@@ -486,15 +281,13 @@ function renderAll() {
   renderOverviewKpis();
   renderOverviewSnapshots();
   renderYourZonesCard();
+  renderNutritionCard();
   drawTrendChart();
   drawDailyLoadChart();
-  renderPlanAndFuel();
+  renderMallorcaRoutes();
   renderWorkoutBuilderState();
   renderUpcomingWorkouts();
   renderRidesTab();
-  if (typeof drawPdcChart === "function" && powerCurve) {
-    drawPdcChart(powerCurve);
-  }
 }
 
 function renderOverviewKpis() {
@@ -502,9 +295,6 @@ function renderOverviewKpis() {
   const ctl = latest.ctl != null ? Math.round(latest.ctl) : null;
   const atl = latest.atl != null ? Math.round(latest.atl) : null;
   const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
-
-  document.getElementById("ctlVal").textContent = ctl ?? "--";
-  document.getElementById("atlVal").textContent = atl ?? "--";
 
   const tsbEl = document.getElementById("tsbVal");
   const tsbTag = document.getElementById("tsbTag");
@@ -528,10 +318,14 @@ function renderOverviewKpis() {
     tsbTag.textContent = "--";
   }
 
-  const sleepSeries = cachedWellness.map(w => w.sleepSecs ? w.sleepSecs / 3600 : null);
-  const hrvSeries = cachedWellness.map(w => w.hrv ?? null);
-  const rhrSeries = cachedWellness.map(w => w.restingHR ?? null);
-  const weightSeries = cachedWellness.map(w => w.weight ?? null);
+  const ftp = getEffectiveFtp();
+  const wt = getLatestWeight();
+  document.getElementById("ftpKpiVal").textContent = `${ftp}W`;
+  document.getElementById("ftpWkgTag").textContent = `${(ftp / wt).toFixed(2)} W/kg`;
+
+  const lastW = [...cachedWellness].reverse().find(w => w.weight > 0);
+  document.getElementById("weightVal").textContent = lastW ? `${Number(lastW.weight).toFixed(1)}` : "--";
+  document.getElementById("weightTag").textContent = lastW ? `${Math.max(0, lastW.weight - TARGET_WEIGHT).toFixed(1)} kg to ${TARGET_WEIGHT}` : `Target ${TARGET_WEIGHT} kg`;
 
   const lastSleep = [...cachedWellness].reverse().find(w => w.sleepSecs > 0);
   document.getElementById("sleepVal").textContent = lastSleep ? fmtSleep(lastSleep.sleepSecs) : "--";
@@ -540,17 +334,8 @@ function renderOverviewKpis() {
   const lastHrv = [...cachedWellness].reverse().find(w => w.hrv > 0);
   document.getElementById("hrvVal").textContent = lastHrv ? Math.round(lastHrv.hrv) : "--";
 
-  const lastRhr = [...cachedWellness].reverse().find(w => w.restingHR > 0);
-  document.getElementById("rhrVal").textContent = lastRhr ? Math.round(lastRhr.restingHR) : "--";
-
-  const lastW = [...cachedWellness].reverse().find(w => w.weight > 0);
-  document.getElementById("weightVal").textContent = lastW ? Number(lastW.weight).toFixed(1) : "--";
-  document.getElementById("weightTag").textContent = lastW ? `Target ${TARGET_WEIGHT} kg` : "kg";
-
-  drawSparkline("spSleep", sleepSeries, "#60a5fa");
-  drawSparkline("spHrv", hrvSeries, "#22c55e");
-  drawSparkline("spRhr", rhrSeries, "#f472b6");
-  drawSparkline("spWeight", weightSeries, "#f59e0b");
+  drawSparkline("spSleep", cachedWellness.map(w => w.sleepSecs ? w.sleepSecs / 3600 : null), "#60a5fa");
+  drawSparkline("spHrv", cachedWellness.map(w => w.hrv ?? null), "#22c55e");
 }
 
 function drawSparkline(canvasId, values, color) {
@@ -560,7 +345,7 @@ function drawSparkline(canvasId, values, color) {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(80, rect.width || 140);
-  const h = Math.max(24, rect.height || 28);
+  const h = Math.max(22, rect.height || 26);
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   const ctx = canvas.getContext("2d");
@@ -590,34 +375,33 @@ function renderOverviewSnapshots() {
 
   const ftp = getEffectiveFtp();
   const wt = getLatestWeight();
-  const wkg = (ftp / wt).toFixed(2);
   const target4mW = Math.round(wt * TARGET_4M_WKG);
   const lastRide = cachedRides[0];
 
   host.innerHTML = `
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <div class="kpi-label">Mallorca Climbing Benchmark</div>
-        <span class="sub" style="color:var(--accent); font-weight:700;">${wkg} W/kg FTP</span>
+        <div class="kpi-label">Mallorca Climbing Target</div>
+        <span class="sub" style="color:var(--accent); font-weight:700;">5.0 W/kg 4-Min Goal</span>
       </div>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-          <div class="sub">${get42dEstimatedFtp() ? "42d eFTP" : "Current FTP"}</div>
-          <div style="font-size:15px; font-weight:800;">${ftp} W</div>
-        </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-          <div class="sub">4m Target (${TARGET_4M_WKG})</div>
+          <div class="sub">4m @ ${wt.toFixed(1)}kg</div>
           <div style="font-size:15px; font-weight:800; color:var(--green);">${target4mW} W</div>
         </div>
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-          <div class="sub">Weight Gap</div>
-          <div style="font-size:15px; font-weight:800; color:var(--amber);">${(wt - TARGET_WEIGHT).toFixed(1)} kg</div>
+          <div class="sub">4m @ 78.0kg</div>
+          <div style="font-size:15px; font-weight:800; color:var(--accent);">390 W</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+          <div class="sub">VO2 Zone</div>
+          <div style="font-size:15px; font-weight:800;">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W</div>
         </div>
       </div>
     </div>
 
     ${lastRide ? `
-      <div class="card" style="cursor:pointer;" onclick="goToPage(5)">
+      <div class="card" style="cursor:pointer;" onclick="goToPage(3)">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
           <div class="kpi-label">Latest Ride</div>
           <span class="sub">${escapeHtml((lastRide.start_date_local || "").slice(0, 10))}</span>
@@ -631,6 +415,111 @@ function renderOverviewSnapshots() {
         </div>
       </div>
     ` : ""}
+  `;
+}
+
+// ============================================================
+// YOUR ZONES & NUTRITION CARDS
+// ============================================================
+function getPowerZoneDefs(ftp) {
+  const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+  const z1Max = Math.round(safeFtp * 0.55);
+  const z2Min = z1Max + 1;
+  const z2Max = Math.round(safeFtp * 0.75);
+  const z3Min = z2Max + 1;
+  const z3Max = Math.round(safeFtp * 0.90);
+  const z4Min = z3Max + 1;
+  const z4Max = Math.round(safeFtp * 1.05);
+  const z5Min = z4Max + 1;
+  const z5Max = Math.round(safeFtp * 1.20);
+  const z6Min = z5Max + 1;
+
+  return [
+    { key: "Z1", name: "Recovery", color: "#94a3b8", range: `under ${z2Min} W` },
+    { key: "Z2", name: "Endurance", color: "#38bdf8", range: `${z2Min}–${z2Max} W` },
+    { key: "Z3", name: "Tempo", color: "#22c55e", range: `${z3Min}–${z3Max} W` },
+    { key: "Z4", name: "Threshold", color: "#f59e0b", range: `${z4Min}–${z4Max} W` },
+    { key: "Z5", name: "VO2", color: "#ef4444", range: `${z5Min}–${z5Max} W` },
+    { key: "Z6", name: "Anaerobic", color: "#a78bfa", range: `${z6Min}+ W` }
+  ];
+}
+
+function getActiveSessionZones() {
+  const { todayEvents, isRestScheduled } = getTodayScheduledContext();
+  const readiness = evaluateReadinessFlags();
+  if (isRestScheduled || readiness.fatigueFlag) return new Set(["Z1"]);
+  const combinedText = todayEvents.map(e => `${e.name || ""} ${e.description || ""}`).join(" ");
+  if (/vo2|4-?min|repeat|interval|climb/i.test(combinedText) || !todayEvents.length) return new Set(["Z1", "Z5"]);
+  return new Set(["Z1", "Z2"]);
+}
+
+function renderYourZonesCard() {
+  const host = document.getElementById("overviewSnapshotCards");
+  if (!host) return;
+
+  let card = document.getElementById("yourZonesCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "yourZonesCard";
+    card.className = "card";
+    host.appendChild(card);
+  }
+
+  const ftp = getEffectiveFtp();
+  const defs = getPowerZoneDefs(ftp);
+  const activeZones = getActiveSessionZones();
+
+  const rowsHtml = defs.map((z, idx) => {
+    const inSession = activeZones.has(z.key);
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; ${idx < defs.length - 1 ? "border-bottom:1px solid var(--border);" : ""} ${inSession ? "background:rgba(56,189,248,0.08);" : ""}">
+        <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+          <span style="width:3px; height:18px; border-radius:2px; background:${z.color}; flex-shrink:0;"></span>
+          <span style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;">${escapeHtml(z.key)} · ${escapeHtml(z.name)}</span>
+          ${inSession ? `<span style="font-size:10px; font-weight:800; letter-spacing:0.04em; padding:2px 6px; border-radius:5px; background:rgba(56,189,248,0.18); color:var(--accent); white-space:nowrap;">TODAY</span>` : ""}
+        </div>
+        <span class="sub" style="color:var(--text); font-weight:600; white-space:nowrap;">${escapeHtml(z.range)}</span>
+      </div>
+    `;
+  }).join("");
+
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="kpi-label">Power Zones · FTP ${ftp} W</div>
+      <span class="sub" style="color:var(--accent); font-weight:700;">Live Targets</span>
+    </div>
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
+      ${rowsHtml}
+    </div>
+  `;
+}
+
+function renderNutritionCard() {
+  const nCard = document.getElementById("nutritionPlanCard");
+  if (!nCard) return;
+  const wt = getLatestWeight();
+  const restProtein = Math.round(wt * 1.8);
+  const kgToGo = Math.max(0, +(wt - TARGET_WEIGHT).toFixed(1));
+
+  nCard.innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="kpi-label">78 kg Cut &amp; Fueling Guardrails</div>
+        <span class="sub" style="color:var(--amber); font-weight:700;">${kgToGo.toFixed(1)} kg to go</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:9px;">
+          <div class="sub">Daily Protein Floor</div>
+          <div style="font-size:16px; font-weight:800; color:var(--green);">${restProtein} g/day</div>
+          <div class="sub">1.8 g/kg to protect power</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:9px;">
+          <div class="sub">On-Bike Carbs (&gt;75m)</div>
+          <div style="font-size:16px; font-weight:800; color:var(--accent);">60–80 g/hr</div>
+          <div class="sub">Fuel climbs; deficit off-bike</div>
+        </div>
+      </div>
+    </div>
   `;
 }
 
@@ -668,17 +557,15 @@ async function fetchWeather() {
         </div>
       </div>
     `;
-  } catch {
-    // Non-critical
-  }
+  } catch {}
 }
 
 // ============================================================
-// TRENDS CHARTS (14-DAY TELEMETRY & DAILY LOAD)
+// TRENDS CHARTS & MALLORCA BENCHMARK ROUTES
 // ============================================================
 function setChartMode(mode) {
   chartMode = mode;
-  ["Load", "Sleep", "Hrv", "Rhr", "Weight"].forEach(m => {
+  ["Load", "Weight", "Hrv"].forEach(m => {
     const btn = document.getElementById("tab" + m);
     if (btn) btn.classList.toggle("active", m.toLowerCase() === mode);
   });
@@ -711,24 +598,16 @@ function drawTrendChart() {
   let seriesList = [];
   if (chartMode === "load") {
     seriesList = [
-      { label: "CTL", color: "#38bdf8", data: cachedWellness.map(d => d.ctl ?? null) },
-      { label: "ATL", color: "#a78bfa", data: cachedWellness.map(d => d.atl ?? null) }
-    ];
-  } else if (chartMode === "sleep") {
-    seriesList = [
-      { label: "Sleep (h)", color: "#60a5fa", data: cachedWellness.map(d => d.sleepSecs ? +(d.sleepSecs / 3600).toFixed(2) : null) }
-    ];
-  } else if (chartMode === "hrv") {
-    seriesList = [
-      { label: "HRV (ms)", color: "#22c55e", data: cachedWellness.map(d => d.hrv ?? null) }
-    ];
-  } else if (chartMode === "rhr") {
-    seriesList = [
-      { label: "RHR (bpm)", color: "#f472b6", data: cachedWellness.map(d => d.restingHR ?? null) }
+      { label: "Fitness (CTL)", color: "#38bdf8", data: cachedWellness.map(d => d.ctl ?? null) },
+      { label: "Fatigue (ATL)", color: "#a78bfa", data: cachedWellness.map(d => d.atl ?? null) }
     ];
   } else if (chartMode === "weight") {
     seriesList = [
       { label: "Weight (kg)", color: "#f59e0b", data: cachedWellness.map(d => d.weight ?? null) }
+    ];
+  } else if (chartMode === "hrv") {
+    seriesList = [
+      { label: "HRV (ms)", color: "#22c55e", data: cachedWellness.map(d => d.hrv ?? null) }
     ];
   }
 
@@ -764,7 +643,7 @@ function drawTrendChart() {
     ctx.moveTo(padL, y);
     ctx.lineTo(w - padR, y);
     ctx.stroke();
-    ctx.fillText(val.toFixed(chartMode === "weight" || chartMode === "sleep" ? 1 : 0), 4, y + 4);
+    ctx.fillText(val.toFixed(chartMode === "weight" ? 1 : 0), 4, y + 4);
   }
 
   const n = cachedWellness.length;
@@ -777,12 +656,8 @@ function drawTrendChart() {
       if (v == null || isNaN(v)) return;
       const x = padL + (idx / Math.max(1, n - 1)) * plotW;
       const y = padT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
-      if (!started) {
-        ctx.moveTo(x, y);
-        started = true;
-      } else {
-        ctx.lineTo(x, y);
-      }
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
     });
     ctx.stroke();
 
@@ -805,15 +680,12 @@ function drawTrendChart() {
     ctx.fillText((cachedWellness[idx].id || "").slice(5), Math.max(padL, x - 14), h - 6);
   });
 
-  if (legend) {
-    legend.innerHTML = seriesList.map(s => `<span><i class="dot" style="background:${s.color};"></i>${s.label}</span>`).join("");
-  }
+  if (legend) legend.innerHTML = seriesList.map(s => `<span><i class="dot" style="background:${s.color};"></i>${s.label}</span>`).join("");
   if (readout) {
-    const latestSummary = seriesList.map(s => {
+    readout.textContent = seriesList.map(s => {
       const last = [...s.data].reverse().find(v => v != null);
       return last != null ? `${s.label.split(" ")[0]}: ${last}` : null;
     }).filter(Boolean).join(" • ");
-    readout.textContent = latestSummary;
   }
 }
 
@@ -876,119 +748,38 @@ function drawDailyLoadChart() {
   });
 }
 
-// ============================================================
-// PLAN & FUEL (MALLORCA & NUTRITION)
-// ============================================================
-function renderPlanAndFuel() {
+function renderMallorcaRoutes() {
   const mCard = document.getElementById("mallorcaPlanCard");
-  const nCard = document.getElementById("nutritionPlanCard");
-  const wt = getLatestWeight();
+  if (!mCard) return;
 
-  if (mCard) {
-    const routes = [
-      {
-        title: "Day 1 • Coll de Femenia &amp; Lluc",
-        meta: "78 km • 1,450 m • Steady Z2/Z3 tempo pacing",
-        gpx: "https://connect.garmin.com/",
-        strava: "https://www.strava.com/maps",
-        komoot: "https://www.komoot.com/plan"
-      },
-      {
-        title: "Day 2 • Sa Calobra (Coll dels Reis)",
-        meta: "105 km • 2,350 m • 9.4 km @ 7.1% — hold Sweet Spot, save match for final 3 km",
-        gpx: "https://connect.garmin.com/",
-        strava: "https://www.strava.com/maps",
-        komoot: "https://www.komoot.com/plan"
-      },
-      {
-        title: "Day 3 • Cap de Formentor",
-        meta: "64 km • 1,100 m • Punchy 4-min VO2 rollers &amp; coastal recovery",
-        gpx: "https://connect.garmin.com/",
-        strava: "https://www.strava.com/maps",
-        komoot: "https://www.komoot.com/plan"
-      },
-      {
-        title: "Day 4 • Puig Major via Sóller",
-        meta: "118 km • 2,400 m • 14 km sustained climb — 65–80 g carbs/hr",
-        gpx: "https://connect.garmin.com/",
-        strava: "https://www.strava.com/maps",
-        komoot: "https://www.komoot.com/plan"
-      },
-      {
-        title: "Day 5 • Serra d'Artà &amp; Betlem",
-        meta: "88 km • 1,280 m • Rolling climbs &amp; endurance finish around the bay",
-        gpx: "https://connect.garmin.com/",
-        strava: "https://www.strava.com/maps",
-        komoot: "https://www.komoot.com/plan"
-      }
-    ];
+  const routes = [
+    { title: "Day 1 • Coll de Femenia & Lluc", meta: "78 km • 1,450 m • Steady Z2/Z3 tempo pacing" },
+    { title: "Day 2 • Sa Calobra (Coll dels Reis)", meta: "105 km • 2,350 m • 9.4 km @ 7.1% — Sweet Spot, save match for final 3 km" },
+    { title: "Day 3 • Cap de Formentor", meta: "64 km • 1,100 m • Punchy 4-min VO2 rollers & coastal recovery" },
+    { title: "Day 4 • Puig Major via Sóller", meta: "118 km • 2,400 m • 14 km sustained climb — 65–80 g carbs/hr" },
+    { title: "Day 5 • Serra d'Artà & Betlem", meta: "88 km • 1,280 m • Rolling climbs & endurance finish around the bay" }
+  ];
 
-    const pillsHtml = routes.map((r, idx) => `
-      <div class="climb-pill" style="${idx === routes.length - 1 ? "margin-bottom:0;" : ""}">
-        <strong>${r.title}</strong>
-        <div class="sub">${r.meta}</div>
-        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px; font-size:12px; font-weight:700;">
-          <a href="${r.gpx}" target="_blank" rel="noopener" style="color:var(--accent); text-decoration:none;">GPX</a>
-          <a href="${r.strava}" target="_blank" rel="noopener" style="color:var(--amber); text-decoration:none;">Strava</a>
-          <a href="${r.komoot}" target="_blank" rel="noopener" style="color:var(--green); text-decoration:none;">Komoot</a>
-        </div>
+  mCard.innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div class="kpi-label">Mallorca Camp Routes</div>
+        <span class="sub" style="color:var(--accent); font-weight:700;">Port d'Alcúdia</span>
       </div>
-    `).join("");
-
-    mCard.innerHTML = `
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div class="kpi-label">Mallorca Climbing Camp Routes</div>
-          <span class="sub" style="color:var(--accent); font-weight:700;">Port d'Alcúdia</span>
+      ${routes.map((r, idx) => `
+        <div class="climb-pill" style="${idx === routes.length - 1 ? "margin-bottom:0;" : ""}">
+          <strong>${escapeHtml(r.title)}</strong>
+          <div class="sub">${escapeHtml(r.meta)}</div>
         </div>
-        ${pillsHtml}
-      </div>
-    `;
-  }
-
-  if (nCard) {
-    const restProtein = Math.round(wt * 1.8);
-    const rideCarbsHr = "60–80 g/hr";
-    const kgToGo = Math.max(0, +(wt - TARGET_WEIGHT).toFixed(1));
-    nCard.innerHTML = `
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div class="kpi-label">78 kg Diet &amp; Ride Fueling Plan</div>
-          <span class="sub" style="color:var(--amber); font-weight:700;">${wt.toFixed(1)} → ${TARGET_WEIGHT.toFixed(1)} kg (${kgToGo.toFixed(1)} kg to go)</span>
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
-          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:9px;">
-            <div class="sub">Daily Protein Target</div>
-            <div style="font-size:16px; font-weight:800; color:var(--green);">${restProtein} g/day</div>
-            <div class="sub">~1.8 g/kg to hold climbing wattage</div>
-          </div>
-          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:9px;">
-            <div class="sub">On-Bike Fueling (&gt;75m)</div>
-            <div style="font-size:16px; font-weight:800; color:var(--accent);">${rideCarbsHr}</div>
-            <div class="sub">Fuel hard/long rides; modest deficit off-bike</div>
-          </div>
-        </div>
-        <div class="climb-pill" style="margin-bottom:0;">
-          <strong>78 kg Cut &amp; Fueling Rules</strong>
-          <div class="sub" style="margin-top:4px; line-height:1.45;">
-            • Aim for ~0.3–0.5 kg/week so 4-min climbing power isn't sacrificed.<br/>
-            • Front-load carbs around key climbs/intervals; keep evening snacks light and protein-led.<br/>
-            • Hydrate steadily on rides and match extra carbs to high-TSS climbing days.
-          </div>
-        </div>
-      </div>
-    `;
-  }
+      `).join("")}
+    </div>
+  `;
 }
 
 // ============================================================
-// GEMINI AI COACH & CLIMB PACING
+// GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
 // ============================================================
-const GEMINI_MODELS = [
-  "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-2.5-flash-lite"
-];
+const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];
 
 async function callGemini(promptText) {
   const { geminiKey } = getCreds();
@@ -1000,9 +791,7 @@ async function callGemini(promptText) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: promptText }] }]
-      })
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
     });
 
     if (res.ok) {
@@ -1012,9 +801,7 @@ async function callGemini(promptText) {
 
     const errTxt = await res.text().catch(() => "");
     lastErr = new Error(`Gemini (${res.status} on ${model}): ${errTxt.slice(0, 140) || res.statusText}`);
-    if (res.status !== 404) {
-      throw lastErr;
-    }
+    if (res.status !== 404) throw lastErr;
   }
 
   throw lastErr || new Error("No supported Gemini model available.");
@@ -1026,23 +813,21 @@ function buildAthleteSnapshot() {
   const wt = getLatestWeight();
   const recentRidesSummary = cachedRides.slice(0, 5).map(r =>
     `${(r.start_date_local || "").slice(0, 10)}: ${r.name} (${fmtDur(r.moving_time)}, ${Math.round((r.distance || 0) / 1000)}km, ${Math.round(r.total_elevation_gain || 0)}m, NP ${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W, Load ${Math.round(r.icu_training_load || 0)})`
-  ).join("\n");
+  ).join("
+");
 
   return `Athlete Profile & Telemetry:
-- Name/Coach Persona: Ana coaching a 51yo road cyclist (FTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 4-min climbing power & Mallorca climbing trip).
-- Today Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
-- Manual Feel Check-In: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"} • Latest Feedback: ${feedbackEntries[0] ? `${feedbackEntries[0].rating}${feedbackEntries[0].note ? " - " + feedbackEntries[0].note : ""}` : "None"}.
-- Recent Rides:\n${recentRidesSummary || "None"}`;
+- Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
+- Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
+- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.
+- Recent Rides:
+${recentRidesSummary || "None"}`;
 }
 
 function getTodayScheduledContext() {
   const todayStr = isoDate(0);
-  const todayEvents = (cachedUpcoming || []).filter(e =>
-    String(e.start_date_local || "").startsWith(todayStr)
-  );
-  const isRestScheduled = todayEvents.some(e =>
-    /rest|recovery\s*day|off/i.test(`${e.name || ""} ${e.description || ""}`)
-  );
+  const todayEvents = (cachedUpcoming || []).filter(e => String(e.start_date_local || "").startsWith(todayStr));
+  const isRestScheduled = todayEvents.some(e => /rest|recovery\s*day|off/i.test(`${e.name || ""} ${e.description || ""}`));
   return { todayStr, todayEvents, isRestScheduled };
 }
 
@@ -1053,41 +838,21 @@ function evaluateReadinessFlags() {
   const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
   const sleepHours = latest.sleepSecs ? +(latest.sleepSecs / 3600).toFixed(1) : null;
   const hrv = latest.hrv != null ? Number(latest.hrv) : null;
-  const rhr = latest.restingHR != null ? Number(latest.restingHR) : null;
 
-  const hrvVals = cachedWellness
-    .map(w => w.hrv)
-    .filter(v => typeof v === "number" && !isNaN(v) && v > 0);
-  const avgHrv = hrvVals.length
-    ? hrvVals.reduce((a, b) => a + b, 0) / hrvVals.length
-    : null;
-
-  const rhrVals = cachedWellness
-    .map(w => w.restingHR)
-    .filter(v => typeof v === "number" && !isNaN(v) && v > 0);
-  const minRhr = rhrVals.length ? Math.min(...rhrVals) : null;
+  const hrvVals = cachedWellness.map(w => w.hrv).filter(v => typeof v === "number" && !isNaN(v) && v > 0);
+  const avgHrv = hrvVals.length ? hrvVals.reduce((a, b) => a + b, 0) / hrvVals.length : null;
 
   const reasons = [];
   if (restOverrideToday) reasons.push("athlete rest-day override enabled");
-  if (selectedFeelScore != null && selectedFeelScore <= 4) {
-    reasons.push(`manual feel ${selectedFeelScore}/10 (low readiness)`);
-  }
-  if (tsb != null && tsb <= -22) reasons.push(`TSB ${tsb} (deep fatigue)`);
-  if (sleepHours != null && sleepHours < 6.5) reasons.push(`sleep ${sleepHours}h (<6.5h)`);
-  if (hrv != null && avgHrv != null && hrv < avgHrv * 0.85) {
-    reasons.push(`HRV ${Math.round(hrv)}ms vs ~${Math.round(avgHrv)}ms baseline`);
-  }
-  if (rhr != null && minRhr != null && rhr >= minRhr + 6) {
-    reasons.push(`RHR ${Math.round(rhr)}bpm (+${Math.round(rhr - minRhr)}bpm above 14d low)`);
-  }
+  if (selectedFeelScore != null && selectedFeelScore <= 4) reasons.push(`manual feel ${selectedFeelScore}/10`);
+  if (tsb != null && tsb <= -22) reasons.push(`TSB ${tsb}`);
+  if (sleepHours != null && sleepHours < 6.5) reasons.push(`sleep ${sleepHours}h`);
+  if (hrv != null && avgHrv != null && hrv < avgHrv * 0.85) reasons.push(`HRV ${Math.round(hrv)}ms vs ~${Math.round(avgHrv)}ms`);
 
   return {
     tsb,
     sleepHours,
     hrv,
-    avgHrv,
-    rhr,
-    minRhr,
     fatigueFlag: restOverrideToday || (selectedFeelScore != null && selectedFeelScore <= 4) || reasons.length >= 2 || (tsb != null && tsb <= -28),
     reasons
   };
@@ -1100,55 +865,39 @@ async function generateDailyBrief(force = false) {
 
   const { todayStr, todayEvents, isRestScheduled } = getTodayScheduledContext();
   const readiness = evaluateReadinessFlags();
-  const todayKey = "icu_brief_date";
-  const cacheSigKey = "icu_brief_sig";
   const currentSig = `${todayStr}|rest=${isRestScheduled}|ovr=${restOverrideToday}|feel=${selectedFeelScore ?? ""}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}`;
 
-  if (
-    !force &&
-    localStorage.getItem(todayKey) === todayStr &&
-    localStorage.getItem(cacheSigKey) === currentSig &&
-    localStorage.getItem("icu_cached_brief")
-  ) {
+  if (!force && localStorage.getItem("icu_brief_date") === todayStr && localStorage.getItem("icu_brief_sig") === currentSig && localStorage.getItem("icu_cached_brief")) {
     out.textContent = localStorage.getItem("icu_cached_brief");
     return;
   }
 
-  out.textContent = "Ana is checking your schedule, recovery flags, and training load...";
+  out.textContent = "Ana is checking your readiness and training load...";
   try {
-    const eventSummary = todayEvents.length
-      ? todayEvents.map(e => `${e.name || "Event"} (${e.type || "WORKOUT"})`).join(", ")
-      : "None explicitly listed on calendar";
-
+    const eventSummary = todayEvents.length ? todayEvents.map(e => e.name).join(", ") : "None listed";
     const guardInstruction = isRestScheduled || readiness.fatigueFlag
-      ? `SCHEDULE & RECOVERY GUARDRAIL:
-- Today's scheduled calendar items: ${eventSummary} (Rest/recovery scheduled: ${isRestScheduled ? "YES" : "NO"}).
-- Fatigue/recovery flags detected: ${readiness.fatigueFlag ? "YES (" + readiness.reasons.join("; ") + ")" : "NO"}.
-- Because a rest day is scheduled or recovery flags are elevated, DO NOT prescribe 4-minute climbing repeats or high-intensity intervals today. Prioritize recovery/rest or very easy spin if appropriate, and clearly explain why.`
-      : `SCHEDULE & RECOVERY CHECK:
-- Today's scheduled calendar items: ${eventSummary}.
-- Fatigue/recovery flags detected: NO (${readiness.reasons.join("; ") || "readiness looks clear"}).
-- You may recommend quality climbing work if appropriate alongside today's schedule.`;
+      ? `GUARDRAIL: Rest is scheduled or recovery flags are elevated (${readiness.reasons.join("; ") || "rest day"}). Do NOT prescribe 4-min VO2 repeats today—recommend rest or an easy recovery spin.`
+      : `READINESS: Clear (${readiness.reasons.join("; ") || "metrics green"}).`;
 
     const prompt = `${buildAthleteSnapshot()}
-
+Today Scheduled: ${eventSummary}
 ${guardInstruction}
 
-Write a concise, practical daily coaching brief (max 140 words) as Ana: check today's scheduled event and readiness/fatigue flags first, recommend today's training focus consistently, and give one actionable climbing/fueling tip.`;
+Write a crisp daily brief (max 120 words) as Ana: state today's call, note any latest ride impact, and give one 78 kg fueling/climbing cue.`;
     const reply = await callGemini(prompt);
     out.textContent = reply;
     localStorage.setItem("icu_cached_brief", reply);
-    localStorage.setItem(todayKey, todayStr);
-    localStorage.setItem(cacheSigKey, currentSig);
+    localStorage.setItem("icu_brief_date", todayStr);
+    localStorage.setItem("icu_brief_sig", currentSig);
   } catch (err) {
     out.textContent = `Could not generate brief: ${err.message}`;
   }
 }
 
-async function runGemini() {
+async function runGemini(overridePrompt = null) {
   const input = document.getElementById("customQuestion");
   const btn = document.getElementById("askCoachBtn");
-  const q = input?.value.trim();
+  const q = (overridePrompt ?? input?.value ?? "").trim();
   if (!q) return;
 
   const isSkipOrEasyHome = /skip|skipping|not doing|don't want|do not want|ride home|riding home|easy ride|recovery spin|spin home/i.test(q);
@@ -1161,14 +910,19 @@ async function runGemini() {
 
   coachChatHistory.push({ role: "You", text: q });
   renderCoachChat();
-  input.value = "";
+  if (!overridePrompt && input) input.value = "";
   if (btn) btn.disabled = true;
 
   try {
     const modeNote = isSkipOrEasyHome
-      ? "\nIMPORTANT ATHLETE PREFERENCE: The athlete is skipping today's structured workout and just wants an easy ride / spin home. Do NOT prescribe intervals, VO2 repeats, Sweet Spot efforts, or a structured workout today—keep guidance focused on an easy ride home, recovery, and light fueling."
+      ? "
+ATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
       : "";
-    const prompt = `${buildAthleteSnapshot()}${modeNote}\n\nAthlete question: ${q}\n\nRespond directly as Ana, an insightful road cycling coach. Keep it focused and actionable.`;
+    const prompt = `${buildAthleteSnapshot()}${modeNote}
+
+Athlete question: ${q}
+
+Respond directly as Ana, a sharp road cycling coach. Keep it concise and actionable.`;
     const reply = await callGemini(prompt);
     coachChatHistory.push({ role: "Ana", text: reply });
   } catch (err) {
@@ -1177,6 +931,14 @@ async function runGemini() {
     if (btn) btn.disabled = false;
     renderCoachChat();
   }
+}
+
+function askAnaAboutLatestRide() {
+  const latest = cachedRides[0];
+  goToPage(2);
+  switchCoachTab("brief");
+  if (!latest) return;
+  runGemini(`Review my latest ride "${latest.name}" (${fmtDur(latest.moving_time)}, ${Math.round((latest.distance || 0) / 1000)} km, ${Math.round(latest.total_elevation_gain || 0)} m, NP ${Math.round(latest.icu_weighted_avg_watts || latest.average_watts || 0)}W, Load ${Math.round(latest.icu_training_load || 0)}) and tell me how to recover.`);
 }
 
 function renderCoachChat() {
@@ -1191,9 +953,6 @@ function renderCoachChat() {
   }
 
   thread.style.display = "flex";
-  thread.style.flexDirection = "column";
-  thread.style.maxHeight = "none";
-  thread.style.overflowY = "visible";
   if (clearBtn) clearBtn.style.display = "inline-block";
 
   thread.innerHTML = coachChatHistory.map((m, idx) => `
@@ -1205,7 +964,6 @@ function renderCoachChat() {
       <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
     </div>
   `).join("");
-  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
 }
 
 function clearCoachChat() {
@@ -1216,10 +974,14 @@ function clearCoachChat() {
 function switchCoachTab(tab) {
   activeCoachTab = tab;
   document.getElementById("coachTabBrief")?.classList.toggle("active", tab === "brief");
+  document.getElementById("coachTabWorkout")?.classList.toggle("active", tab === "workout");
   document.getElementById("coachTabClimb")?.classList.toggle("active", tab === "climb");
+
   const bView = document.getElementById("briefView");
+  const wView = document.getElementById("workoutView");
   const cView = document.getElementById("climbView");
-  if (bView) bView.style.display = tab === "brief" ? "flex" : "none";
+  if (bView) bView.style.display = tab === "brief" ? "block" : "none";
+  if (wView) wView.style.display = tab === "workout" ? "block" : "none";
   if (cView) cView.style.display = tab === "climb" ? "block" : "none";
   if (tab === "climb") syncClimbSimDefaults();
 }
@@ -1227,13 +989,15 @@ function switchCoachTab(tab) {
 function refreshActiveCoach() {
   if (activeCoachTab === "brief") {
     generateDailyBrief(true);
+  } else if (activeCoachTab === "workout") {
+    generateWorkout();
   } else if (selectedClimbRideId) {
-    analyzeRideClimb(selectedClimbRideId, true);
+    analyzeRideClimb(selectedClimbRideId);
   }
 }
 
 // ============================================================
-// WORKOUTS BUILDER & PUSH TO INTERVALS.ICU
+// WORKOUT BUILDER & PUSH TO INTERVALS.ICU
 // ============================================================
 function renderWorkoutBuilderState() {
   const ftp = getEffectiveFtp();
@@ -1241,21 +1005,16 @@ function renderWorkoutBuilderState() {
   if (badge) badge.textContent = `FTP ${ftp}W`;
 
   const dateInput = document.getElementById("workoutDate");
-  if (dateInput && !dateInput.value) {
-    dateInput.value = isoDate(1);
-  }
+  if (dateInput && !dateInput.value) dateInput.value = isoDate(1);
 
-  const latest = cachedWellness[cachedWellness.length - 1] || {};
-  const tsb = (latest.ctl != null && latest.atl != null) ? Math.round(latest.ctl - latest.atl) : 0;
   const body = document.getElementById("workoutReadinessBody");
   if (body) {
     body.innerHTML = `
       <div class="sub" style="color:var(--text);">
-        Z2 Endurance: <strong>${Math.round(ftp * 0.62)}–${Math.round(ftp * 0.75)}W</strong> •
+        Z2: <strong>${Math.round(ftp * 0.62)}–${Math.round(ftp * 0.75)}W</strong> •
         Sweet Spot: <strong>${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W</strong> •
         4m VO2: <strong>${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)}W</strong>
       </div>
-      <div class="sub" style="margin-top:4px;">Current Form (TSB): <strong>${tsb > 0 ? "+" + tsb : tsb}</strong></div>
     `;
   }
 }
@@ -1282,19 +1041,33 @@ async function generateWorkout() {
 
   const { geminiKey } = getCreds();
   if (!geminiKey) {
-    stepsEl.value = `Warmup\n- 12m ramp 50%-70% ${ftp}w\n\nMain Set 4x\n- 4m 115% ${ftp}w\n- 4m 55% ${ftp}w\n\nCooldown\n- 10m 50% ${ftp}w`;
+    stepsEl.value = `Warmup
+- 12m ramp 50%-70% ${ftp}w
+
+Main Set 4x
+- 4m 115% ${ftp}w
+- 4m 55% ${ftp}w
+
+Cooldown
+- 10m 50% ${ftp}w`;
     return;
   }
 
   try {
-    const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W.
-Goal: ${goal}
-Target total duration: ~${mins} minutes.
-Output ONLY valid Intervals.icu workout builder lines using % or W (e.g. "- 10m 60%" or "- 4m 115%") grouped under Warmup, Main Set, Cooldown. No markdown code fences or extra commentary.`;
+    const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W. Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % or W grouped under Warmup, Main Set, Cooldown. No markdown code fences.`;
     const steps = await callGemini(prompt);
-    stepsEl.value = steps.replace(/```[a-z]*\n?/gi, "").trim();
-  } catch (err) {
-    stepsEl.value = `Warmup\n- 12m ramp 50%-70%\n\nMain Set 4x\n- 4m 115%\n- 4m 55%\n\nCooldown\n- 10m 50%`;
+    stepsEl.value = steps.replace(/```[a-z]*
+?/gi, "").trim();
+  } catch {
+    stepsEl.value = `Warmup
+- 12m ramp 50%-70%
+
+Main Set 4x
+- 4m 115%
+- 4m 55%
+
+Cooldown
+- 10m 50%`;
   }
 }
 
@@ -1343,7 +1116,7 @@ function renderUpcomingWorkouts() {
 
   if (badge) badge.textContent = `${cachedUpcoming.length} planned`;
   if (!cachedUpcoming.length) {
-    list.textContent = "No upcoming workouts scheduled on Intervals.icu.";
+    list.textContent = "No upcoming workouts scheduled.";
     return;
   }
 
@@ -1359,7 +1132,7 @@ function renderUpcomingWorkouts() {
 }
 
 // ============================================================
-// RIDES, POST-RIDE DEBRIEF & CLIMB STREAM INSPECTION
+// RIDES & POWER ZONE DISTRIBUTION
 // ============================================================
 function renderRidesTab() {
   const cutoff = isoDate(-7);
@@ -1394,17 +1167,14 @@ function renderRidesTab() {
   const meta = document.getElementById("postRideMeta");
   if (meta) {
     meta.textContent = latest
-      ? `${latest.name} (${(latest.start_date_local || "").slice(0, 10)}) • ${fmtDur(latest.moving_time)} • NP ${Math.round(latest.icu_weighted_avg_watts || latest.average_watts || 0)}W`
+      ? `${latest.name} (${(latest.start_date_local || "").slice(0, 10)}) • ${fmtDur(latest.moving_time)} • NP ${Math.round(latest.icu_weighted_avg_watts || latest.average_watts || 0)}W • Load ${Math.round(latest.icu_training_load || 0)}`
       : "No recent ride found.";
   }
 
-  if (latest) {
-    renderLastRidePowerZones(latest, false);
-  }
+  if (latest) renderLastRidePowerZones(latest);
 
   const list = document.getElementById("ridesList");
   if (!list) return;
-
   if (!cachedRides.length) {
     list.textContent = "No rides recorded in the last 14 days.";
     return;
@@ -1420,7 +1190,7 @@ function renderRidesTab() {
             ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} •
             ${Math.round((r.distance || 0) / 1000)} km • ${Math.round(r.total_elevation_gain || 0)} m
           </div>
-          ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber);">View on Strava</a>` : ""}
+          ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber);">Strava</a>` : ""}
         </div>
         <div style="text-align:right;">
           <div style="font-weight:800; color:var(--accent);">${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W</div>
@@ -1455,7 +1225,7 @@ function renderLastRidePowerZones(ride) {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(260, rect.width || 340);
-  const h = 150;
+  const h = 145;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   const ctx = canvas.getContext("2d");
@@ -1476,39 +1246,9 @@ function renderLastRidePowerZones(ride) {
   });
 }
 
-async function generatePostRideDebrief(force = false) {
-  const body = document.getElementById("postRideDebriefBody");
-  const { geminiKey } = getCreds();
-  const latest = cachedRides[0];
-  if (!body || !latest || !geminiKey) return;
-
-  const cacheId = "icu_debrief_ride_id";
-  if (!force && localStorage.getItem(cacheId) === String(latest.id) && localStorage.getItem("icu_cached_debrief")) {
-    body.textContent = localStorage.getItem("icu_cached_debrief");
-    return;
-  }
-
-  body.textContent = "Ana is analyzing your latest ride...";
-  try {
-    const prompt = `${buildAthleteSnapshot()}\n\nLatest Ride Details:
-- Title: ${latest.name}
-- Date: ${(latest.start_date_local || "").slice(0, 10)}
-- Duration: ${fmtDur(latest.moving_time)}, Distance: ${((latest.distance || 0) / 1000).toFixed(1)} km, Elevation: ${Math.round(latest.total_elevation_gain || 0)} m
-- Avg Power: ${Math.round(latest.average_watts || 0)}W, Normalized Power: ${Math.round(latest.icu_weighted_avg_watts || 0)}W, Avg HR: ${Math.round(latest.average_heartrate || 0)} bpm, Training Load: ${Math.round(latest.icu_training_load || 0)}
-
-Give a concise, insightful post-ride debrief as Ana (max 130 words): evaluate pacing/efficiency, load impact, and next recovery step.`;
-    const reply = await callGemini(prompt);
-    body.textContent = reply;
-    localStorage.setItem("icu_cached_debrief", reply);
-    localStorage.setItem(cacheId, String(latest.id));
-  } catch (err) {
-    body.textContent = `Debrief error: ${err.message}`;
-  }
-}
-
 async function analyzeRideClimb(activityId) {
   selectedClimbRideId = activityId;
-  goToPage(3);
+  goToPage(2);
   switchCoachTab("climb");
 
   const ride = cachedRides.find(r => String(r.id) === String(activityId));
@@ -1519,209 +1259,118 @@ async function analyzeRideClimb(activityId) {
   }
   if (!out) return;
 
-  out.textContent = "Ana is inspecting climb pacing and elevation profile...";
+  out.textContent = "Ana is inspecting climb pacing...";
   try {
-    const prompt = `${buildAthleteSnapshot()}\n\nAnalyze climb pacing for this ride: "${ride?.name || activityId}" (${fmtDur(ride?.moving_time)}, ${Math.round((ride?.distance || 0) / 1000)} km, ${Math.round(ride?.total_elevation_gain || 0)} m gain, NP ${Math.round(ride?.icu_weighted_avg_watts || ride?.average_watts || 0)}W, Avg HR ${Math.round(ride?.average_heartrate || 0)} bpm). Give 3 crisp bullet points on pacing discipline, cardiac drift, and how to improve 4-minute climb repeatability.`;
-    const reply = await callGemini(prompt);
-    out.textContent = reply;
+    const prompt = `${buildAthleteSnapshot()}
+
+Analyze climb pacing for "${ride?.name || activityId}" (${fmtDur(ride?.moving_time)}, ${Math.round((ride?.distance || 0) / 1000)} km, ${Math.round(ride?.total_elevation_gain || 0)} m gain, NP ${Math.round(ride?.icu_weighted_avg_watts || ride?.average_watts || 0)}W, Avg HR ${Math.round(ride?.average_heartrate || 0)} bpm). Give 3 crisp bullet points on pacing discipline and 4-minute climb repeatability.`;
+    out.textContent = await callGemini(prompt);
   } catch (err) {
     out.textContent = `Climb analysis error: ${err.message}`;
   }
 }
 
 // ============================================================
-// YOUR ZONES (POWER ZONES & ACTIVE SESSION BADGES)
+// INTERACTIVE CLIMB PACING & TIME SIMULATOR
 // ============================================================
-function getPowerZoneDefs(ftp) {
-  const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
-  const z1Max = Math.round(safeFtp * 0.55);
-  const z2Min = z1Max + 1;
-  const z2Max = Math.round(safeFtp * 0.75);
-  const z3Min = z2Max + 1;
-  const z3Max = Math.round(safeFtp * 0.90);
-  const z4Min = z3Max + 1;
-  const z4Max = Math.round(safeFtp * 1.05);
-  const z5Min = z4Max + 1;
-  const z5Max = Math.round(safeFtp * 1.20);
-  const z6Min = z5Max + 1;
-
-  return [
-    { key: "Z1", name: "Recovery", color: "#94a3b8", range: `under ${z2Min} W` },
-    { key: "Z2", name: "Endurance", color: "#38bdf8", range: `${z2Min}–${z2Max} W` },
-    { key: "Z3", name: "Tempo", color: "#22c55e", range: `${z3Min}–${z3Max} W` },
-    { key: "Z4", name: "Threshold", color: "#f59e0b", range: `${z4Min}–${z4Max} W` },
-    { key: "Z5", name: "VO2", color: "#ef4444", range: `${z5Min}–${z5Max} W` },
-    { key: "Z6", name: "Anaerobic", color: "#a78bfa", range: `${z6Min}+ W` }
-  ];
-}
-
-function getActiveSessionZones() {
-  const { todayEvents, isRestScheduled } = getTodayScheduledContext();
-  const readiness = evaluateReadinessFlags();
-  if (isRestScheduled || readiness.fatigueFlag) {
-    return new Set(["Z1"]);
-  }
-  const combinedText = todayEvents.map(e => `${e.name || ""} ${e.description || ""}`).join(" ");
-  if (/vo2|4-?min|repeat|interval|climb/i.test(combinedText) || !todayEvents.length) {
-    return new Set(["Z1", "Z5"]);
-  }
-  return new Set(["Z1", "Z2"]);
-}
-
-function ensureYourZonesCard() {
-  const host = document.getElementById("overviewSnapshotCards");
-  if (!host) return null;
-
-  let card = document.getElementById("yourZonesCard");
-  if (!card) {
-    card = document.createElement("div");
-    card.id = "yourZonesCard";
-    card.className = "card";
-    host.appendChild(card);
-  }
-  return card;
-}
-
-function renderYourZonesCard() {
-  const card = ensureYourZonesCard();
-  if (!card) return;
-
+function syncClimbSimDefaults() {
+  const wt = getLatestWeight();
   const ftp = getEffectiveFtp();
-  const defs = getPowerZoneDefs(ftp);
-  const activeZones = getActiveSessionZones();
+  const wInput = document.getElementById("simRiderWeightKg");
+  const pInput = document.getElementById("simClimbWatts");
+  if (wInput && !wInput.dataset.touched) wInput.value = (wt + 8.0).toFixed(1);
+  if (pInput && !pInput.dataset.touched) pInput.value = Math.round(ftp * 1.05);
+  runClimbSimulation();
+}
 
-  const rowsHtml = defs.map((z, idx) => {
-    const inSession = activeZones.has(z.key);
-    return `
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px; ${idx < defs.length - 1 ? "border-bottom:1px solid var(--border);" : ""} ${inSession ? "background:rgba(56,189,248,0.08);" : ""}">
-        <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-          <span style="width:3px; height:20px; border-radius:2px; background:${z.color}; flex-shrink:0;"></span>
-          <span style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;">${escapeHtml(z.key)} · ${escapeHtml(z.name)}</span>
-          ${inSession ? `<span style="font-size:10px; font-weight:800; letter-spacing:0.04em; padding:2px 6px; border-radius:5px; background:rgba(56,189,248,0.18); color:var(--accent); white-space:nowrap;">THIS SESSION</span>` : ""}
-        </div>
-        <span class="sub" style="color:var(--text); font-weight:600; white-space:nowrap;">${escapeHtml(z.range)}</span>
-      </div>
-    `;
-  }).join("");
+function runClimbSimulation() {
+  const resBox = document.getElementById("climbSimResults");
+  if (!resBox) return;
 
-  card.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <div class="kpi-label">Your Zones · Power · FTP ${ftp} W</div>
-      <span class="sub" style="color:var(--accent); font-weight:700;">Live Targets</span>
+  const distKm = Math.max(0.2, Number(document.getElementById("simClimbDistKm")?.value) || 5.0);
+  const gradePct = Math.max(0, Number(document.getElementById("simClimbGradePct")?.value) || 7.5);
+  const watts = Math.max(80, Number(document.getElementById("simClimbWatts")?.value) || 300);
+  const totalMass = Math.max(45, Number(document.getElementById("simRiderWeightKg")?.value) || 90);
+
+  const distM = distKm * 1000;
+  const slope = gradePct / 100;
+  const elevGain = Math.round(distM * slope);
+  const angle = Math.atan(slope);
+  const fGrav = totalMass * 9.80665 * Math.sin(angle);
+  const fRoll = totalMass * 9.80665 * 0.0045 * Math.cos(angle);
+  const fAeroK = 0.5 * 1.225 * 0.36;
+  const pWheelTarget = watts * 0.975;
+
+  let v = 3.5;
+  for (let i = 0; i < 30; i++) {
+    const fTotal = fGrav + fRoll + fAeroK * v * v;
+    const pNow = v * fTotal;
+    const dpDv = fTotal + 2 * fAeroK * v * v;
+    if (Math.abs(dpDv) < 1e-6) break;
+    v = Math.max(0.5, v - (pNow - pWheelTarget) / dpDv);
+  }
+
+  const speedKmh = v * 3.6;
+  const timeSecs = distM / v;
+  const mins = Math.floor(timeSecs / 60);
+  const secs = Math.round(timeSecs % 60);
+  const wkg = (watts / Math.max(30, getLatestWeight())).toFixed(2);
+
+  resBox.innerHTML = `
+    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="sub">Climb Time</div>
+      <div style="font-size:15px; font-weight:800; color:var(--accent);">${mins}m ${String(secs).padStart(2, "0")}s</div>
     </div>
-    <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
-      ${rowsHtml}
+    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="sub">Speed / Gain</div>
+      <div style="font-size:15px; font-weight:800; color:var(--text);">${speedKmh.toFixed(1)} km/h</div>
+      <div class="sub">${elevGain} m</div>
+    </div>
+    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="sub">Power / Mass</div>
+      <div style="font-size:15px; font-weight:800; color:var(--green);">${wkg} W/kg</div>
+      <div class="sub">${watts} W</div>
     </div>
   `;
 }
 
 // ============================================================
-// QUICK FEEL (1-10) & FEEDBACK WIDGET
+// MANUAL FEEL (1-10) & REST OVERRIDE
 // ============================================================
 let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
 let restOverrideToday = localStorage.getItem("icu_rest_override_date") === isoDate(0) && localStorage.getItem("icu_rest_override_val") === "1";
-let selectedFeedbackRating = localStorage.getItem("icu_last_feedback_rating") || "";
-let feedbackEntries = [];
-
-try {
-  feedbackEntries = JSON.parse(localStorage.getItem("icu_feedback_entries") || "[]");
-  if (!Array.isArray(feedbackEntries)) feedbackEntries = [];
-} catch {
-  feedbackEntries = [];
-}
 
 function getFeelLabel(score) {
   if (!score) return "Tap 1–10";
-  if (score <= 2) return `${score} — Wiped out / heavy legs`;
+  if (score <= 2) return `${score} — Wiped out`;
   if (score <= 4) return `${score} — Tired / flat`;
-  if (score <= 6) return `${score} — Steady / manageable`;
-  if (score <= 8) return `${score} — Good / capable`;
-  return `${score} — Fresh / ready to rip`;
-}
-
-function ensureFeedbackCard() {
-  const briefView = document.getElementById("briefView");
-  if (!briefView) return null;
-
-  let card = document.getElementById("quickFeedbackCard");
-  if (!card) {
-    card = document.createElement("div");
-    card.id = "quickFeedbackCard";
-    card.className = "card";
-    card.style.marginTop = "10px";
-    card.style.background = "#0f172a";
-    card.style.border = "1px solid var(--border)";
-    card.style.borderRadius = "12px";
-    card.style.padding = "12px";
-
-    const topStack = document.getElementById("briefTopStack");
-    if (topStack && topStack.parentNode === briefView) {
-      topStack.insertAdjacentElement("afterend", card);
-    } else {
-      const promptRow = briefView.querySelector(":scope > div:last-child");
-      if (promptRow) {
-        briefView.insertBefore(card, promptRow);
-      } else {
-        briefView.appendChild(card);
-      }
-    }
-  }
-  return card;
+  if (score <= 6) return `${score} — Steady`;
+  if (score <= 8) return `${score} — Good`;
+  return `${score} — Fresh`;
 }
 
 function renderFeedbackWidget() {
-  const card = ensureFeedbackCard();
+  const card = document.getElementById("quickFeedbackCard");
   if (!card) return;
-
-  const latest = feedbackEntries[0] || null;
-  const ratingOptions = ["Spot on", "Too hard", "Too easy", "Off target"];
 
   const pillsHtml = Array.from({ length: 10 }, (_, idx) => {
     const n = idx + 1;
     const active = selectedFeelScore === n;
-    return `<button type="button" class="secondary" onclick="setFeelScore(${n})" style="padding:6px 0; font-size:12px; font-weight:800; border-radius:8px; ${active ? "background:var(--accent); color:#071324; border-color:var(--accent);" : ""}">${n}</button>`;
-  }).join("");
-
-  const ratingsHtml = ratingOptions.map(opt => {
-    const active = selectedFeedbackRating === opt;
-    return `<button type="button" class="secondary" onclick="selectFeedbackRating('${escapeHtml(opt)}')" style="padding:6px 10px; font-size:12px; font-weight:700; border-radius:8px; ${active ? "background:var(--accent); color:#071324; border-color:var(--accent);" : ""}">${escapeHtml(opt)}</button>`;
+    return `<button type="button" class="secondary" onclick="setFeelScore(${n})" style="padding:5px 0; font-size:12px; font-weight:800; border-radius:7px; ${active ? "background:var(--accent); color:#071324; border-color:var(--accent);" : ""}">${n}</button>`;
   }).join("");
 
   card.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-      <div class="kpi-label" style="color:var(--accent);">How You Feel &amp; Quick Feedback</div>
-      <span id="feelStatusBadge" class="sub" style="color:var(--text); font-weight:700;">${escapeHtml(getFeelLabel(selectedFeelScore))}</span>
+      <div class="kpi-label" style="color:var(--accent);">Today's Readiness Feel</div>
+      <span class="sub" style="color:var(--text); font-weight:700;">${escapeHtml(getFeelLabel(selectedFeelScore))}</span>
     </div>
-
-    <div style="display:grid; grid-template-columns:repeat(10,1fr); gap:5px; margin-bottom:10px;">
+    <div style="display:grid; grid-template-columns:repeat(10,1fr); gap:4px; margin-bottom:9px;">
       ${pillsHtml}
     </div>
-
-    <label style="display:flex; align-items:center; gap:10px; font-size:12px; color:var(--text); margin-bottom:10px; cursor:pointer; width:100%;">
-      <input id="restOverrideCheckbox" type="checkbox" ${restOverrideToday ? "checked" : ""} onchange="toggleRestOverrideToday(this.checked)" style="width:18px; height:18px; flex:0 0 18px; margin:0; accent-color:var(--accent);" />
-      <span style="flex:1; min-width:0; line-height:1.35;">Still need a rest day today? (overrides green numbers in brief)</span>
+    <label style="display:flex; align-items:center; gap:9px; font-size:12px; color:var(--text); margin:0; cursor:pointer;">
+      <input type="checkbox" ${restOverrideToday ? "checked" : ""} onchange="toggleRestOverrideToday(this.checked)" style="width:17px; height:17px; flex:0 0 17px; margin:0; accent-color:var(--accent);" />
+      <span>Rest day override today (overrides green readiness numbers)</span>
     </label>
-
-    <div class="kpi-label" style="margin-bottom:6px;">Quick Feedback on Guidance</div>
-    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-      ${ratingsHtml}
-    </div>
-
-    <div style="display:flex; gap:8px; align-items:center;">
-      <input id="quickFeedbackNote" type="text" placeholder="Optional note (e.g., legs felt heavy after yesterday)..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:#111827; color:var(--text); font-size:13px;" />
-      <button type="button" onclick="saveQuickFeedback()" style="padding:8px 12px; font-size:12px; font-weight:700; border-radius:8px;">Save Feedback</button>
-    </div>
-
-    <div id="feedbackSavedMsg" class="sub" style="margin-top:6px; color:var(--green); display:none;"></div>
-
-    <div id="recentFeedbackBox" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-size:12px; color:var(--muted);">
-      ${latest
-        ? `<div style="color:var(--text); font-weight:700;">Recent Logged Entry (${escapeHtml(latest.date)})</div>
-           <div>Feel: <strong>${latest.feel ? latest.feel + "/10" : "--"}</strong> • Rating: <strong>${escapeHtml(latest.rating || "--")}</strong>${latest.restOverride ? " • <strong>Rest override ON</strong>" : ""}</div>
-           ${latest.note ? `<div style="margin-top:2px;">Note: "${escapeHtml(latest.note)}"</div>` : ""}`
-        : `No feedback logged yet.`
-      }
-    </div>
   `;
 }
 
@@ -1730,6 +1379,7 @@ function setFeelScore(score) {
   localStorage.setItem("icu_manual_feel_10", String(score));
   localStorage.setItem("icu_manual_feel_date", isoDate(0));
   renderFeedbackWidget();
+  renderYourZonesCard();
   generateDailyBrief(true);
 }
 
@@ -1738,113 +1388,19 @@ function toggleRestOverrideToday(checked) {
   localStorage.setItem("icu_rest_override_date", isoDate(0));
   localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
   renderFeedbackWidget();
+  renderYourZonesCard();
   generateDailyBrief(true);
 }
 
-function selectFeedbackRating(rating) {
-  selectedFeedbackRating = selectedFeedbackRating === rating ? "" : rating;
-  localStorage.setItem("icu_last_feedback_rating", selectedFeedbackRating);
-  renderFeedbackWidget();
-}
-
-function saveQuickFeedback() {
-  const noteInput = document.getElementById("quickFeedbackNote");
-  const note = noteInput ? noteInput.value.trim() : "";
-  const entry = {
-    date: isoDate(0),
-    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    feel: selectedFeelScore,
-    rating: selectedFeedbackRating || "Logged",
-    restOverride: restOverrideToday,
-    note
-  };
-
-  feedbackEntries = [entry, ...feedbackEntries].slice(0, 20);
-  localStorage.setItem("icu_feedback_entries", JSON.stringify(feedbackEntries));
-  if (noteInput) noteInput.value = "";
-
-  renderFeedbackWidget();
-  const msg = document.getElementById("feedbackSavedMsg");
-  if (msg) {
-    msg.style.display = "block";
-    msg.textContent = `Saved feedback (${entry.rating}${entry.feel ? ", feel " + entry.feel + "/10" : ""}).`;
-  }
-}
-
-
-
 // ============================================================
-// PAGE NAVIGATION & WELCOME FALLBACKS
-// ============================================================
-if (typeof window.currentPageIdx !== "number") {
-  window.currentPageIdx = 0;
-}
-
-if (typeof window.goToPage !== "function") {
-  window.goToPage = function goToPage(idx, instant = false) {
-    const clamped = Math.max(0, Math.min(5, Number(idx) || 0));
-    const changed = clamped !== window.currentPageIdx;
-    window.currentPageIdx = clamped;
-
-    const track = document.getElementById("pagesTrack");
-    if (track) {
-      if (instant) track.classList.add("dragging");
-      track.style.transform = `translate3d(-${clamped * 100}%, 0, 0)`;
-      if (instant) {
-        track.offsetHeight;
-        track.classList.remove("dragging");
-      }
-    }
-
-    for (let i = 0; i < 6; i++) {
-      document.getElementById("page" + i)?.classList.toggle("active", i === clamped);
-      document.getElementById("navBtn" + i)?.classList.toggle("active", i === clamped);
-    }
-
-    if (changed) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-    if (clamped === 1) {
-      requestAnimationFrame(() => {
-        if (typeof drawTrendChart === "function") drawTrendChart();
-        if (typeof drawDailyLoadChart === "function") drawDailyLoadChart();
-      });
-    }
-    if (clamped === 5 && Array.isArray(cachedRides) && cachedRides[0] && typeof renderLastRidePowerZones === "function") {
-      requestAnimationFrame(() => renderLastRidePowerZones(cachedRides[0], false));
-    }
-  };
-}
-
-if (typeof window.enterCoachApp !== "function") {
-  window.enterCoachApp = function enterCoachApp(targetPage = null) {
-    dismissAnaWelcome();
-    const splash = document.getElementById("anaSplash");
-    if (splash) {
-      splash.classList.add("hidden");
-      setTimeout(() => {
-        splash.style.display = "none";
-      }, 260);
-    }
-    if (typeof targetPage === "number" && typeof window.goToPage === "function") {
-      window.goToPage(targetPage);
-    }
-  };
-}
-
-
-// ============================================================
-// ANA SPOKEN WELCOME ("Welcome back Simon")
+// TEXT-TO-SPEECH (ANA VOICE)
 // ============================================================
 let anaWelcomeSpokenThisLoad = false;
-
 let anaSpeechActiveTarget = null;
 
 function stopAnaSpeech() {
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {}
+    try { window.speechSynthesis.cancel(); } catch {}
   }
   anaSpeechActiveTarget = null;
   updateSpeechButtonsUI();
@@ -1852,20 +1408,11 @@ function stopAnaSpeech() {
 
 function updateSpeechButtonsUI() {
   const coachBtn = document.getElementById("speakCoachBtn");
-  if (coachBtn) {
-    coachBtn.textContent = anaSpeechActiveTarget === "coach" ? "Stop" : "Listen";
-  }
-  const debriefBtn = document.getElementById("speakDebriefBtn");
-  if (debriefBtn) {
-    debriefBtn.textContent = anaSpeechActiveTarget === "debrief" ? "Stop" : "Listen";
-  }
+  if (coachBtn) coachBtn.textContent = anaSpeechActiveTarget === "coach" ? "Stop" : "Listen";
 }
 
 function cleanSpeechText(raw) {
-  return String(raw || "")
-    .replace(/[*#_`>•-]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return String(raw || "").replace(/[*#_`>•-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function speakAnaPhrase(text, opts = {}) {
@@ -1874,14 +1421,13 @@ function speakAnaPhrase(text, opts = {}) {
 
   try {
     const synth = window.speechSynthesis;
-    if (opts.cancelFirst !== false) {
-      synth.cancel();
-    }
+    if (synth.paused && typeof synth.resume === "function") synth.resume();
+    if (opts.cancelFirst !== false) synth.cancel();
 
     const utter = new SpeechSynthesisUtterance(phrase);
-    utter.rate = opts.rate || 1.0;
+    utter.rate = opts.rate || 0.99;
     utter.pitch = opts.pitch || 1.02;
-    utter.volume = opts.volume ?? 1.0;
+    utter.volume = 1.0;
 
     const voices = synth.getVoices ? synth.getVoices() : [];
     const preferred =
@@ -1924,16 +1470,7 @@ function toggleSpeakCoach() {
     activeCoachTab === "climb"
       ? document.getElementById("climbOutput")?.textContent
       : (lastAnaMsg ? lastAnaMsg.text : document.getElementById("coachOutput")?.textContent);
-  speakAnaPhrase(textToRead, { target: "coach", rate: 0.99 });
-}
-
-function toggleSpeakDebrief() {
-  if (anaSpeechActiveTarget === "debrief") {
-    stopAnaSpeech();
-    return;
-  }
-  const textToRead = document.getElementById("postRideDebriefBody")?.textContent;
-  speakAnaPhrase(textToRead, { target: "debrief", rate: 0.99 });
+  speakAnaPhrase(textToRead, { target: "coach" });
 }
 
 function speakChatReply(idx) {
@@ -1943,222 +1480,35 @@ function speakChatReply(idx) {
     stopAnaSpeech();
     return;
   }
-  speakAnaPhrase(item.text, { target: `chat_${idx}`, rate: 0.99 });
+  speakAnaPhrase(item.text, { target: `chat_${idx}` });
 }
 
 function speakAnaWelcomeBack(force = false) {
   if (!force && anaWelcomeSpokenThisLoad) return false;
-  const spoken = speakAnaPhrase("Welcome back Simon", { cancelFirst: true, rate: 0.98, pitch: 1.02 });
-  if (spoken) {
-    anaWelcomeSpokenThisLoad = true;
-  }
+  const spoken = speakAnaPhrase("Welcome back Simon", { cancelFirst: true });
+  if (spoken) anaWelcomeSpokenThisLoad = true;
   return spoken;
 }
 
 function armAutoWelcomeSpeech() {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-
-  // Attempt immediately (works if browser/session already permits speech)
   if (!speakAnaWelcomeBack(false)) {
-    // Mobile browsers typically require a user gesture before audio/speechSynthesis can play
-    const unlockAndSpeak = () => {
+    const unlock = () => {
       speakAnaWelcomeBack(false);
-      document.removeEventListener("pointerdown", unlockAndSpeak, true);
-      document.removeEventListener("touchstart", unlockAndSpeak, true);
-      document.removeEventListener("keydown", unlockAndSpeak, true);
+      document.removeEventListener("pointerdown", unlock, true);
+      document.removeEventListener("touchstart", unlock, true);
+      document.removeEventListener("keydown", unlock, true);
     };
-    document.addEventListener("pointerdown", unlockAndSpeak, true);
-    document.addEventListener("touchstart", unlockAndSpeak, true);
-    document.addEventListener("keydown", unlockAndSpeak, true);
+    document.addEventListener("pointerdown", unlock, true);
+    document.addEventListener("touchstart", unlock, true);
+    document.addEventListener("keydown", unlock, true);
   }
-
-  if (window.speechSynthesis.onvoiceschanged !== undefined) {
-    const prevHandler = window.speechSynthesis.onvoiceschanged;
-    window.speechSynthesis.onvoiceschanged = function (ev) {
-      if (typeof prevHandler === "function") prevHandler.call(this, ev);
-      if (!anaWelcomeSpokenThisLoad) {
-        speakAnaWelcomeBack(false);
-      }
-    };
-  }
-}
-
-
-// ============================================================
-// SPEECH DIAGNOSTICS & FALLBACK
-// ============================================================
-let anaSpeechLastError = "";
-let anaSpeechVoicesCount = 0;
-
-function getSpeechDiagnostics() {
-  const hasSynth = typeof window !== "undefined" && "speechSynthesis" in window;
-  const voices = hasSynth && window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-  anaSpeechVoicesCount = voices.length;
-  const gbVoice = voices.find(v => /en-GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang)) || null;
-  return {
-    hasSynth,
-    voicesCount: voices.length,
-    selectedVoice: gbVoice ? `${gbVoice.name} (${gbVoice.lang})` : "none/default",
-    paused: hasSynth ? Boolean(window.speechSynthesis.paused) : false,
-    speaking: hasSynth ? Boolean(window.speechSynthesis.speaking) : false,
-    lastError: anaSpeechLastError
-  };
-}
-
-function testAnaVoiceNow() {
-  anaSpeechLastError = "";
-  const diag = getSpeechDiagnostics();
-  if (!diag.hasSynth) {
-    anaSpeechLastError = "speechSynthesis not supported in this browser/WebView";
-    updateSpeechDiagUI("Speech API unavailable in this browser.");
-    return;
-  }
-
-  try {
-    if (window.speechSynthesis.paused && typeof window.speechSynthesis.resume === "function") {
-      window.speechSynthesis.resume();
-    }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance("Welcome back Simon");
-    utter.rate = 0.98;
-    utter.pitch = 1.02;
-    utter.volume = 1.0;
-
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    const preferred =
-      voices.find(v => /en-GB/i.test(v.lang) && /female|kate|serena|sonia|libby|google uk english female/i.test(v.name)) ||
-      voices.find(v => /en-GB/i.test(v.lang)) ||
-      voices.find(v => /^en[-_]/i.test(v.lang)) ||
-      null;
-    if (preferred) utter.voice = preferred;
-
-    utter.onstart = () => {
-      updateSpeechDiagUI(`Speaking via ${preferred ? preferred.name : "system voice"}...`);
-    };
-    utter.onend = () => {
-      updateSpeechDiagUI(`Finished test (${voices.length} voices available).`);
-    };
-    utter.onerror = (ev) => {
-      anaSpeechLastError = ev?.error || "unknown synthesis error";
-      updateSpeechDiagUI(`Speech error: ${anaSpeechLastError} (${voices.length} voices).`);
-    };
-
-    window.speechSynthesis.speak(utter);
-    setTimeout(() => {
-      const latest = getSpeechDiagnostics();
-      if (!latest.speaking && !anaSpeechLastError) {
-        updateSpeechDiagUI(`Queued (${latest.voicesCount} voices, voice: ${latest.selectedVoice}). If silent, check device media volume, mute switch, or TTS engine.`);
-      }
-    }, 350);
-  } catch (err) {
-    anaSpeechLastError = err.message || String(err);
-    updateSpeechDiagUI(`Exception: ${anaSpeechLastError}`);
-  }
-}
-
-function updateSpeechDiagUI(msg) {
-  let box = document.getElementById("anaSpeechDiagBox");
-  if (!box) {
-    const coachCard = document.querySelector("#page3 > .card");
-    if (coachCard) {
-      box = document.createElement("div");
-      box.id = "anaSpeechDiagBox";
-      box.className = "sub";
-      box.style.marginTop = "8px";
-      box.style.padding = "8px 10px";
-      box.style.borderRadius = "8px";
-      box.style.background = "#0f172a";
-      box.style.border = "1px solid var(--border)";
-      box.style.color = "var(--muted)";
-      coachCard.appendChild(box);
-    }
-  }
-  if (box) {
-    const d = getSpeechDiagnostics();
-    box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>${escapeHtml(msg)}</span><button type="button" class="secondary" style="padding:4px 8px; font-size:11px;" onclick="testAnaVoiceNow()">Test Voice</button></div><div style="margin-top:3px; font-size:11px;">Voices: ${d.voicesCount} • Selected: ${escapeHtml(d.selectedVoice)} • Paused: ${d.paused}</div>`;
-  }
-}
-
-
-// ============================================================
-// INTERACTIVE CLIMB PACING & TIME SIMULATOR
-// ============================================================
-function syncClimbSimDefaults() {
-  const wt = getLatestWeight();
-  const ftp = getEffectiveFtp();
-  const wInput = document.getElementById("simRiderWeightKg");
-  const pInput = document.getElementById("simClimbWatts");
-  if (wInput && !wInput.dataset.touched) {
-    wInput.value = (wt + 8.0).toFixed(1);
-  }
-  if (pInput && !pInput.dataset.touched) {
-    pInput.value = Math.round(ftp * 1.05);
-  }
-  runClimbSimulation();
-}
-
-function runClimbSimulation() {
-  const resBox = document.getElementById("climbSimResults");
-  if (!resBox) return;
-
-  const distKm = Math.max(0.2, Number(document.getElementById("simClimbDistKm")?.value) || 5.0);
-  const gradePct = Math.max(0, Number(document.getElementById("simClimbGradePct")?.value) || 7.5);
-  const watts = Math.max(80, Number(document.getElementById("simClimbWatts")?.value) || 300);
-  const totalMass = Math.max(45, Number(document.getElementById("simRiderWeightKg")?.value) || 90);
-
-  const distM = distKm * 1000;
-  const slope = gradePct / 100;
-  const elevGain = Math.round(distM * slope);
-  const g = 9.80665;
-  const crr = 0.0045;
-  const cda = 0.36;
-  const rho = 1.225;
-
-  // Solve v (m/s) for P_wheel = v * (m*g*sin(atan(s)) + m*g*crr*cos(atan(s)) + 0.5*rho*cda*v^2)
-  const angle = Math.atan(slope);
-  const fGrav = totalMass * g * Math.sin(angle);
-  const fRoll = totalMass * g * crr * Math.cos(angle);
-  const fAeroK = 0.5 * rho * cda;
-  const pWheelTarget = watts * 0.975;
-
-  let v = 3.5;
-  for (let i = 0; i < 30; i++) {
-    const fTotal = fGrav + fRoll + fAeroK * v * v;
-    const pNow = v * fTotal;
-    const dpDv = fTotal + 2 * fAeroK * v * v;
-    if (Math.abs(dpDv) < 1e-6) break;
-    v = Math.max(0.5, v - (pNow - pWheelTarget) / dpDv);
-  }
-
-  const speedKmh = v * 3.6;
-  const timeSecs = distM / v;
-  const mins = Math.floor(timeSecs / 60);
-  const secs = Math.round(timeSecs % 60);
-  const wkg = (watts / Math.max(30, getLatestWeight())).toFixed(2);
-
-  resBox.innerHTML = `
-    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
-      <div class="sub">Climb Time</div>
-      <div style="font-size:15px; font-weight:800; color:var(--accent);">${mins}m ${String(secs).padStart(2, "0")}s</div>
-    </div>
-    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
-      <div class="sub">Speed / Gain</div>
-      <div style="font-size:15px; font-weight:800; color:var(--text);">${speedKmh.toFixed(1)} km/h</div>
-      <div class="sub">${elevGain} m</div>
-    </div>
-    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
-      <div class="sub">Power / Mass</div>
-      <div style="font-size:15px; font-weight:800; color:var(--green);">${wkg} W/kg</div>
-      <div class="sub">${watts} W</div>
-    </div>
-  `;
 }
 
 // ============================================================
 // BOOTSTRAP
 // ============================================================
 function initApp() {
-  applyFullScreenCoachLayout();
   renderFeedbackWidget();
 
   const { athleteId, icuKey, geminiKey } = getCreds();
@@ -2170,12 +1520,7 @@ function initApp() {
   if (gEl) gEl.value = geminiKey;
 
   hydrateCachedData();
-  renderAnaWelcome();
   armAutoWelcomeSpeech();
-  setTimeout(() => {
-    const d = getSpeechDiagnostics();
-    updateSpeechDiagUI(d.hasSynth ? "Ready to speak (tap Listen or Test Voice)." : "Browser speechSynthesis not available.");
-  }, 400);
 
   if (icuKey) {
     syncAll(false);
