@@ -1221,6 +1221,7 @@ function switchCoachTab(tab) {
   const cView = document.getElementById("climbView");
   if (bView) bView.style.display = tab === "brief" ? "flex" : "none";
   if (cView) cView.style.display = tab === "climb" ? "block" : "none";
+  if (tab === "climb") syncClimbSimDefaults();
 }
 
 function refreshActiveCoach() {
@@ -2076,6 +2077,81 @@ function updateSpeechDiagUI(msg) {
     const d = getSpeechDiagnostics();
     box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;"><span>${escapeHtml(msg)}</span><button type="button" class="secondary" style="padding:4px 8px; font-size:11px;" onclick="testAnaVoiceNow()">Test Voice</button></div><div style="margin-top:3px; font-size:11px;">Voices: ${d.voicesCount} • Selected: ${escapeHtml(d.selectedVoice)} • Paused: ${d.paused}</div>`;
   }
+}
+
+
+// ============================================================
+// INTERACTIVE CLIMB PACING & TIME SIMULATOR
+// ============================================================
+function syncClimbSimDefaults() {
+  const wt = getLatestWeight();
+  const ftp = getEffectiveFtp();
+  const wInput = document.getElementById("simRiderWeightKg");
+  const pInput = document.getElementById("simClimbWatts");
+  if (wInput && !wInput.dataset.touched) {
+    wInput.value = (wt + 8.0).toFixed(1);
+  }
+  if (pInput && !pInput.dataset.touched) {
+    pInput.value = Math.round(ftp * 1.05);
+  }
+  runClimbSimulation();
+}
+
+function runClimbSimulation() {
+  const resBox = document.getElementById("climbSimResults");
+  if (!resBox) return;
+
+  const distKm = Math.max(0.2, Number(document.getElementById("simClimbDistKm")?.value) || 5.0);
+  const gradePct = Math.max(0, Number(document.getElementById("simClimbGradePct")?.value) || 7.5);
+  const watts = Math.max(80, Number(document.getElementById("simClimbWatts")?.value) || 300);
+  const totalMass = Math.max(45, Number(document.getElementById("simRiderWeightKg")?.value) || 90);
+
+  const distM = distKm * 1000;
+  const slope = gradePct / 100;
+  const elevGain = Math.round(distM * slope);
+  const g = 9.80665;
+  const crr = 0.0045;
+  const cda = 0.36;
+  const rho = 1.225;
+
+  // Solve v (m/s) for P_wheel = v * (m*g*sin(atan(s)) + m*g*crr*cos(atan(s)) + 0.5*rho*cda*v^2)
+  const angle = Math.atan(slope);
+  const fGrav = totalMass * g * Math.sin(angle);
+  const fRoll = totalMass * g * crr * Math.cos(angle);
+  const fAeroK = 0.5 * rho * cda;
+  const pWheelTarget = watts * 0.975;
+
+  let v = 3.5;
+  for (let i = 0; i < 30; i++) {
+    const fTotal = fGrav + fRoll + fAeroK * v * v;
+    const pNow = v * fTotal;
+    const dpDv = fTotal + 2 * fAeroK * v * v;
+    if (Math.abs(dpDv) < 1e-6) break;
+    v = Math.max(0.5, v - (pNow - pWheelTarget) / dpDv);
+  }
+
+  const speedKmh = v * 3.6;
+  const timeSecs = distM / v;
+  const mins = Math.floor(timeSecs / 60);
+  const secs = Math.round(timeSecs % 60);
+  const wkg = (watts / Math.max(30, getLatestWeight())).toFixed(2);
+
+  resBox.innerHTML = `
+    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="sub">Climb Time</div>
+      <div style="font-size:15px; font-weight:800; color:var(--accent);">${mins}m ${String(secs).padStart(2, "0")}s</div>
+    </div>
+    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="sub">Speed / Gain</div>
+      <div style="font-size:15px; font-weight:800; color:var(--text);">${speedKmh.toFixed(1)} km/h</div>
+      <div class="sub">${elevGain} m</div>
+    </div>
+    <div style="background:#111827; border:1px solid var(--border); border-radius:8px; padding:8px;">
+      <div class="sub">Power / Mass</div>
+      <div style="font-size:15px; font-weight:800; color:var(--green);">${wkg} W/kg</div>
+      <div class="sub">${watts} W</div>
+    </div>
+  `;
 }
 
 // ============================================================
