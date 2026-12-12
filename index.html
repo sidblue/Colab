@@ -44,7 +44,7 @@
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     @media (max-width: 540px) { .grid-2 { grid-template-columns: 1fr; } }
-    input, textarea, select {
+    input {
       width: 100%;
       background: #0f172a;
       color: var(--text);
@@ -158,6 +158,8 @@
 
   <script>
     const STATE_KEY = "ana_offscript_simple_v1";
+    const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+
     let cachedWellness = JSON.parse(localStorage.getItem("icu_cache_wellness") || "[]");
     let cachedRides = JSON.parse(localStorage.getItem("icu_cache_rides") || "[]");
     let cachedUpcoming = JSON.parse(localStorage.getItem("icu_cache_upcoming") || "[]");
@@ -216,14 +218,21 @@
     async function callGemini(prompt) {
       const { geminiKey } = getCreds();
       if (!geminiKey) throw new Error("Add Gemini key in Keys.");
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-      });
-      if (!res.ok) throw new Error(`Gemini ${res.status}`);
-      const data = await res.json();
-      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No reply.";
+      let lastErr = null;
+      for (const model of GEMINI_MODELS) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No reply.";
+        }
+        lastErr = new Error(`Gemini ${res.status} (${model})`);
+        if (res.status !== 404) throw lastErr;
+      }
+      throw lastErr || new Error("Gemini error");
     }
 
     async function syncData() {
