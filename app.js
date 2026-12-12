@@ -761,6 +761,82 @@ function drawDailyLoadChart() {
   });
 }
 
+function renderClimbSimulator() {
+  const host = document.getElementById("climbSimCard");
+  if (!host) return;
+
+  const ridesWithClimbing = cachedRides.filter(r => (Number(r.distance) || 0) > 500 && (Number(r.total_elevation_gain) || 0) > 10);
+  if (!selectedClimbRideId && ridesWithClimbing.length) {
+    selectedClimbRideId = String(ridesWithClimbing[0].id || ridesWithClimbing[0].start_date_local || "");
+  }
+
+  const chosen = ridesWithClimbing.find(r => String(r.id || r.start_date_local || "") === String(selectedClimbRideId)) || ridesWithClimbing[0] || null;
+  const wt = getLatestWeight();
+  const ftp = getEffectiveFtp();
+  const targetW = Math.round(wt * TARGET_4M_WKG);
+
+  if (!chosen) {
+    host.innerHTML = `
+      <div class="collab-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <div class="collab-muted" style="font-size:11px; text-transform:uppercase;">Climb Simulator</div>
+          <span style="color:#38bdf8; font-size:12px; font-weight:700;">5.0 W/kg Target</span>
+        </div>
+        <div class="collab-muted" style="font-size:12px;">Sync rides with elevation data to simulate climb gradient, power, and 5.0 W/kg targets.</div>
+      </div>
+    `;
+    return;
+  }
+
+  const distKm = Math.max(0.1, (Number(chosen.distance) || 0) / 1000);
+  const elevM = Math.max(0, Number(chosen.total_elevation_gain) || 0);
+  const avgGrade = (elevM / (distKm * 1000)) * 100;
+  const rideNp = Math.round(chosen.icu_weighted_avg_watts || chosen.average_watts || ftp);
+  const rideWkg = (rideNp / Math.max(40, wt)).toFixed(2);
+  const gapTo5Wkg = Math.max(0, targetW - rideNp);
+
+  const optionsHtml = ridesWithClimbing.slice(0, 12).map(r => {
+    const rid = String(r.id || r.start_date_local || "");
+    const sel = chosen && String(chosen.id || chosen.start_date_local || "") === rid ? "selected" : "";
+    const label = `${(r.start_date_local || "").slice(0, 10)} • ${r.name || "Ride"} (${Math.round((r.total_elevation_gain || 0))}m)`;
+    return `<option value="${escapeHtml(rid)}" ${sel}>${escapeHtml(label)}</option>`;
+  }).join("");
+
+  host.innerHTML = `
+    <div class="collab-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <div class="collab-muted" style="font-size:11px; text-transform:uppercase;">Climb Simulator</div>
+        <span style="color:#38bdf8; font-size:12px; font-weight:700;">${avgGrade.toFixed(1)}% Avg Grade</span>
+      </div>
+      <label style="display:block; font-size:11px; color:#94a3b8; margin-bottom:8px;">
+        Select Ride Profile
+        <select onchange="selectClimbRide(this.value)" style="width:100%; margin-top:4px; padding:7px 8px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc; font-size:12px;">
+          ${optionsHtml}
+        </select>
+      </label>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px;">
+          <div class="collab-muted" style="font-size:11px;">Elev / Dist</div>
+          <div style="font-size:14px; font-weight:800;">${Math.round(elevM)}m / ${distKm.toFixed(1)}km</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px;">
+          <div class="collab-muted" style="font-size:11px;">Ride NP / W/kg</div>
+          <div style="font-size:14px; font-weight:800; color:#22c55e;">${rideNp}W (${rideWkg})</div>
+        </div>
+        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px;">
+          <div class="collab-muted" style="font-size:11px;">5.0 W/kg (${targetW}W)</div>
+          <div style="font-size:14px; font-weight:800; color:#38bdf8;">${gapTo5Wkg > 0 ? `+${gapTo5Wkg}W` : "At/Above"}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function selectClimbRide(rideId) {
+  selectedClimbRideId = rideId;
+  renderClimbSimulator();
+}
+
 function renderMallorcaRoutes() {
   const mCard = document.getElementById("mallorcaPlanCard");
   if (!mCard) return;
