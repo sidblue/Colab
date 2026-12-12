@@ -1,4 +1,4 @@
-/* COLAB theme stylesheet for Coach Ana (v327) */
+/* COLAB theme stylesheet for Coach Ana (v329) */
 :root {
   --bg: #070b14;
   --surface: #0f172a;
@@ -187,14 +187,16 @@ html, body {
 }
 
 .coach-splash-avatar {
-  width: min(260px, 72vw);
-  height: min(260px, 72vw);
-  border-radius: 20px;
-  object-fit: cover;
-  border: 2px solid var(--accent);
-  margin: 0 auto 14px;
+  width: min(340px, 84vw);
+  max-height: 52vh;
+  height: auto;
+  border-radius: 0;
+  object-fit: contain;
+  border: none;
+  margin: 0 auto 16px;
   display: block;
-  box-shadow: 0 12px 30px rgba(56, 189, 248, 0.22);
+  box-shadow: none;
+  background: transparent;
 }
 
 button, input, label, a {

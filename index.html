@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Coach Ana</title>
-  <link rel="stylesheet" href="./colab-theme.css?v=327" />
+  <link rel="stylesheet" href="./colab-theme.css?v=329" />
 </head>
 <body>
   <div id="coachSplash" class="coach-splash" role="dialog" aria-modal="true" aria-label="Welcome to Coach Ana">
@@ -15,7 +15,7 @@
         alt="Coach Ana"
         onerror="this.style.display='none';"
       />
-      <div class="collab-metric" style="margin-bottom:6px;">COACH ANA // v327</div>
+      <div class="collab-metric" style="margin-bottom:6px;">COACH ANA // v329</div>
       <h1 style="margin:0 0 8px; font-size:22px; font-weight:800;">Coach Ana</h1>
       <p class="collab-muted" style="margin:0 0 18px; font-size:13px; line-height:1.5;">
         Ready for today's readiness check, daily brief, trends, and Mallorca prep. Swipe horizontally between pages anytime.
@@ -135,10 +135,11 @@
       <div class="collab-card">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div>
-            <div class="collab-metric">COACH ANA // v327</div>
+            <div class="collab-metric">COACH ANA // v329</div>
             <div id="statusText" class="collab-muted" style="font-size:12px; margin-top:4px;">Ready</div>
           </div>
           <div style="display:flex; gap:8px;">
+            <button id="climbPortalJumpBtn" type="button" onclick="goToPage(3)" style="padding:6px 10px; border-radius:8px; border:1px solid #38bdf8; background:rgba(56,189,248,0.14); color:#38bdf8; font-weight:700; font-size:12px;">Climb Portal</button>
             <button id="keysBtn" type="button" onclick="toggleSettings()" style="padding:6px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Keys</button>
             <button id="syncBtn" type="button" onclick="syncAll(false)" style="padding:6px 12px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700; font-size:12px;">Sync</button>
           </div>
@@ -242,7 +243,7 @@
     </section>
   </main>
 
-  <script src="./app.js?v=327" defer></script>
+  <script src="./app.js?v=329" defer></script>
   <script>
     (function() {
       function bindCoachAnaControls() {

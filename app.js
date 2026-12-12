@@ -27,6 +27,7 @@ function goToPage(pageNum) {
     drawDailyLoadChart();
     const latest = cachedRides[0];
     if (latest) renderLastRidePowerZones(latest);
+    if (typeof renderClimbSimulator === 'function') renderClimbSimulator();
   }, 180);
 }
 
@@ -1206,6 +1207,7 @@ function renderRidesTab() {
   }
 
   if (latest) renderLastRidePowerZones(latest);
+    if (typeof renderClimbSimulator === 'function') renderClimbSimulator();
 
   const list = document.getElementById("ridesList");
   if (!list) return;
