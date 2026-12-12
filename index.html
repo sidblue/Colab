@@ -696,6 +696,13 @@
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('formentor')">Cap de Formentor (4.2km @ 6.5%)</button>
                   <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('custom')">Custom</button>
                 </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('sa_calobra')">Sa Calobra (9.4km @ 7.1%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('puig_major')">Puig Major (14.0km @ 6.2%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('femenia')">Coll de Femenia (7.6km @ 5.8%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('formentor')">Cap de Formentor (4.2km @ 6.5%)</button>
+                  <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="selectClimbPreset('custom')">Custom</button>
+                </div>
                 <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
                   <div>
                     <label for="simClimbDistKm">Distance (km)</label>
@@ -2183,6 +2190,29 @@ function selectClimbPreset(key) {
   runClimbSimulation();
 }
 
+const CLIMB_PRESETS = {
+  sa_calobra: { name: "Sa Calobra (Coll dels Reis)", distKm: 9.4, gradePct: 7.1, note: "Sustained switchbacks — hold Sweet Spot/Threshold and save a match for the final 3 km." },
+  puig_major: { name: "Puig Major (via Sóller)", distKm: 14.0, gradePct: 6.2, note: "Long steady climb — fuel 65–80 g/hr and pace evenly to avoid blowing up near the top." },
+  femenia: { name: "Coll de Femenia", distKm: 7.6, gradePct: 5.8, note: "Rhythmic climbing — great test for steady Z3/Z4 pacing and weight-to-power efficiency." },
+  formentor: { name: "Cap de Formentor (Main Climb)", distKm: 4.2, gradePct: 6.5, note: "Punchy 4-minute VO2 repeatability effort — build into your target 4-minute power." },
+  custom: { name: "Custom Climb", distKm: 5.0, gradePct: 7.5, note: "Enter your own distance and gradient below." }
+};
+
+function selectClimbPreset(key) {
+  const preset = CLIMB_PRESETS[key] || CLIMB_PRESETS.custom;
+  const dEl = document.getElementById("simClimbDistKm");
+  const gEl = document.getElementById("simClimbGradePct");
+  const sumBox = document.getElementById("climbSummaryBox");
+
+  if (dEl && key !== "custom") dEl.value = preset.distKm;
+  if (gEl && key !== "custom") gEl.value = preset.gradePct;
+
+  if (sumBox) {
+    sumBox.innerHTML = `<div class="climb-pill"><strong>${escapeHtml(preset.name)}</strong><div class="sub">${preset.distKm} km • ${preset.gradePct}% avg — ${escapeHtml(preset.note)}</div></div>`;
+  }
+  runClimbSimulation();
+}
+
 function syncClimbSimDefaults() {
   const wt = getLatestWeight();
   const ftp = getEffectiveFtp();
@@ -2303,12 +2333,28 @@ function toggleRestOverrideToday(checked) {
 }
 
 // ============================================================
-// TEXT-TO-SPEECH (ANA VOICE)
+// TEXT-TO-SPEECH (GEMINI NEURAL VOICE + BROWSER FALLBACK)
 // ============================================================
+const GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-tts"];
+const ANA_GEMINI_VOICE = "Kore";
+
 let anaWelcomeSpokenThisLoad = false;
 let anaSpeechActiveTarget = null;
+let anaAudioPlayer = null;
+let anaAudioUrl = null;
 
 function stopAnaSpeech() {
+  if (anaAudioPlayer) {
+    try {
+      anaAudioPlayer.pause();
+      anaAudioPlayer.currentTime = 0;
+    } catch {}
+    anaAudioPlayer = null;
+  }
+  if (anaAudioUrl) {
+    try { URL.revokeObjectURL(anaAudioUrl); } catch {}
+    anaAudioUrl = null;
+  }
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     try { window.speechSynthesis.cancel(); } catch {}
   }
@@ -2325,10 +2371,55 @@ function cleanSpeechText(raw) {
   return String(raw || "").replace(/[*#_`>•-]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function speakAnaPhrase(text, opts = {}) {
-  const phrase = cleanSpeechText(text);
-  if (!phrase || typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+function base64ToBlob(base64, mimeType = "audio/wav") {
+  const binStr = atob(base64);
+  const len = binStr.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
+  return new Blob([bytes], { type: mimeType });
+}
 
+async function synthesizeWithGeminiTts(phrase) {
+  const { geminiKey } = getCreds();
+  if (!geminiKey) return null;
+
+  for (const model of GEMINI_TTS_MODELS) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: phrase }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName: ANA_GEMINI_VOICE
+                }
+              }
+            }
+          }
+        })
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const audioPart = parts.find(p => p.inlineData && p.inlineData.data);
+      if (audioPart) {
+        return {
+          base64: audioPart.inlineData.data,
+          mimeType: audioPart.inlineData.mimeType || "audio/wav"
+        };
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function speakBrowserFallback(phrase, opts = {}) {
+  if (!phrase || typeof window === "undefined" || !("speechSynthesis" in window)) return false;
   try {
     const synth = window.speechSynthesis;
     if (synth.paused && typeof synth.resume === "function") synth.resume();
@@ -2341,7 +2432,8 @@ function speakAnaPhrase(text, opts = {}) {
 
     const voices = synth.getVoices ? synth.getVoices() : [];
     const preferred =
-      voices.find(v => /en-GB/i.test(v.lang) && /female|kate|serena|sonia|libby|google uk english female/i.test(v.name)) ||
+      voices.find(v => /en-GB/i.test(v.lang) && /natural|neural|female|kate|serena|sonia|libby|google uk english female/i.test(v.name)) ||
+      voices.find(v => /natural|neural|female/i.test(v.name)) ||
       voices.find(v => /en-GB/i.test(v.lang)) ||
       voices.find(v => /^en[-_]/i.test(v.lang)) ||
       null;
@@ -2368,6 +2460,51 @@ function speakAnaPhrase(text, opts = {}) {
     updateSpeechButtonsUI();
     return false;
   }
+}
+
+function speakAnaPhrase(text, opts = {}) {
+  const phrase = cleanSpeechText(text);
+  if (!phrase) return false;
+
+  if (opts.cancelFirst !== false) {
+    stopAnaSpeech();
+  }
+
+  anaSpeechActiveTarget = opts.target || null;
+  updateSpeechButtonsUI();
+
+  const { geminiKey } = getCreds();
+  if (!geminiKey) {
+    return speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+  }
+
+  synthesizeWithGeminiTts(phrase).then(audioObj => {
+    if (!audioObj || anaSpeechActiveTarget !== (opts.target || null)) {
+      if (anaSpeechActiveTarget === (opts.target || null)) {
+        speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+      }
+      return;
+    }
+
+    const blob = base64ToBlob(audioObj.base64, audioObj.mimeType);
+    anaAudioUrl = URL.createObjectURL(blob);
+    anaAudioPlayer = new Audio(anaAudioUrl);
+    anaAudioPlayer.onended = () => {
+      if (anaSpeechActiveTarget === (opts.target || null)) {
+        stopAnaSpeech();
+      }
+    };
+    anaAudioPlayer.onerror = () => {
+      speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+    };
+    anaAudioPlayer.play().catch(() => {
+      speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+    });
+  }).catch(() => {
+    speakBrowserFallback(phrase, { ...opts, cancelFirst: false });
+  });
+
+  return true;
 }
 
 function toggleSpeakCoach() {
@@ -2401,6 +2538,9 @@ function speakAnaWelcomeBack(force = false) {
 }
 
 function armAutoWelcomeSpeech() {
+  if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.addEventListener) {
+    try { window.speechSynthesis.addEventListener("voiceschanged", () => {}); } catch {}
+  }
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   if (!speakAnaWelcomeBack(false)) {
     const unlock = () => {
