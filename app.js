@@ -1196,9 +1196,12 @@ function renderCoachChat() {
   thread.style.overflowY = "visible";
   if (clearBtn) clearBtn.style.display = "inline-block";
 
-  thread.innerHTML = coachChatHistory.map(m => `
+  thread.innerHTML = coachChatHistory.map((m, idx) => `
     <div style="background:#0f172a; border:1px solid ${m.role === "Ana" ? "var(--accent)" : "var(--border)"}; border-radius:9px; padding:10px 12px; font-size:14px;">
-      <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"}; margin-bottom:4px;">${escapeHtml(m.role)}</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+        <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
+        ${m.role === "Ana" ? `<button type="button" class="secondary" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">Listen</button>` : ""}
+      </div>
       <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
     </div>
   `).join("");
@@ -1828,6 +1831,157 @@ if (typeof window.enterCoachApp !== "function") {
   };
 }
 
+
+// ============================================================
+// ANA SPOKEN WELCOME ("Welcome back Simon")
+// ============================================================
+let anaWelcomeSpokenThisLoad = false;
+
+let anaSpeechActiveTarget = null;
+
+function stopAnaSpeech() {
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
+  }
+  anaSpeechActiveTarget = null;
+  updateSpeechButtonsUI();
+}
+
+function updateSpeechButtonsUI() {
+  const coachBtn = document.getElementById("speakCoachBtn");
+  if (coachBtn) {
+    coachBtn.textContent = anaSpeechActiveTarget === "coach" ? "Stop" : "Listen";
+  }
+  const debriefBtn = document.getElementById("speakDebriefBtn");
+  if (debriefBtn) {
+    debriefBtn.textContent = anaSpeechActiveTarget === "debrief" ? "Stop" : "Listen";
+  }
+}
+
+function cleanSpeechText(raw) {
+  return String(raw || "")
+    .replace(/[*#_`>•-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function speakAnaPhrase(text, opts = {}) {
+  const phrase = cleanSpeechText(text);
+  if (!phrase || typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+
+  try {
+    const synth = window.speechSynthesis;
+    if (opts.cancelFirst !== false) {
+      synth.cancel();
+    }
+
+    const utter = new SpeechSynthesisUtterance(phrase);
+    utter.rate = opts.rate || 1.0;
+    utter.pitch = opts.pitch || 1.02;
+    utter.volume = opts.volume ?? 1.0;
+
+    const voices = synth.getVoices ? synth.getVoices() : [];
+    const preferred =
+      voices.find(v => /en-GB/i.test(v.lang) && /female|kate|serena|sonia|libby|google uk english female/i.test(v.name)) ||
+      voices.find(v => /en-GB/i.test(v.lang)) ||
+      voices.find(v => /^en[-_]/i.test(v.lang)) ||
+      null;
+    if (preferred) utter.voice = preferred;
+
+    anaSpeechActiveTarget = opts.target || null;
+    updateSpeechButtonsUI();
+
+    utter.onend = () => {
+      if (anaSpeechActiveTarget === (opts.target || null)) {
+        anaSpeechActiveTarget = null;
+        updateSpeechButtonsUI();
+      }
+    };
+    utter.onerror = () => {
+      anaSpeechActiveTarget = null;
+      updateSpeechButtonsUI();
+    };
+
+    synth.speak(utter);
+    return true;
+  } catch {
+    anaSpeechActiveTarget = null;
+    updateSpeechButtonsUI();
+    return false;
+  }
+}
+
+function toggleSpeakCoach() {
+  if (anaSpeechActiveTarget === "coach") {
+    stopAnaSpeech();
+    return;
+  }
+  const lastAnaMsg = [...coachChatHistory].reverse().find(m => m.role === "Ana");
+  const textToRead =
+    activeCoachTab === "climb"
+      ? document.getElementById("climbOutput")?.textContent
+      : (lastAnaMsg ? lastAnaMsg.text : document.getElementById("coachOutput")?.textContent);
+  speakAnaPhrase(textToRead, { target: "coach", rate: 0.99 });
+}
+
+function toggleSpeakDebrief() {
+  if (anaSpeechActiveTarget === "debrief") {
+    stopAnaSpeech();
+    return;
+  }
+  const textToRead = document.getElementById("postRideDebriefBody")?.textContent;
+  speakAnaPhrase(textToRead, { target: "debrief", rate: 0.99 });
+}
+
+function speakChatReply(idx) {
+  const item = coachChatHistory[idx];
+  if (!item) return;
+  if (anaSpeechActiveTarget === `chat_${idx}`) {
+    stopAnaSpeech();
+    return;
+  }
+  speakAnaPhrase(item.text, { target: `chat_${idx}`, rate: 0.99 });
+}
+
+function speakAnaWelcomeBack(force = false) {
+  if (!force && anaWelcomeSpokenThisLoad) return false;
+  const spoken = speakAnaPhrase("Welcome back Simon", { cancelFirst: true, rate: 0.98, pitch: 1.02 });
+  if (spoken) {
+    anaWelcomeSpokenThisLoad = true;
+  }
+  return spoken;
+}
+
+function armAutoWelcomeSpeech() {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+
+  // Attempt immediately (works if browser/session already permits speech)
+  if (!speakAnaWelcomeBack(false)) {
+    // Mobile browsers typically require a user gesture before audio/speechSynthesis can play
+    const unlockAndSpeak = () => {
+      speakAnaWelcomeBack(false);
+      document.removeEventListener("pointerdown", unlockAndSpeak, true);
+      document.removeEventListener("touchstart", unlockAndSpeak, true);
+      document.removeEventListener("keydown", unlockAndSpeak, true);
+    };
+    document.addEventListener("pointerdown", unlockAndSpeak, true);
+    document.addEventListener("touchstart", unlockAndSpeak, true);
+    document.addEventListener("keydown", unlockAndSpeak, true);
+  }
+
+  if (window.speechSynthesis.onvoiceschanged !== undefined) {
+    const prevHandler = window.speechSynthesis.onvoiceschanged;
+    window.speechSynthesis.onvoiceschanged = function (ev) {
+      if (typeof prevHandler === "function") prevHandler.call(this, ev);
+      if (!anaWelcomeSpokenThisLoad) {
+        speakAnaWelcomeBack(false);
+      }
+    };
+  }
+}
+
 // ============================================================
 // BOOTSTRAP
 // ============================================================
@@ -1845,6 +1999,7 @@ function initApp() {
 
   hydrateCachedData();
   renderAnaWelcome();
+  armAutoWelcomeSpeech();
 
   if (icuKey) {
     syncAll(false);
