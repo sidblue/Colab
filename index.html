@@ -982,7 +982,7 @@
   </script>
   <script>
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js?v=337").then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=338").then(reg => reg.update()).catch(() => {});
 }
 
 // ============================================================
@@ -1763,7 +1763,7 @@ function renderMallorcaRoutes() {
 // ============================================================
 // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
 // ============================================================
-const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"];
 
 async function callGemini(promptText) {
   const { geminiKey } = getCreds();
