@@ -2210,7 +2210,7 @@ const CLIMB_PRESETS = {
     distKm: 3.23,
     gradePct: 3.4,
     pr: { time: "6:57", date: "6 August", efforts: 14 },
-    note: "3.23 km • 3.4% avg • 112 m gain — PR 6:57 (6 August, 14 efforts)."
+    note: "112 m gain — steady local climb near Brockley."
   },
   bridge_valley: { name: "Bridge Valley Road (Avon Gorge)", distKm: 1.2, gradePct: 7.2, pr: null, note: "Right on Bristol's doorstep — steady gradient leading up toward Clifton & the Downs." },
   blagdon_two_trees: { name: "Blagdon Hill / Two Trees", distKm: 1.5, gradePct: 11.5, pr: null, note: "Steep punchy Mendip ramp overlooking Blagdon Lake — test seated torque & low-cadence power." },
@@ -2335,7 +2335,7 @@ function selectClimbPreset(key) {
   runClimbSimulation();
   if (typeof speakAnaPhrase === "function") {
     const prSpoken = formatPrSpoken(preset.pr);
-    speakAnaPhrase(`${preset.name}. ${preset.distKm} kilometers at ${preset.gradePct} percent average gradient.${prSpoken} ${preset.note}`, { target: "coach" });
+    speakAnaPhrase(`${preset.name}. ${preset.distKm} kilometers at ${preset.gradePct} percent average gradient. ${preset.note}${prSpoken}`, { target: "coach" });
   }
 }
 
