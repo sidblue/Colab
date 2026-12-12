@@ -642,6 +642,31 @@
 
             <div id="climbView" style="display:none;">
               <div id="climbSummaryBox"></div>
+              <div id="climbSimPanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                  <div class="kpi-label" style="color:var(--accent);">Climb Pacing &amp; Time Simulator</div>
+                  <span id="climbSimBadge" class="sub" style="color:var(--green); font-weight:700;">Live Physics</span>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
+                  <div>
+                    <label for="simClimbDistKm">Distance (km)</label>
+                    <input id="simClimbDistKm" type="number" step="0.1" min="0.2" max="80" value="5.0" oninput="runClimbSimulation()" />
+                  </div>
+                  <div>
+                    <label for="simClimbGradePct">Avg Gradient (%)</label>
+                    <input id="simClimbGradePct" type="number" step="0.1" min="0" max="25" value="7.5" oninput="runClimbSimulation()" />
+                  </div>
+                  <div>
+                    <label for="simClimbWatts">Target Power (W)</label>
+                    <input id="simClimbWatts" type="number" step="5" min="80" max="800" value="310" oninput="runClimbSimulation()" />
+                  </div>
+                  <div>
+                    <label for="simRiderWeightKg">Rider + Bike (kg)</label>
+                    <input id="simRiderWeightKg" type="number" step="0.5" min="45" max="140" value="90.5" oninput="runClimbSimulation()" />
+                  </div>
+                </div>
+                <div id="climbSimResults" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;"></div>
+              </div>
               <div id="climbVisualWrap" style="display:none; margin-bottom:10px;">
                 <canvas id="climbCanvas" style="width:100%; height:160px; display:block;"></canvas>
                 <div class="legend">
@@ -650,7 +675,7 @@
                   <span><i class="dot" style="background:#64748b;"></i>Elevation</span>
                 </div>
               </div>
-              <div id="climbOutput" class="sub" style="font-size:14px; color:var(--text); white-space:pre-wrap;">Select a ride on the Rides tab to inspect climb streams.</div>
+              <div id="climbOutput" class="sub" style="font-size:14px; color:var(--text); white-space:pre-wrap;">Select a ride on the Rides tab to inspect climb streams, or adjust the simulator above.</div>
             </div>
           </div>
         </section>
