@@ -982,7 +982,7 @@
   </script>
   <script>
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js?v=335").then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=337").then(reg => reg.update()).catch(() => {});
 }
 
 // ============================================================
@@ -1763,7 +1763,7 @@ function renderMallorcaRoutes() {
 // ============================================================
 // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
 // ============================================================
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
 async function callGemini(promptText) {
   const { geminiKey } = getCreds();
@@ -3250,25 +3250,36 @@ function loadGpxMainClimbToSim() {
 }
 
 async function askAnaAboutGpxRoute() {
-  if (!lastParsedGpx) return;
   const gpx = lastParsedGpx;
   const out = document.getElementById("climbOutput");
-  const climbsDesc = gpx.climbs.length
+
+  if (!gpx) {
+    if (out) out.textContent = "Upload a .gpx file first so Ana can analyse the route.";
+    return;
+  }
+
+  if (out) {
+    out.style.display = "block";
+    out.textContent = "Ana is analysing your GPX route for training...";
+    out.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  const climbsDesc = Array.isArray(gpx.climbs) && gpx.climbs.length
     ? gpx.climbs.map((c, i) => `C${i + 1}: ${c.distKm}km @ ${c.avgGradePct}% (+${c.gainM}m)`).join(", ")
     : "Rolling / no major categorised climbs";
 
   const summaryMsg = `GPX Route "${gpx.name}": ${gpx.distKm} km, ${gpx.gainM} m gain, ${gpx.climbSharePct}% climbing, ≥8% gradients: ${gpx.steep8Km} km (max ~${gpx.maxGradePct}%), climbs [${climbsDesc}], est. ~${fmtDur(gpx.estDurationSecs)} / ~${gpx.estTss} TSS @ ~${gpx.estAvgWatts}W (${gpx.focusTag}).`;
 
-  const { geminiKey } = getCreds();
-  if (!geminiKey) {
-    const fallbackText = `${summaryMsg}
+  const fallbackText = `${summaryMsg}
 
 Training Takeaway: ${gpx.focusTag}. Pace climbs steadily below threshold before pushing final ramps, and fuel 60–80 g/hr carbs if out over 75 minutes.`;
+
+  const { geminiKey } = getCreds();
+  if (!geminiKey) {
     if (out) out.textContent = fallbackText;
     return;
   }
 
-  if (out) out.textContent = "Ana is analysing your GPX route for training...";
   try {
     const prompt = `${buildAthleteSnapshot()}
 
@@ -3279,12 +3290,14 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
 2) Where it fits in a training week (and recovery/placement around key intervals)
 3) One fueling cue for the 78 kg target.`;
     const reply = await callGemini(prompt);
-    if (out) out.textContent = reply;
+    if (out) out.textContent = reply || fallbackText;
     if (typeof speakAnaPhrase === "function") {
-      speakAnaPhrase(reply, { target: "coach" });
+      speakAnaPhrase(reply || fallbackText, { target: "coach" });
     }
   } catch (err) {
-    if (out) out.textContent = `GPX analysis error: ${err.message}`;
+    if (out) out.textContent = `${fallbackText}
+
+(Note: live AI call hit an error — ${err.message})`;
   }
 }
 
