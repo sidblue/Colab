@@ -4,72 +4,91 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Coach Ana</title>
-  <link rel="stylesheet" href="./colab-theme.css?v=321" />
+  <link rel="stylesheet" href="./colab-theme.css?v=322" />
 </head>
 <body>
+  <div id="coachSplash" class="coach-splash" role="dialog" aria-modal="true" aria-label="Welcome to Coach Ana">
+    <div class="coach-splash-card">
+      <img
+        class="coach-splash-avatar"
+        src="./ana-avatar.gif"
+        alt="Coach Ana"
+        onerror="this.style.display='none';"
+      />
+      <div class="collab-metric" style="margin-bottom:6px;">COACH ANA // v322</div>
+      <h1 style="margin:0 0 8px; font-size:22px; font-weight:800;">Coach Ana</h1>
+      <p class="collab-muted" style="margin:0 0 18px; font-size:13px; line-height:1.5;">
+        Ready for today's readiness check, daily brief, trends, and Mallorca prep. Swipe horizontally between pages anytime.
+      </p>
+      <button id="enterCoachAnaBtn" type="button" onclick="dismissCoachSplash()" style="width:100%; padding:11px 16px; border-radius:10px; border:none; background:#38bdf8; color:#071324; font-weight:800; font-size:14px;">
+        Open Coach Ana
+      </button>
+    </div>
+  </div>
+
   <header class="collab-header">
     <div class="collab-header-brand">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 200" width="680" height="200" role="img" aria-label="COLAB Connected Athlete Lab">
-  <defs>
-    <linearGradient id="colGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FBBF24"/>
-      <stop offset="55%" stop-color="#F59E0B"/>
-      <stop offset="100%" stop-color="#EA580C"/>
-    </linearGradient>
-    <linearGradient id="labGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#7DD3FC"/>
-      <stop offset="55%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#0284C7"/>
-    </linearGradient>
-    <linearGradient id="telemetryAccent" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#F59E0B"/>
-      <stop offset="55%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#22C55E"/>
-    </linearGradient>
-    <mask id="stencilCut">
-      <rect x="0" y="0" width="680" height="200" fill="white"/>
-      <rect x="60" y="88" width="560" height="5" fill="black"/>
-    </mask>
-  </defs>
-  <g stroke="#64748B" stroke-width="1.5" opacity="0.65">
-    <line x1="18" y1="24" x2="34" y2="24"/><line x1="42" y1="24" x2="58" y2="24"/>
-    <line x1="38" y1="8" x2="38" y2="20"/><line x1="38" y1="28" x2="38" y2="40"/>
-    <line x1="622" y1="24" x2="638" y2="24"/><line x1="646" y1="24" x2="662" y2="24"/>
-    <line x1="642" y1="8" x2="642" y2="20"/><line x1="642" y1="28" x2="642" y2="40"/>
-    <line x1="18" y1="176" x2="34" y2="176"/><line x1="42" y1="176" x2="58" y2="176"/>
-    <line x1="38" y1="160" x2="38" y2="172"/><line x1="38" y1="180" x2="38" y2="192"/>
-    <line x1="622" y1="176" x2="638" y2="176"/><line x1="646" y1="176" x2="662" y2="176"/>
-    <line x1="642" y1="160" x2="642" y2="172"/><line x1="642" y1="180" x2="642" y2="192"/>
-  </g>
-  <g fill="#64748B" opacity="0.55">
-    <rect x="74" y="136" width="4" height="4" rx="1"/><rect x="83" y="136" width="4" height="4" rx="1"/><rect x="92" y="136" width="4" height="4" rx="1"/><rect x="101" y="136" width="4" height="4" rx="1"/>
-    <rect x="74" y="145" width="4" height="4" rx="1"/><rect x="83" y="145" width="4" height="4" rx="1"/><rect x="92" y="145" width="4" height="4" rx="1"/><rect x="101" y="145" width="4" height="4" rx="1"/>
-    <rect x="575" y="38" width="4" height="4" rx="1"/><rect x="584" y="38" width="4" height="4" rx="1"/><rect x="593" y="38" width="4" height="4" rx="1"/><rect x="602" y="38" width="4" height="4" rx="1"/>
-    <rect x="575" y="47" width="4" height="4" rx="1"/><rect x="584" y="47" width="4" height="4" rx="1"/><rect x="593" y="47" width="4" height="4" rx="1"/><rect x="602" y="47" width="4" height="4" rx="1"/>
-  </g>
-  <g mask="url(#stencilCut)">
-    <g fill="url(#colGrad)">
-      <path d="M 102 52 H 164 V 68 H 110 C 104 68 100 72 100 78 V 104 C 100 110 104 114 110 114 H 164 V 130 H 102 C 89 130 82 123 82 110 V 72 C 82 59 89 52 102 52 Z"/>
-      <path d="M 202 52 H 223 V 68 H 210 C 204 68 200 72 200 78 V 104 C 200 110 204 114 210 114 H 223 V 130 H 202 C 189 130 182 123 182 110 V 72 C 182 59 189 52 202 52 Z"/>
-      <path d="M 229 52 H 250 C 263 52 270 59 270 72 V 110 C 270 123 263 130 250 130 H 229 V 114 H 242 C 248 114 252 110 252 104 V 78 C 252 72 248 68 242 68 H 229 V 52 Z"/>
-      <path d="M 290 52 H 308 V 114 H 362 V 130 H 290 V 52 Z"/>
-    </g>
-    <g fill="url(#labGrad)">
-      <path d="M 412 52 H 434 L 470 130 H 450 L 442 112 H 404 L 396 130 H 376 L 412 52 Z M 423 73 L 411 98 H 435 L 423 73 Z"/>
-      <path d="M 488 52 H 546 C 559 52 566 58 566 70 V 76 C 566 83 562 88 555 90 C 563 92 568 97 568 105 V 112 C 568 124 560 130 547 130 H 488 V 52 Z M 506 67 V 83 H 540 C 545 83 548 80 548 75 C 548 70 545 67 540 67 H 506 Z M 506 97 V 115 H 542 C 547 115 550 112 550 106 C 550 100 547 97 542 97 H 506 Z"/>
-    </g>
-  </g>
-  <path d="M 420 144 L 480 144 L 492 134 L 568 134" fill="none" stroke="url(#telemetryAccent)" stroke-width="2.5" stroke-linecap="round"/>
-  <g stroke="#38BDF8" stroke-width="2" opacity="0.9">
-    <line x1="499" y1="142" x2="505" y2="134"/>
-    <line x1="509" y1="142" x2="515" y2="134"/>
-    <line x1="519" y1="142" x2="525" y2="134"/>
-    <line x1="529" y1="142" x2="535" y2="134"/>
-    <line x1="539" y1="142" x2="545" y2="134"/>
-    <line x1="549" y1="142" x2="555" y2="134"/>
-  </g>
-  <text x="340" y="176" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-weight="600" font-size="13" letter-spacing="5">CONNECTED ATHLETE LAB</text>
-</svg>
+        <defs>
+          <linearGradient id="colGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#FBBF24"/>
+            <stop offset="55%" stop-color="#F59E0B"/>
+            <stop offset="100%" stop-color="#EA580C"/>
+          </linearGradient>
+          <linearGradient id="labGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#7DD3FC"/>
+            <stop offset="55%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#0284C7"/>
+          </linearGradient>
+          <linearGradient id="telemetryAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#F59E0B"/>
+            <stop offset="55%" stop-color="#38BDF8"/>
+            <stop offset="100%" stop-color="#22C55E"/>
+          </linearGradient>
+          <mask id="stencilCut">
+            <rect x="0" y="0" width="680" height="200" fill="white"/>
+            <rect x="60" y="88" width="560" height="5" fill="black"/>
+          </mask>
+        </defs>
+        <g stroke="#64748B" stroke-width="1.5" opacity="0.65">
+          <line x1="18" y1="24" x2="34" y2="24"/><line x1="42" y1="24" x2="58" y2="24"/>
+          <line x1="38" y1="8" x2="38" y2="20"/><line x1="38" y1="28" x2="38" y2="40"/>
+          <line x1="622" y1="24" x2="638" y2="24"/><line x1="646" y1="24" x2="662" y2="24"/>
+          <line x1="642" y1="8" x2="642" y2="20"/><line x1="642" y1="28" x2="642" y2="40"/>
+          <line x1="18" y1="176" x2="34" y2="176"/><line x1="42" y1="176" x2="58" y2="176"/>
+          <line x1="38" y1="160" x2="38" y2="172"/><line x1="38" y1="180" x2="38" y2="192"/>
+          <line x1="622" y1="176" x2="638" y2="176"/><line x1="646" y1="176" x2="662" y2="176"/>
+          <line x1="642" y1="160" x2="642" y2="172"/><line x1="642" y1="180" x2="642" y2="192"/>
+        </g>
+        <g fill="#64748B" opacity="0.55">
+          <rect x="74" y="136" width="4" height="4" rx="1"/><rect x="83" y="136" width="4" height="4" rx="1"/><rect x="92" y="136" width="4" height="4" rx="1"/><rect x="101" y="136" width="4" height="4" rx="1"/>
+          <rect x="74" y="145" width="4" height="4" rx="1"/><rect x="83" y="145" width="4" height="4" rx="1"/><rect x="92" y="145" width="4" height="4" rx="1"/><rect x="101" y="145" width="4" height="4" rx="1"/>
+          <rect x="575" y="38" width="4" height="4" rx="1"/><rect x="584" y="38" width="4" height="4" rx="1"/><rect x="593" y="38" width="4" height="4" rx="1"/><rect x="602" y="38" width="4" height="4" rx="1"/>
+          <rect x="575" y="47" width="4" height="4" rx="1"/><rect x="584" y="47" width="4" height="4" rx="1"/><rect x="593" y="47" width="4" height="4" rx="1"/><rect x="602" y="47" width="4" height="4" rx="1"/>
+        </g>
+        <g mask="url(#stencilCut)">
+          <g fill="url(#colGrad)">
+            <path d="M 102 52 H 164 V 68 H 110 C 104 68 100 72 100 78 V 104 C 100 110 104 114 110 114 H 164 V 130 H 102 C 89 130 82 123 82 110 V 72 C 82 59 89 52 102 52 Z"/>
+            <path d="M 202 52 H 223 V 68 H 210 C 204 68 200 72 200 78 V 104 C 200 110 204 114 210 114 H 223 V 130 H 202 C 189 130 182 123 182 110 V 72 C 182 59 189 52 202 52 Z"/>
+            <path d="M 229 52 H 250 C 263 52 270 59 270 72 V 110 C 270 123 263 130 250 130 H 229 V 114 H 242 C 248 114 252 110 252 104 V 78 C 252 72 248 68 242 68 H 229 V 52 Z"/>
+            <path d="M 290 52 H 308 V 114 H 362 V 130 H 290 V 52 Z"/>
+          </g>
+          <g fill="url(#labGrad)">
+            <path d="M 412 52 H 434 L 470 130 H 450 L 442 112 H 404 L 396 130 H 376 L 412 52 Z M 423 73 L 411 98 H 435 L 423 73 Z"/>
+            <path d="M 488 52 H 546 C 559 52 566 58 566 70 V 76 C 566 83 562 88 555 90 C 563 92 568 97 568 105 V 112 C 568 124 560 130 547 130 H 488 V 52 Z M 506 67 V 83 H 540 C 545 83 548 80 548 75 C 548 70 545 67 540 67 H 506 Z M 506 97 V 115 H 542 C 547 115 550 112 550 106 C 550 100 547 97 542 97 H 506 Z"/>
+          </g>
+        </g>
+        <path d="M 420 144 L 480 144 L 492 134 L 568 134" fill="none" stroke="url(#telemetryAccent)" stroke-width="2.5" stroke-linecap="round"/>
+        <g stroke="#38BDF8" stroke-width="2" opacity="0.9">
+          <line x1="499" y1="142" x2="505" y2="134"/>
+          <line x1="509" y1="142" x2="515" y2="134"/>
+          <line x1="519" y1="142" x2="525" y2="134"/>
+          <line x1="529" y1="142" x2="535" y2="134"/>
+          <line x1="539" y1="142" x2="545" y2="134"/>
+          <line x1="549" y1="142" x2="555" y2="134"/>
+        </g>
+        <text x="340" y="176" text-anchor="middle" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-weight="600" font-size="13" letter-spacing="5">CONNECTED ATHLETE LAB</text>
+      </svg>
     </div>
     <img
       class="collab-avatar"
@@ -79,9 +98,15 @@
     />
   </header>
 
+  <nav class="collab-page-nav" aria-label="Swipe pages">
+    <button id="pageTab0" type="button" class="collab-page-tab active" onclick="goToPage(0)">1. Brief &amp; Feel</button>
+    <button id="pageTab1" type="button" class="collab-page-tab" onclick="goToPage(1)">2. Trends &amp; Zones</button>
+    <button id="pageTab2" type="button" class="collab-page-tab" onclick="goToPage(2)">3. Rides &amp; Mallorca</button>
+  </nav>
+
   <div id="errorBox" style="max-width:960px; margin:10px auto 0; padding:0 16px; color:#ef4444; font-size:13px;"></div>
 
-  <div id="settingsPanel" class="collab-card" style="display:none; max-width:960px; margin:12px auto 0;">
+  <div id="settingsPanel" class="collab-card" style="display:none; max-width:960px; margin:12px 16px 0;">
     <div style="display:grid; gap:10px;">
       <label style="font-size:12px; color:#94a3b8;">
         Intervals.icu Athlete ID
@@ -96,139 +121,152 @@
         <input id="geminiKeyInput" type="password" style="width:100%; margin-top:4px; padding:8px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" />
       </label>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button type="button" onclick="toggleSettings(false)" style="padding:8px 12px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#f8fafc;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Cancel</button>
-        <button type="button" onclick="saveKeys()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Save &amp; Sync</button>
+        <button id="cancelKeysBtn" type="button" onclick="toggleSettings(false)" style="padding:8px 12px; border-radius:8px; border:1px solid #334155; background:#1e293b; color:#f8fafc;">Cancel</button>
+        <button id="saveKeysBtn" type="button" onclick="saveKeys()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Save &amp; Sync</button>
       </div>
     </div>
   </div>
 
-  <main id="app" class="collab-main">
-    <section class="collab-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-        <div>
-          <div class="collab-metric">COACH ANA // v321</div>
-          <div id="statusText" class="collab-muted" style="font-size:12px; margin-top:4px;">Ready</div>
+  <main id="app" class="collab-deck" role="region" aria-label="Coach Ana pages">
+    <!-- PAGE 1: BRIEF & READINESS -->
+    <section class="collab-page" data-page="0">
+      <div class="collab-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div>
+            <div class="collab-metric">COACH ANA // v322</div>
+            <div id="statusText" class="collab-muted" style="font-size:12px; margin-top:4px;">Ready</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="keysBtn" type="button" onclick="toggleSettings()" style="padding:6px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Keys</button>
+            <button id="syncBtn" type="button" onclick="syncAll(false)" style="padding:6px 12px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700; font-size:12px;">Sync</button>
+          </div>
         </div>
-        <div style="display:flex; gap:8px;">
-          <button type="button" onclick="toggleSettings()" style="padding:6px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Keys</button>
-          <button id="syncBtn" type="button" onclick="syncAll(false)" style="padding:6px 12px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700; font-size:12px;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Sync</button>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-top:14px;">
+          <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+            <div class="collab-muted" style="font-size:11px;">Form (TSB)</div>
+            <div id="tsbVal" style="font-size:18px; font-weight:800;">--</div>
+            <div id="tsbTag" class="collab-muted" style="font-size:11px;">--</div>
+          </div>
+          <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+            <div class="collab-muted" style="font-size:11px;">eFTP / W/kg</div>
+            <div id="ftpKpiVal" style="font-size:18px; font-weight:800;">--</div>
+            <div id="ftpWkgTag" class="collab-muted" style="font-size:11px;">--</div>
+          </div>
+          <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+            <div class="collab-muted" style="font-size:11px;">Weight</div>
+            <div id="weightVal" style="font-size:18px; font-weight:800;">--</div>
+            <div id="weightTag" class="collab-muted" style="font-size:11px;">--</div>
+          </div>
+          <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+            <div class="collab-muted" style="font-size:11px;">Sleep</div>
+            <div id="sleepVal" style="font-size:18px; font-weight:800;">--</div>
+            <div id="sleepTag" class="collab-muted" style="font-size:11px;">--</div>
+            <canvas id="spSleep" style="width:100%; height:24px; margin-top:4px;"></canvas>
+          </div>
+          <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
+            <div class="collab-muted" style="font-size:11px;">HRV</div>
+            <div id="hrvVal" style="font-size:18px; font-weight:800;">--</div>
+            <canvas id="spHrv" style="width:100%; height:24px; margin-top:4px;"></canvas>
+          </div>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-top:14px;">
-        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
-          <div class="collab-muted" style="font-size:11px;">Form (TSB)</div>
-          <div id="tsbVal" style="font-size:18px; font-weight:800;">--</div>
-          <div id="tsbTag" class="collab-muted" style="font-size:11px;">--</div>
+      <div id="quickFeedbackCard" class="collab-card"></div>
+
+      <div class="collab-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <div class="collab-metric">DAILY BRIEF</div>
+          <button id="speakCoachBtn" type="button" onclick="toggleSpeakCoach()" style="padding:4px 10px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Listen</button>
         </div>
-        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
-          <div class="collab-muted" style="font-size:11px;">eFTP / W/kg</div>
-          <div id="ftpKpiVal" style="font-size:18px; font-weight:800;">--</div>
-          <div id="ftpWkgTag" class="collab-muted" style="font-size:11px;">--</div>
-        </div>
-        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
-          <div class="collab-muted" style="font-size:11px;">Weight</div>
-          <div id="weightVal" style="font-size:18px; font-weight:800;">--</div>
-          <div id="weightTag" class="collab-muted" style="font-size:11px;">--</div>
-        </div>
-        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
-          <div class="collab-muted" style="font-size:11px;">Sleep</div>
-          <div id="sleepVal" style="font-size:18px; font-weight:800;">--</div>
-          <div id="sleepTag" class="collab-muted" style="font-size:11px;">--</div>
-          <canvas id="spSleep" style="width:100%; height:24px; margin-top:4px;"></canvas>
-        </div>
-        <div style="background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:10px;">
-          <div class="collab-muted" style="font-size:11px;">HRV</div>
-          <div id="hrvVal" style="font-size:18px; font-weight:800;">--</div>
-          <canvas id="spHrv" style="width:100%; height:24px; margin-top:4px;"></canvas>
+        <div id="coachOutput" style="white-space:pre-wrap; line-height:1.5; font-size:14px;">Ready.</div>
+        <div id="coachChatThread" style="display:none; flex-direction:column; gap:8px; margin-top:12px;"></div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <input id="customQuestion" type="text" placeholder="Ask Ana about today's session or recovery..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" onkeydown="if(event.key==='Enter') runGemini()" />
+          <button id="askCoachBtn" type="button" onclick="runGemini()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;">Ask</button>
+          <button id="clearChatBtn" type="button" onclick="clearCoachChat()" style="display:none; padding:8px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#94a3b8;">Clear</button>
         </div>
       </div>
     </section>
 
-    <section id="quickFeedbackCard" class="collab-card"></section>
-
-    <section class="collab-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-        <div class="collab-metric">DAILY BRIEF</div>
-        <button id="speakCoachBtn" type="button" onclick="toggleSpeakCoach()" style="padding:4px 10px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Listen</button>
-      </div>
-      <div id="coachOutput" style="white-space:pre-wrap; line-height:1.5; font-size:14px;">Ready.</div>
-      <div id="coachChatThread" style="display:none; flex-direction:column; gap:8px; margin-top:12px;"></div>
-      <div style="display:flex; gap:8px; margin-top:12px;">
-        <input id="customQuestion" type="text" placeholder="Ask Ana about today's session or recovery..." style="flex:1; padding:8px 10px; border-radius:8px; border:1px solid #1e293b; background:#0b1120; color:#f8fafc;" onkeydown="if(event.key==='Enter') runGemini()" />
-        <button id="askCoachBtn" type="button" onclick="runGemini()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#071324; font-weight:700;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Ask</button>
-        <button id="clearChatBtn" type="button" onclick="clearCoachChat()" style="display:none; padding:8px 10px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#94a3b8;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Clear</button>
-      </div>
-    </section>
-
-    <div id="overviewSnapshotCards" style="display:grid; gap:12px;"></div>
-    <div id="nutritionPlanCard"></div>
-    <div id="weatherCard"></div>
-    <div id="mallorcaPlanCard"></div>
-
-    <section class="collab-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-        <div class="collab-metric">TRENDS</div>
-        <div style="display:flex; gap:6px;">
-          <button id="tabLoad" type="button" onclick="setChartMode('load')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Load</button>
-          <button id="tabWeight" type="button" onclick="setChartMode('weight')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">Weight</button>
-          <button id="tabHrv" type="button" onclick="setChartMode('hrv')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;; touch-action:manipulation; pointer-events:auto; position:relative; z-index:10;">HRV</button>
+    <!-- PAGE 2: TRENDS & ZONES -->
+    <section class="collab-page" data-page="1">
+      <div class="collab-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <div class="collab-metric">TRENDS</div>
+          <div style="display:flex; gap:6px;">
+            <button id="tabLoad" type="button" onclick="setChartMode('load')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Load</button>
+            <button id="tabWeight" type="button" onclick="setChartMode('weight')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">Weight</button>
+            <button id="tabHrv" type="button" onclick="setChartMode('hrv')" style="padding:4px 8px; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#f8fafc; font-size:12px;">HRV</button>
+          </div>
         </div>
+        <canvas id="trendCanvas" style="width:100%; height:220px;"></canvas>
+        <div id="chartLegend" class="collab-muted" style="font-size:12px; margin-top:6px;"></div>
+        <div id="chartReadout" class="collab-muted" style="font-size:12px;"></div>
+        <canvas id="dailyLoadCanvas" style="width:100%; height:170px; margin-top:12px;"></canvas>
+        <div id="dailyLoadReadout" class="collab-muted" style="font-size:12px; margin-top:4px;"></div>
       </div>
-      <canvas id="trendCanvas" style="width:100%; height:220px;"></canvas>
-      <div id="chartLegend" class="collab-muted" style="font-size:12px; margin-top:6px;"></div>
-      <div id="chartReadout" class="collab-muted" style="font-size:12px;"></div>
-      <canvas id="dailyLoadCanvas" style="width:100%; height:170px; margin-top:12px;"></canvas>
-      <div id="dailyLoadReadout" class="collab-muted" style="font-size:12px; margin-top:4px;"></div>
+
+      <div id="overviewSnapshotCards" style="display:grid; gap:12px;"></div>
+      <div id="nutritionPlanCard"></div>
+      <div id="weatherCard"></div>
     </section>
 
-    <section class="collab-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <div class="collab-metric">RECENT RIDES</div>
-        <span id="ridesSummaryBadge" class="collab-muted" style="font-size:12px;"></span>
+    <!-- PAGE 3: RIDES & MALLORCA -->
+    <section class="collab-page" data-page="2">
+      <div class="collab-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div class="collab-metric">RECENT RIDES</div>
+          <span id="ridesSummaryBadge" class="collab-muted" style="font-size:12px;"></span>
+        </div>
+        <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;"></div>
+        <div id="postRideMeta" class="collab-muted" style="font-size:12px; margin-bottom:8px;"></div>
+        <div id="postRideZoneWrap" style="display:none; margin-bottom:10px;">
+          <div id="postRideZoneSummary" class="collab-muted" style="font-size:12px; margin-bottom:4px;"></div>
+          <canvas id="postRideZoneCanvas" style="width:100%; height:145px;"></canvas>
+        </div>
+        <div id="ridesList" style="display:grid; gap:8px;"></div>
       </div>
-      <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;"></div>
-      <div id="postRideMeta" class="collab-muted" style="font-size:12px; margin-bottom:8px;"></div>
-      <div id="postRideZoneWrap" style="display:none; margin-bottom:10px;">
-        <div id="postRideZoneSummary" class="collab-muted" style="font-size:12px; margin-bottom:4px;"></div>
-        <canvas id="postRideZoneCanvas" style="width:100%; height:145px;"></canvas>
-      </div>
-      <div id="ridesList" style="display:grid; gap:8px;"></div>
+
+      <div id="mallorcaPlanCard"></div>
     </section>
   </main>
 
-  <script src="./app.js?v=321" defer></script>
-<script>
-(function() {
-  function bindCoachAnaControls() {
-    var map = [
-      { match: function(el) { return el.tagName === "BUTTON" && el.textContent.trim().toLowerCase() === "keys"; }, fn: function() { if (typeof window.toggleSettings === "function") window.toggleSettings(); } },
-      { match: function(el) { return el.id === "syncBtn" || (el.tagName === "BUTTON" && el.textContent.trim().toLowerCase() === "sync"); }, fn: function() { if (typeof window.syncAll === "function") window.syncAll(false); } },
-      { match: function(el) { return el.id === "askCoachBtn" || (el.tagName === "BUTTON" && el.textContent.trim().toLowerCase() === "ask"); }, fn: function() { if (typeof window.runGemini === "function") window.runGemini(); } },
-      { match: function(el) { return el.id === "speakCoachBtn"; }, fn: function() { if (typeof window.toggleSpeakCoach === "function") window.toggleSpeakCoach(); } },
-      { match: function(el) { return el.id === "tabLoad"; }, fn: function() { if (typeof window.setChartMode === "function") window.setChartMode("load"); } },
-      { match: function(el) { return el.id === "tabWeight"; }, fn: function() { if (typeof window.setChartMode === "function") window.setChartMode("weight"); } },
-      { match: function(el) { return el.id === "tabHrv"; }, fn: function() { if (typeof window.setChartMode === "function") window.setChartMode("hrv"); } }
-    ];
+  <script src="./app.js?v=322" defer></script>
+  <script>
+    (function() {
+      function bindCoachAnaControls() {
+        var map = [
+          { match: function(el) { return el.id === "keysBtn" || (el.tagName === "BUTTON" && el.textContent.trim().toLowerCase() === "keys"); }, fn: function() { if (typeof window.toggleSettings === "function") window.toggleSettings(); } },
+          { match: function(el) { return el.id === "cancelKeysBtn"; }, fn: function() { if (typeof window.toggleSettings === "function") window.toggleSettings(false); } },
+          { match: function(el) { return el.id === "saveKeysBtn"; }, fn: function() { if (typeof window.saveKeys === "function") window.saveKeys(); } },
+          { match: function(el) { return el.id === "syncBtn" || (el.tagName === "BUTTON" && el.textContent.trim().toLowerCase() === "sync"); }, fn: function() { if (typeof window.syncAll === "function") window.syncAll(false); } },
+          { match: function(el) { return el.id === "askCoachBtn" || (el.tagName === "BUTTON" && el.textContent.trim().toLowerCase() === "ask"); }, fn: function() { if (typeof window.runGemini === "function") window.runGemini(); } },
+          { match: function(el) { return el.id === "speakCoachBtn"; }, fn: function() { if (typeof window.toggleSpeakCoach === "function") window.toggleSpeakCoach(); } },
+          { match: function(el) { return el.id === "tabLoad"; }, fn: function() { if (typeof window.setChartMode === "function") window.setChartMode("load"); } },
+          { match: function(el) { return el.id === "tabWeight"; }, fn: function() { if (typeof window.setChartMode === "function") window.setChartMode("weight"); } },
+          { match: function(el) { return el.id === "tabHrv"; }, fn: function() { if (typeof window.setChartMode === "function") window.setChartMode("hrv"); } },
+          { match: function(el) { return el.id === "enterCoachAnaBtn"; }, fn: function() { if (typeof window.dismissCoachSplash === "function") window.dismissCoachSplash(); } }
+        ];
 
-    document.addEventListener("click", function(ev) {
-      var target = ev.target && ev.target.closest ? ev.target.closest("button, input, label, a") : null;
-      if (!target) return;
-      for (var i = 0; i < map.length; i++) {
-        if (map[i].match(target)) {
-          map[i].fn();
-          break;
-        }
+        document.addEventListener("click", function(ev) {
+          var target = ev.target && ev.target.closest ? ev.target.closest("button, input, label, a") : null;
+          if (!target) return;
+          for (var i = 0; i < map.length; i++) {
+            if (map[i].match(target)) {
+              map[i].fn();
+              break;
+            }
+          }
+        }, false);
       }
-    }, false);
-  }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", bindCoachAnaControls);
-  } else {
-    bindCoachAnaControls();
-  }
-})();
-</script>
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bindCoachAnaControls);
+      } else {
+        bindCoachAnaControls();
+      }
+    })();
+  </script>
 </body>
 </html>

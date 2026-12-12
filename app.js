@@ -4,10 +4,51 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+function dismissCoachSplash() {
+  const splash = document.getElementById("coachSplash");
+  if (splash) splash.style.display = "none";
+  if (typeof speakAnaWelcomeBack === "function") {
+    speakAnaWelcomeBack(false);
+  }
+}
+
 function goToPage(pageNum) {
-  const main = document.getElementById("app");
-  if (!main) return;
-  main.scrollIntoView({ behavior: "smooth", block: "start" });
+  const deck = document.getElementById("app");
+  if (!deck) return;
+  const idx = Math.max(0, Math.min(2, Number(pageNum) || 0));
+  const pages = deck.querySelectorAll(".collab-page");
+  const targetPage = pages[idx];
+  if (targetPage) {
+    deck.scrollTo({ left: targetPage.offsetLeft, behavior: "smooth" });
+  }
+  updateActivePageTab(idx);
+  setTimeout(() => {
+    drawTrendChart();
+    drawDailyLoadChart();
+    const latest = cachedRides[0];
+    if (latest) renderLastRidePowerZones(latest);
+  }, 180);
+}
+
+function updateActivePageTab(activeIdx) {
+  for (let i = 0; i < 3; i++) {
+    const tab = document.getElementById("pageTab" + i);
+    if (tab) {
+      if (i === activeIdx) tab.classList.add("active");
+      else tab.classList.remove("active");
+    }
+  }
+}
+
+function bindDeckScrollSync() {
+  const deck = document.getElementById("app");
+  if (!deck || deck.dataset.boundScroll) return;
+  deck.dataset.boundScroll = "1";
+  deck.addEventListener("scroll", () => {
+    const w = deck.clientWidth || 1;
+    const idx = Math.max(0, Math.min(2, Math.round(deck.scrollLeft / w)));
+    updateActivePageTab(idx);
+  }, { passive: true });
 }
 
 // ============================================================
@@ -872,6 +913,7 @@ async function runGemini(overridePrompt = null) {
     localStorage.setItem("icu_rest_override_date", isoDate(0));
     localStorage.setItem("icu_rest_override_val", "1");
     renderFeedbackWidget();
+  bindDeckScrollSync();
   }
 
   coachChatHistory.push({ role: "You", text: q });
@@ -1086,6 +1128,7 @@ function setFeelScore(score) {
   localStorage.setItem("icu_manual_feel_10", String(score));
   localStorage.setItem("icu_manual_feel_date", isoDate(0));
   renderFeedbackWidget();
+  bindDeckScrollSync();
   renderYourZonesCard();
   generateDailyBrief(true);
 }
@@ -1095,6 +1138,7 @@ function toggleRestOverrideToday(checked) {
   localStorage.setItem("icu_rest_override_date", isoDate(0));
   localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
   renderFeedbackWidget();
+  bindDeckScrollSync();
   renderYourZonesCard();
   generateDailyBrief(true);
 }
@@ -1206,6 +1250,7 @@ function armAutoWelcomeSpeech() {
 // ============================================================
 function initApp() {
   renderFeedbackWidget();
+  bindDeckScrollSync();
 
   const { athleteId, icuKey, geminiKey } = getCreds();
   const aEl = document.getElementById("athleteIdInput");
