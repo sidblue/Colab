@@ -15,7 +15,15 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
+  margin: 0;
+  min-height: 100dvh;
   background-color: var(--collab-bg);
   background-image:
     linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
@@ -28,6 +36,7 @@ body {
 .collab-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
   background: rgba(11, 17, 32, 0.85);
@@ -35,13 +44,67 @@ body {
   border-bottom: 1px solid var(--collab-border);
 }
 
+.collab-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .collab-header img.collab-wordmark {
   height: 44px;
+  max-height: 44px;
   width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.collab-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid var(--collab-border);
+  display: block;
+}
+
+.collab-hero {
+  width: 100%;
+  max-width: 960px;
+  margin: 16px auto;
+  padding: 0 16px;
+}
+
+.collab-hero img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 12px;
+  border: 1px solid var(--collab-border);
+  background: var(--collab-surface);
+}
+
+.collab-card {
+  background: var(--collab-surface);
+  border: 1px solid var(--collab-border);
+  border-radius: 12px;
+  padding: 16px;
 }
 
 .collab-metric {
   font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--collab-primary);
 }
 
+.collab-badge-ok {
+  color: var(--collab-secondary);
+}
+
+.collab-badge-warn {
+  color: var(--collab-accent);
+}
+
+.collab-muted {
+  color: var(--collab-muted);
+}
