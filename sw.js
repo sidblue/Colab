@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-ana-v306";
+const CACHE_NAME = "coach-ana-v307";
 
 self.addEventListener("install", event => {
   self.skipWaiting();
