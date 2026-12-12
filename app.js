@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=348").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=349").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -2069,6 +2069,16 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     // ============================================================
     // GPX FILE UPLOAD & TRAINING ROUTE ANALYSIS
     // ============================================================
+
+    function toggleGpxPanel(forceOpen) {
+      const panel = document.getElementById("gpxRoutePanel");
+      const btn = document.getElementById("toggleGpxDrawerBtn");
+      if (!panel) return;
+      const shouldShow = typeof forceOpen === "boolean" ? forceOpen : panel.style.display === "none";
+      panel.style.display = shouldShow ? "block" : "none";
+      if (btn) btn.textContent = shouldShow ? "− GPX" : "+ GPX";
+    }
+
     function handleGpxDrop(e) {
       e.preventDefault();
       const zone = document.getElementById("gpxDropZone");
@@ -2281,6 +2291,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       const climbsEl = document.getElementById("gpxClimbsList");
       const sumEl = document.getElementById("gpxTrainingSummary");
 
+      toggleGpxPanel(true);
       if (label) label.textContent = `Route: ${gpx.name}`;
       if (body) body.style.display = "block";
 

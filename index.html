@@ -787,38 +787,20 @@
               </div>
             </div>
 
-            <!-- SUB-TAB: CLIMB SIMULATOR & GPX ROUTE ANALYSER -->
+            <!-- SUB-TAB: STREAMLINED CLIMB SIMULATOR & COLLAPSIBLE GPX ANALYSER -->
             <div id="climbView" style="display:none;">
               <div id="climbSummaryBox"></div>
-              <div id="gpxRoutePanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-                  <div class="kpi-label" style="color:var(--purple);">GPX Route Training Analyser</div>
-                  <label for="gpxFileInput" style="margin:0; cursor:pointer; background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid var(--purple); border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700;">Choose .GPX</label>
-                  <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none;" onchange="handleGpxFileUpload(this)" />
-                </div>
-                <div id="gpxDropZone" onclick="document.getElementById('gpxFileInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--accent)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleGpxDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:10px; text-align:center; cursor:pointer; margin-bottom:8px;">
-                  <div id="gpxFileLabel" class="sub" style="color:var(--text); font-weight:600;">Upload or drop a .gpx route to inspect elevation, climbs, load &amp; training focus</div>
-                  <div class="sub" style="margin-top:2px;">Supports Garmin, Strava, Komoot &amp; RideWithGPS track/route GPX files</div>
-                </div>
-                <div id="gpxAnalysisBody" style="display:none;">
-                  <div id="gpxStatsGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;"></div>
-                  <canvas id="gpxProfileCanvas" style="width:100%; height:120px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:8px;"></canvas>
-                  <div id="gpxClimbsList" style="margin-bottom:8px;"></div>
-                  <div id="gpxTrainingSummary" class="climb-pill" style="margin-bottom:8px;"></div>
-                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="secondary" onclick="loadGpxMainClimbToSim()">Load Main Climb to Sim</button>
-                    <button type="button" onclick="askAnaAboutGpxRoute()">Ask Ana to Analyse</button>
-                  </div>
-                </div>
-              </div>
-              <div id="climbSimPanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+              <div id="climbSimPanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:11px; margin-bottom:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
                   <div class="kpi-label" style="color:var(--accent);">Climb Pacing &amp; Time Simulator</div>
-                  <span class="sub" style="color:var(--green); font-weight:700;">Live Physics</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" id="toggleGpxDrawerBtn" class="secondary" style="padding:4px 8px; font-size:11px; border-radius:6px; color:var(--purple); border-color:rgba(167,139,250,0.45);" onclick="toggleGpxPanel()">+ GPX</button>
+                    <span class="sub" style="color:var(--green); font-weight:700;">Live</span>
+                  </div>
                 </div>
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                   <div>
-                    <label for="topClimbsSelect" style="color:var(--amber);">Top 10 Climbs</label>
+                    <label for="topClimbsSelect" style="color:var(--amber);">Top &amp; Mallorca Climbs</label>
                     <select id="topClimbsSelect" onchange="handleClimbDropdownChange(this.value, 'topClimbsSelect')">
                       <option value="">Choose climb...</option>
                       <option value="bealach_na_ba">1. Bealach na Bà (9.1km @ 7.0%)</option>
@@ -850,27 +832,52 @@
                     </select>
                   </div>
                 </div>
-                <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px;">
+                <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
                   <div>
-                    <label for="simClimbDistKm">Distance (km)</label>
-                    <input id="simClimbDistKm" type="number" step="0.1" min="0.2" max="80" value="5.0" oninput="runClimbSimulation()" />
+                    <label for="simClimbDistKm">Dist (km)</label>
+                    <input id="simClimbDistKm" type="number" step="0.1" min="0.2" max="80" value="5.0" style="padding:7px 8px; font-size:13px;" oninput="runClimbSimulation()" />
                   </div>
                   <div>
-                    <label for="simClimbGradePct">Avg Gradient (%)</label>
-                    <input id="simClimbGradePct" type="number" step="0.1" min="0" max="25" value="7.5" oninput="runClimbSimulation()" />
+                    <label for="simClimbGradePct">Grade %</label>
+                    <input id="simClimbGradePct" type="number" step="0.1" min="0" max="25" value="7.5" style="padding:7px 8px; font-size:13px;" oninput="runClimbSimulation()" />
                   </div>
                   <div>
-                    <label for="simClimbWatts">Target Power (W)</label>
-                    <input id="simClimbWatts" type="number" step="5" min="80" max="800" value="310" oninput="this.dataset.touched='1'; runClimbSimulation()" />
+                    <label for="simClimbWatts">Power W</label>
+                    <input id="simClimbWatts" type="number" step="5" min="80" max="800" value="310" style="padding:7px 8px; font-size:13px;" oninput="this.dataset.touched='1'; runClimbSimulation()" />
                   </div>
                   <div>
-                    <label for="simRiderWeightKg">Rider + Bike (kg)</label>
-                    <input id="simRiderWeightKg" type="number" step="0.5" min="45" max="140" value="90.5" oninput="this.dataset.touched='1'; runClimbSimulation()" />
+                    <label for="simRiderWeightKg">Mass kg</label>
+                    <input id="simRiderWeightKg" type="number" step="0.5" min="45" max="140" value="90.5" style="padding:7px 8px; font-size:13px;" oninput="this.dataset.touched='1'; runClimbSimulation()" />
                   </div>
                 </div>
                 <div id="climbSimResults" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;"></div>
               </div>
-              <div id="climbOutput" class="sub" style="font-size:14px; color:var(--text); white-space:pre-wrap;">Tap any ride on the Rides tab to analyze climb pacing, or adjust the simulator above.</div>
+
+              <div id="gpxRoutePanel" style="display:none; background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:11px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                  <div class="kpi-label" style="color:var(--purple);">GPX Route Analyser</div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <label for="gpxFileInput" style="margin:0; cursor:pointer; background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid var(--purple); border-radius:7px; padding:4px 9px; font-size:11px; font-weight:700;">Choose .GPX</label>
+                    <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none;" onchange="handleGpxFileUpload(this)" />
+                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; border-radius:6px;" onclick="toggleGpxPanel(false)">Hide</button>
+                  </div>
+                </div>
+                <div id="gpxDropZone" onclick="document.getElementById('gpxFileInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--accent)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleGpxDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:9px; text-align:center; cursor:pointer; margin-bottom:8px;">
+                  <div id="gpxFileLabel" class="sub" style="color:var(--text); font-weight:600;">Drop or choose a .gpx route file</div>
+                </div>
+                <div id="gpxAnalysisBody" style="display:none;">
+                  <div id="gpxStatsGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;"></div>
+                  <canvas id="gpxProfileCanvas" style="width:100%; height:110px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:8px;"></canvas>
+                  <div id="gpxClimbsList" style="margin-bottom:8px;"></div>
+                  <div id="gpxTrainingSummary" class="climb-pill" style="margin-bottom:8px;"></div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="secondary" onclick="loadGpxMainClimbToSim()">Load Main Climb</button>
+                    <button type="button" onclick="askAnaAboutGpxRoute()">Ask Ana</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="climbOutput" class="sub" style="font-size:13px; color:var(--text); white-space:pre-wrap;">Pick a climb or tap a ride on Rides to inspect pacing.</div>
             </div>
           </div>
         </section>
@@ -906,7 +913,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=348" defer></script>
+  <script src="./app.js?v=349" defer></script>
 
 </body>
 </html>
