@@ -3,7 +3,7 @@ const CORE_ASSETS = [
   "./",
   "./index.html",
   "./colab-theme.css",
-  "./colab-logo.svg",
+  "./app.js",
   "./manifest.json"
 ];
 
