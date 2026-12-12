@@ -9,13 +9,41 @@
 <body>
   <header class="collab-header">
     <div class="collab-header-brand">
-      <img class="collab-wordmark" src="./colab-wordmark.png" alt="Collab wordmark" />
+      <span id="collab-brand-label" class="collab-wordmark-text">COLLAB</span>
+      <img
+        class="collab-wordmark"
+        src="./colab-wordmark.png"
+        alt="Collab wordmark"
+        style="display:none;"
+        onload="this.style.display='block'; document.getElementById('collab-brand-label').style.display='none';"
+        onerror="this.remove();"
+      />
     </div>
-    <img class="collab-avatar" src="./ana-avatar.gif" alt="Coach Ana avatar" />
+    <img
+      class="collab-avatar"
+      src="./ana-avatar.gif"
+      alt="Coach Ana avatar"
+      onerror="this.style.display='none';"
+    />
   </header>
 
-  <main class="collab-hero">
-    <img src="./colab-banner.png" alt="Collab visual" />
+  <main class="collab-main">
+    <section class="collab-hero" id="collab-hero-wrap" style="display:none; margin:0; padding:0;">
+      <img
+        id="collab-hero-img"
+        src="./colab-banner.png"
+        alt="Collab visual"
+        onload="document.getElementById('collab-hero-wrap').style.display='block';"
+        onerror="document.getElementById('collab-hero-wrap').remove();"
+      />
+    </section>
+
+    <section class="collab-card">
+      <div class="collab-metric">COACH ANA // TELEMETRY SHELL</div>
+      <p class="collab-muted" style="margin-top:8px; margin-bottom:0;">
+        Active theme: <span class="collab-badge-ok">ONLINE</span> · Update <code>src</code> filenames in <code>index.html</code> to match your image files in the app folder.
+      </p>
+    </section>
   </main>
 
   <script>

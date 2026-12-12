@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-ana-v311";
+const CACHE_NAME = "coach-ana-v312";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -30,21 +30,30 @@ self.addEventListener("fetch", event => {
 
   // Network-first for HTML & app assets so updates never get stuck on a stale build
   event.respondWith(
-    fetch(event.request)
-      .then(res => {
+    (async () => {
+      try {
+        const res = await fetch(event.request);
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
         }
         return res;
-      })
-      .catch(async () => {
-        const cached = await caches.match(event.request, { ignoreSearch: true });
+      } catch (err) {
+        const cached =
+          (await caches.match(event.request)) ||
+          (await caches.match(event.request, { ignoreSearch: true }));
         if (cached) return cached;
+
         if (event.request.mode === "navigate") {
-          return caches.match("./index.html");
+          const shell = await caches.match("./index.html");
+          if (shell) return shell;
         }
-        return Response.error();
-      })
+
+        return new Response("", {
+          status: 503,
+          statusText: "Offline / Unavailable"
+        });
+      }
+    })()
   );
 });
