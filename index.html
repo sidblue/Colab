@@ -732,7 +732,7 @@
             <!-- SUB-TAB: CLIMB SIMULATOR & RIDE CLIMB ANALYSIS -->
             <div id="climbView" style="display:none;">
               <div id="climbSummaryBox"></div>
-                            <div id="gpxRoutePanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
+              <div id="gpxRoutePanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
                   <div class="kpi-label" style="color:var(--purple);">GPX Route Training Analyser</div>
                   <label for="gpxFileInput" style="margin:0; cursor:pointer; background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid var(--purple); border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700;">Choose .GPX</label>
@@ -982,7 +982,7 @@
   </script>
   <script>
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js?v=338").then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=339").then(reg => reg.update()).catch(() => {});
 }
 
 // ============================================================
@@ -1797,7 +1797,8 @@ function buildAthleteSnapshot() {
   const wt = getLatestWeight();
   const recentRidesSummary = cachedRides.slice(0, 5).map(r =>
     `${(r.start_date_local || "").slice(0, 10)}: ${r.name} (${fmtDur(r.moving_time)}, ${Math.round((r.distance || 0) / 1000)}km, ${Math.round(r.total_elevation_gain || 0)}m, NP ${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W, Load ${Math.round(r.icu_training_load || 0)})`
-  ).join("\n");
+  ).join("
+");
 
   return `Athlete Profile & Telemetry:
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
@@ -1901,7 +1902,8 @@ async function runGemini(overridePrompt = null) {
 
   try {
     const modeNote = isSkipOrEasyHome
-      ? "\nATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
+      ? "
+ATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
       : "";
     const prompt = `${buildAthleteSnapshot()}${modeNote}
 
@@ -2043,7 +2045,8 @@ Cooldown
   try {
     const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W. Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % or W grouped under Warmup, Main Set, Cooldown. No markdown code fences.`;
     const steps = await callGemini(prompt);
-    stepsEl.value = steps.replace(/```[a-z]*\n?/gi, "").trim();
+    stepsEl.value = steps.replace(/```[a-z]*
+?/gi, "").trim();
   } catch {
     stepsEl.value = `Warmup
 - 12m ramp 50%-70%
@@ -2251,7 +2254,7 @@ async function analyzeRideClimb(activityId) {
   if (!out) return;
 
   if (ride && typeof speakAnaPhrase === "function") {
-    speakAnaPhrase(`${ride.name}. ${durLabel}, ${distKm} kilometers, ${elevGain} meters climbing, ${npWatts} watts.`, { target: "coach" });
+    speakAnaPhrase(`${ride.name}. ${durLabel}, ${distKm} kilometers, ${elevGain} meters climbing, ${npWatts} watts.`, { target: "coach", instant: true });
   }
 
   out.textContent = "Ana is inspecting climb pacing...";
@@ -2434,7 +2437,7 @@ function selectClimbPreset(key) {
   if (typeof speakAnaPhrase === "function") {
     const prSpoken = formatPrSpoken(preset.pr);
     const pacingCue = getClimbPacingRecommendation(preset);
-    speakAnaPhrase(`${preset.name}. ${preset.distKm} km at ${preset.gradePct} percent.${prSpoken} ${pacingCue}`, { target: "coach" });
+    speakAnaPhrase(`${preset.name}. ${preset.distKm} km at ${preset.gradePct} percent.${prSpoken} ${pacingCue}`, { target: "coach", instant: true });
   }
 }
 
@@ -2818,16 +2821,31 @@ function speakAnaPhrase(text, opts = {}) {
   anaSpeechActiveTarget = target === "coach" ? "coach_loading" : target;
   updateSpeechButtonsUI();
 
+  let neuralDone = false;
+  const fallbackTimer = setTimeout(() => {
+    if (!neuralDone && seq === anaSpeechSeq && !anaAudioPlayer) {
+      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: false });
+    }
+  }, 1200);
+
   synthesizeWithGeminiTts(phrase).then(audioObj => {
+    neuralDone = true;
+    clearTimeout(fallbackTimer);
     if (seq !== anaSpeechSeq) return;
     if (!audioObj) {
-      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: true });
+      if (!anaAudioPlayer && !(typeof window !== "undefined" && window.speechSynthesis && window.speechSynthesis.speaking)) {
+        speakBrowserFallback(phrase, { ...opts, target, cancelFirst: true });
+      }
       return;
     }
     playAudioBlob(audioObj, phrase, target, seq);
   }).catch(() => {
+    neuralDone = true;
+    clearTimeout(fallbackTimer);
     if (seq !== anaSpeechSeq) return;
-    speakBrowserFallback(phrase, { ...opts, target, cancelFirst: true });
+    if (!anaAudioPlayer && !(typeof window !== "undefined" && window.speechSynthesis && window.speechSynthesis.speaking)) {
+      speakBrowserFallback(phrase, { ...opts, target, cancelFirst: true });
+    }
   });
 
   return true;
@@ -2986,7 +3004,6 @@ function parseGpxXml(xmlText, fallbackName = "Uploaded GPX") {
     throw new Error("No valid coordinates found in GPX.");
   }
 
-  // Smooth elevation slightly to filter GPS noise while preserving climbs
   const hasEle = rawPts.some(p => p.ele != null);
   let lastValidEle = rawPts.find(p => p.ele != null)?.ele ?? 0;
   const filledEle = rawPts.map(p => {
@@ -3030,7 +3047,6 @@ function parseGpxXml(xmlText, fallbackName = "Uploaded GPX") {
     samples.push({ distKm: cumDistM / 1000, ele: smoothEle[i], gradePct });
   }
 
-  // Detect notable climb segments (>= 300m distance and >= 25m gain)
   const climbs = [];
   let inClimb = false;
   let cStartIdx = 0;
@@ -3072,7 +3088,6 @@ function parseGpxXml(xmlText, fallbackName = "Uploaded GPX") {
   const wt = getLatestWeight();
   const totalMass = wt + 8.0;
 
-  // Estimate ride duration & NP via simple gravity + rolling + aero balance
   const avgSlope = cumDistM > 0 ? Math.max(0, gainM / cumDistM) : 0;
   const estAvgWatts = Math.round(ftp * (0.68 + Math.min(0.24, avgSlope * 2.2)));
   const fGrav = totalMass * 9.80665 * Math.sin(Math.atan(avgSlope));
@@ -3172,6 +3187,9 @@ function renderGpxAnalysis(gpx) {
   }
 
   drawGpxElevationProfile(gpx.samples);
+  if (typeof prewarmAnaAudio === "function") {
+    prewarmAnaAudio(`${gpx.name}. ${gpx.distKm} kilometers, ${gpx.gainM} meters climbing. Focus: ${gpx.focusTag}.`);
+  }
 }
 
 function drawGpxElevationProfile(samples) {
@@ -3258,25 +3276,31 @@ async function askAnaAboutGpxRoute() {
     return;
   }
 
-  if (out) {
-    out.style.display = "block";
-    out.textContent = "Ana is analysing your GPX route for training...";
-    out.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-
   const climbsDesc = Array.isArray(gpx.climbs) && gpx.climbs.length
     ? gpx.climbs.map((c, i) => `C${i + 1}: ${c.distKm}km @ ${c.avgGradePct}% (+${c.gainM}m)`).join(", ")
     : "Rolling / no major categorised climbs";
 
   const summaryMsg = `GPX Route "${gpx.name}": ${gpx.distKm} km, ${gpx.gainM} m gain, ${gpx.climbSharePct}% climbing, ≥8% gradients: ${gpx.steep8Km} km (max ~${gpx.maxGradePct}%), climbs [${climbsDesc}], est. ~${fmtDur(gpx.estDurationSecs)} / ~${gpx.estTss} TSS @ ~${gpx.estAvgWatts}W (${gpx.focusTag}).`;
 
-  const fallbackText = `${summaryMsg}
+  const fallbackText = `${summaryMsg}\n\nTraining Takeaway: ${gpx.focusTag}. Pace climbs steadily below threshold before pushing final ramps, and fuel 60–80 g/hr carbs if out over 75 minutes.`;
 
-Training Takeaway: ${gpx.focusTag}. Pace climbs steadily below threshold before pushing final ramps, and fuel 60–80 g/hr carbs if out over 75 minutes.`;
+  const instantLead = `${gpx.name}. ${gpx.distKm} kilometers, ${gpx.gainM} meters climbing. Focus: ${gpx.focusTag}.`;
+  if (typeof speakAnaPhrase === "function") {
+    speakAnaPhrase(instantLead, { target: "coach", instant: true, cancelFirst: true });
+  }
+
+  if (out) {
+    out.style.display = "block";
+    out.textContent = "Ana is analysing your GPX route for training...";
+    out.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 
   const { geminiKey } = getCreds();
   if (!geminiKey) {
     if (out) out.textContent = fallbackText;
+    if (typeof speakAnaPhrase === "function") {
+      speakAnaPhrase(fallbackText, { target: "coach", instant: true, cancelFirst: true });
+    }
     return;
   }
 
@@ -3285,21 +3309,26 @@ Training Takeaway: ${gpx.focusTag}. Pace climbs steadily below threshold before 
 
 ${summaryMsg}
 
-As Ana, give a concise, practical training analysis of this GPX route (under 110 words):
+As Ana, give a concise, practical training analysis of this GPX route (under 95 words, plain sentences without markdown bullets):
 1) Physiological demand & pacing strategy (including 4-min climbing/Mallorca prep relevance)
 2) Where it fits in a training week (and recovery/placement around key intervals)
 3) One fueling cue for the 78 kg target.`;
     const reply = await callGemini(prompt);
-    if (out) out.textContent = reply || fallbackText;
+    const finalText = (reply || fallbackText).trim();
+    if (typeof prewarmAnaAudio === "function") {
+      prewarmAnaAudio(finalText);
+    }
+    if (out) out.textContent = finalText;
     if (typeof speakAnaPhrase === "function") {
-      speakAnaPhrase(reply || fallbackText, { target: "coach" });
+      speakAnaPhrase(finalText, { target: "coach", instant: true, cancelFirst: true });
     }
   } catch (err) {
-    if (out) out.textContent = `${fallbackText}
-
-(Note: live AI call hit an error — ${err.message})`;
-  }
-}
+    const errText = `${fallbackText}\n\n(Note: live AI call hit an error — ${err.message})`;
+    if (out) out.textContent = errText;
+    if (typeof speakAnaPhrase === "function") {
+      speakAnaPhrase(fallbackText, { target: "coach", instant: true, cancelFirst: true });
+    }
+  }}
 
 document.addEventListener("DOMContentLoaded", initApp);
 
