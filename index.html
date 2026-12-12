@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Coach Ana · ICU + Gemini</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/jpeg" href="./colab-icon.jpg" />
-  <link rel="apple-touch-icon" href="./colab-icon.jpg" />
+  <link rel="icon" type="image/jpeg" href="./icon.jpg" />
+  <link rel="apple-touch-icon" href="./icon.jpg" />
   <style>
     :root {
       --bg: #0b1120;
@@ -982,7 +982,7 @@
   </script>
   <script>
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=335").then(reg => reg.update()).catch(() => {});
 }
 
 // ============================================================
@@ -1763,7 +1763,7 @@ function renderMallorcaRoutes() {
 // ============================================================
 // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
 // ============================================================
-const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
 async function callGemini(promptText) {
   const { geminiKey } = getCreds();
@@ -1813,6 +1813,9 @@ function getTodayScheduledContext() {
   const isRestScheduled = todayEvents.some(e => /rest|recovery\s*day|off/i.test(`${e.name || ""} ${e.description || ""}`));
   return { todayStr, todayEvents, isRestScheduled };
 }
+
+let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
+let restOverrideToday = localStorage.getItem("icu_rest_override_date") === isoDate(0) && localStorage.getItem("icu_rest_override_val") === "1";
 
 function evaluateReadinessFlags() {
   const latest = cachedWellness[cachedWellness.length - 1] || {};
@@ -2507,9 +2510,6 @@ function runClimbSimulation() {
 // ============================================================
 // MANUAL FEEL (1-10) & REST OVERRIDE
 // ============================================================
-let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
-let restOverrideToday = localStorage.getItem("icu_rest_override_date") === isoDate(0) && localStorage.getItem("icu_rest_override_val") === "1";
-
 function getFeelLabel(score) {
   if (!score) return "Tap 1–10";
   if (score <= 2) return `${score} — Wiped out`;
@@ -2565,7 +2565,7 @@ function toggleRestOverrideToday(checked) {
 // ============================================================
 // TEXT-TO-SPEECH (NATURAL GEMINI NEURAL VOICE + SMART FALLBACK)
 // ============================================================
-const GEMINI_TTS_MODELS = ["gemini-2.5-flash-tts", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+const GEMINI_TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts"];
 const ANA_GEMINI_VOICE = "Aoede";
 
 localStorage.removeItem("ana_preferred_tts_model");
