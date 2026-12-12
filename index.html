@@ -504,13 +504,47 @@
       </div>
       <div class="splash-card">
         <div class="splash-actions">
-          <button id="enterAppBtn" type="button" onclick="enterCoachApp(0)">Overview</button>
-          <button type="button" class="secondary" onclick="enterCoachApp(2)">Coach Ana</button>
+          <button id="enterAppBtn" type="button" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(0);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(0);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(0);}">Overview</button>
+          <button type="button" class="secondary" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(2);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(2);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(2);}">Coach Ana</button>
         </div>
       </div>
       <div class="splash-footer-hint">TAP TO ENTER THE LAB</div>
     </div>
   </div>
+
+  <script>
+    (function () {
+      function dismissSplashFallback(targetPage) {
+        var pageIdx = Number(targetPage) || 0;
+        var splash = document.getElementById("anaSplash");
+        if (splash) {
+          splash.classList.add("hidden");
+          splash.style.display = "none";
+          splash.style.pointerEvents = "none";
+        }
+        var track = document.getElementById("pagesTrack");
+        if (track) {
+          track.style.transform = "translate3d(-" + (pageIdx * 100) + "%, 0, 0)";
+        }
+        for (var i = 0; i <= 3; i++) {
+          var sec = document.getElementById("page" + i);
+          if (sec) sec.classList.toggle("active", i === pageIdx);
+          var nav = document.getElementById("navBtn" + i);
+          if (nav) nav.classList.toggle("active", i === pageIdx);
+        }
+      }
+      window.__dismissSplashFallback = dismissSplashFallback;
+      var prevEnter = window.enterCoachApp;
+      if (typeof prevEnter !== "function") {
+        window.enterCoachApp = function (targetPage) {
+          dismissSplashFallback(targetPage);
+          if (typeof window.goToPage === "function") {
+            window.goToPage(targetPage);
+          }
+        };
+      }
+    })();
+  </script>
 
   <header>
     <div>
