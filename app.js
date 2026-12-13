@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=361").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=362").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -3119,6 +3119,54 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         ctx.fillText(d.year.slice(2), x + Math.max(0, barW / 2 - 7), h - 6);
       });
     }
+
+    
+    // ============================================================
+    // KEY METRICS EXPLAINER MODAL (?)
+    // ============================================================
+    const KEY_METRICS_GUIDE = [
+      { term: "Form (TSB)", badge: "CTL − ATL", color: "var(--accent)", desc: "Training Stress Balance: positive values (+5 to +25) mean fresher legs; −15 to +5 is optimal race/climbing form; below −25 signals heavy fatigue." },
+      { term: "Fitness (CTL)", badge: "42d Load", color: "#38bdf8", desc: "Chronic Training Load: rolling ~42-day average daily training stress. Tracks your long-term aerobic and climbing base." },
+      { term: "Fatigue (ATL)", badge: "7d Load", color: "var(--purple)", desc: "Acute Training Load: rolling ~7-day average daily stress. Shows recent short-term workload." },
+      { term: "42d eFTP & W/kg", badge: "Threshold", color: "var(--green)", desc: "Estimated Functional Threshold Power over the last 42 days, divided by body weight (kg). Key benchmark for 4-minute and sustained climbs." },
+      { term: "Sleep & HRV", badge: "Readiness", color: "#60a5fa", desc: "Last night's sleep duration/score and Heart Rate Variability (ms). Dips alongside high ATL or low feel suggest dialing back intensity." },
+      { term: "NP · IF · VI · TSS", badge: "Ride Metrics", color: "var(--amber)", desc: "Normalised Power (physiological cost of surges), Intensity Factor (NP ÷ FTP), Variability Index (NP ÷ Avg Power, ~1.00 = steady), and Training Stress Score (load)." }
+    ];
+
+    function renderMetricsHelp() {
+      const body = document.getElementById("metricsHelpBody");
+      if (!body) return;
+      body.innerHTML = KEY_METRICS_GUIDE.map(item => `
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+            <strong style="color:var(--text); font-size:14px;">${escapeHtml(item.term)}</strong>
+            <span style="font-size:11px; font-weight:800; color:${item.color};">${escapeHtml(item.badge)}</span>
+          </div>
+          <div class="sub" style="color:var(--muted); line-height:1.45;">${escapeHtml(item.desc)}</div>
+        </div>
+      `).join("");
+    }
+
+    function toggleMetricsHelp(forceOpen) {
+      const modal = document.getElementById("metricsHelpModal");
+      if (!modal) return;
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : modal.style.display === "none";
+      if (shouldOpen) {
+        renderMetricsHelp();
+        modal.style.display = "flex";
+      } else {
+        modal.style.display = "none";
+      }
+    }
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        const modal = document.getElementById("metricsHelpModal");
+        if (modal && modal.style.display !== "none") {
+          toggleMetricsHelp(false);
+        }
+      }
+    });
 
     // ============================================================
     // BOOTSTRAP
