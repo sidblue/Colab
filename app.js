@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=364").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=365").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -3024,6 +3024,7 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       let maxDateStr = "";
 
       const yearlyMap = {};
+      const allRides = [];
       const prs = {
         longestDist: null,
         biggestClimb: null,
@@ -3098,6 +3099,16 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         const rawActId = iId >= 0 ? String(cols[iId] || "").trim() : "";
         const actId = /^\d+$/.test(rawActId) ? rawActId : "";
         const metaBase = { id: actId, name: actName, date: shortDate, type: actType };
+        allRides.push({
+          id: actId,
+          name: actName,
+          date: shortDate,
+          type: actType,
+          ts: Number.isFinite(ts) ? ts : 0,
+          distStr: `${distKm.toFixed(1)} km`,
+          elevStr: `${Math.round(elevM).toLocaleString()} m`,
+          durStr: fmtDur(moveSecs)
+        });
         maybeUpdatePr("longestDist", distKm, { ...metaBase, valStr: `${distKm.toFixed(1)} km` });
         maybeUpdatePr("biggestClimb", elevM, { ...metaBase, valStr: `${Math.round(elevM).toLocaleString()} m` });
         maybeUpdatePr("longestTime", moveSecs, { ...metaBase, valStr: fmtDur(moveSecs) });
@@ -3130,6 +3141,12 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const yearly = Object.values(yearlyMap).sort((a, b) => a.year.localeCompare(b.year));
       const dateRange = minDateStr && maxDateStr ? `${minDateStr} – ${maxDateStr}` : `${yearly[0]?.year || ""} – ${yearly[yearly.length - 1]?.year || ""}`;
 
+      // Keep up to 1500 most recent cycling rides with Strava links so localStorage stays compact
+      const sortedActivities = allRides
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        .slice(0, 1500)
+        .map(({ ts, ...rest }) => rest);
+
       return {
         importedAt: new Date().toISOString().slice(0, 10),
         totalActivities,
@@ -3139,7 +3156,8 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         totalHours: Math.round(totalSecs / 3600),
         dateRange,
         yearly,
-        prs
+        prs,
+        activities: sortedActivities
       };
     }
 
@@ -3215,7 +3233,68 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         }).join("");
       }
 
+      renderStravaActivitiesList();
       requestAnimationFrame(() => drawStravaYearlyChart());
+    }
+
+    let stravaActivitiesExpanded = false;
+    function toggleStravaActivitiesList(forceOpen) {
+      stravaActivitiesExpanded = typeof forceOpen === "boolean" ? forceOpen : !stravaActivitiesExpanded;
+      const panel = document.getElementById("stravaActivitiesPanel");
+      const btn = document.getElementById("toggleStravaActivitiesBtn");
+      if (panel) panel.style.display = stravaActivitiesExpanded ? "block" : "none";
+      if (btn) btn.textContent = stravaActivitiesExpanded ? "Hide List" : "Show List";
+      if (stravaActivitiesExpanded) renderStravaActivitiesList();
+    }
+
+    function renderStravaActivitiesList() {
+      const listEl = document.getElementById("stravaActivitiesList");
+      const badgeEl = document.getElementById("stravaActivitiesCountBadge");
+      const items = Array.isArray(cachedStravaArchive?.activities) ? cachedStravaArchive.activities : [];
+
+      if (badgeEl) {
+        badgeEl.textContent = items.length ? `(${items.length.toLocaleString()})` : "";
+      }
+      if (!listEl) return;
+
+      if (!items.length) {
+        listEl.innerHTML = `<div class="sub">Re-import activities.csv to populate the full rides list with Strava links.</div>`;
+        return;
+      }
+
+      const q = (document.getElementById("stravaActivitySearch")?.value || "").trim().toLowerCase();
+      const filtered = q
+        ? items.filter(a =>
+            String(a.name || "").toLowerCase().includes(q) ||
+            String(a.date || "").toLowerCase().includes(q) ||
+            String(a.type || "").toLowerCase().includes(q)
+          )
+        : items;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="sub">No matching rides found.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.slice(0, 200).map(a => {
+        const cleanId = a.id && /^\d+$/.test(String(a.id)) ? String(a.id) : "";
+        const url = cleanId ? `https://www.strava.com/activities/${cleanId}` : "";
+        const titleHtml = url
+          ? `<a href="${url}" target="_blank" rel="noopener" style="font-weight:700; color:var(--text); text-decoration:none;">${escapeHtml(a.name)}</a>`
+          : `<span style="font-weight:700; color:var(--text);">${escapeHtml(a.name)}</span>`;
+        const linkHtml = url
+          ? ` • <a href="${url}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:600; text-decoration:none;">Strava ↗</a>`
+          : ` • <span class="sub">No ID</span>`;
+
+        return `
+          <div class="ride-row" style="cursor:default; padding:8px 0;">
+            <div style="min-width:0;">
+              <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${titleHtml}</div>
+              <div class="sub">${escapeHtml(a.date || "")} • ${escapeHtml(a.durStr || "")} • ${escapeHtml(a.distStr || "")} • ${escapeHtml(a.elevStr || "")}${linkHtml}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
     function drawStravaYearlyChart() {
