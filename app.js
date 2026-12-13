@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=359").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=361").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -2091,7 +2091,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       return new Blob([bytes], { type: mimeType });
     }
 
-    async function fetchSingleTtsModel(model, phrase, geminiKey, timeoutMs = 4500) {
+    async function fetchSingleTtsModel(model, phrase, geminiKey, timeoutMs = 12000) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
@@ -2144,7 +2144,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
 
       const task = (async () => {
         if (preferredTtsModel) {
-          const hit = await fetchSingleTtsModel(preferredTtsModel, phrase, geminiKey, 4500);
+          const hit = await fetchSingleTtsModel(preferredTtsModel, phrase, geminiKey, 12000);
           if (hit) {
             anaTtsMemoryCache.set(phrase, hit);
             return hit;
@@ -2156,7 +2156,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
         try {
           const winner = await Promise.any(
             GEMINI_TTS_MODELS.map(async m => {
-              const r = await fetchSingleTtsModel(m, phrase, geminiKey, 4500);
+              const r = await fetchSingleTtsModel(m, phrase, geminiKey, 12000);
               if (!r) throw new Error("no audio");
               return r;
             })
