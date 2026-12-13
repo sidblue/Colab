@@ -158,6 +158,53 @@
       white-space: nowrap;
     }
 
+    .tab-btn.coach-subtab {
+      padding: 11px 10px;
+      font-size: 14px;
+      font-weight: 800;
+      border-radius: 10px;
+      border-width: 1.5px;
+    }
+
+    #coachTabBrief.coach-subtab {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    #coachTabBrief.coach-subtab.active {
+      color: #061322;
+      background: #38bdf8;
+      border-color: #7dd3fc;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+
+    #coachTabWorkout.coach-subtab {
+      color: #f59e0b;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    #coachTabWorkout.coach-subtab.active {
+      color: #1c1002;
+      background: #f59e0b;
+      border-color: #fbbf24;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
+    }
+
+    #coachTabClimb.coach-subtab {
+      color: #22c55e;
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    #coachTabClimb.coach-subtab.active {
+      color: #051b0d;
+      background: #22c55e;
+      border-color: #4ade80;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.28);
+    }
+
     .tab-btn.active {
       background: rgba(56, 189, 248, 0.15);
       color: var(--accent);
@@ -689,10 +736,10 @@
         <section id="page2" class="page-section">
           <div class="card">
             <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
-              <div class="tab-bar" role="tablist" aria-label="Coach views" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
-                <button id="coachTabBrief" type="button" class="tab-btn active" onclick="switchCoachTab('brief')">Coach</button>
-                <button id="coachTabWorkout" type="button" class="tab-btn" onclick="switchCoachTab('workout')">Workout</button>
-                <button id="coachTabClimb" type="button" class="tab-btn" onclick="switchCoachTab('climb')">Climb Sim</button>
+              <div class="tab-bar" role="tablist" aria-label="Coach views" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+                <button id="coachTabBrief" type="button" class="tab-btn coach-subtab active" onclick="switchCoachTab('brief')">Coach</button>
+                <button id="coachTabWorkout" type="button" class="tab-btn coach-subtab" onclick="switchCoachTab('workout')">Workout</button>
+                <button id="coachTabClimb" type="button" class="tab-btn coach-subtab" onclick="switchCoachTab('climb')">Climb Sim</button>
               </div>
               <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px;">
                 <button id="speakCoachBtn" type="button" class="secondary" onclick="toggleSpeakCoach()">Listen</button>
@@ -914,7 +961,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=352" defer></script>
+  <script src="./app.js?v=353" defer></script>
 
 </body>
 </html>
