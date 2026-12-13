@@ -140,6 +140,13 @@
       border: 1px solid var(--border);
     }
 
+    button.danger,
+    button.speaking-stop {
+      background: var(--red);
+      color: #ffffff;
+      border: 1px solid #f87171;
+    }
+
     .tab-bar {
       display: flex;
       gap: 6px;
@@ -939,7 +946,7 @@
             <div id="debriefInlineAnalysisWrap" style="display:none; background:#0f172a; border:1px solid var(--accent); border-radius:9px; padding:10px 12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
                 <div class="kpi-label" style="color:var(--accent);">Ana's Quick Debrief</div>
-                <button type="button" class="secondary" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakDebriefAnalysis()">Listen</button>
+                <button id="speakDebriefBtn" type="button" class="secondary" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakDebriefAnalysis()">Listen</button>
               </div>
               <div id="debriefInlineAnalysis" style="font-size:13px; line-height:1.5; white-space:pre-wrap; color:var(--text);"></div>
             </div>
@@ -996,7 +1003,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=359" defer></script>
+  <script src="./app.js?v=360" defer></script>
 
 </body>
 </html>

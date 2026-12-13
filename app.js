@@ -1178,8 +1178,12 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise and actiona
     }
 
     function speakDebriefAnalysis() {
+      if (anaSpeechActiveTarget === "debrief" || anaSpeechActiveTarget === "debrief_loading") {
+        stopAnaSpeech();
+        return;
+      }
       if (lastDebriefAnalysisText && typeof speakAnaPhrase === "function") {
-        speakAnaPhrase(lastDebriefAnalysisText, { target: "coach" });
+        speakAnaPhrase(lastDebriefAnalysisText, { target: "debrief" });
       }
     }
 
@@ -1218,7 +1222,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
         lastDebriefAnalysisText = reply;
         if (inlineOut) inlineOut.textContent = reply;
         if (typeof speakAnaPhrase === "function") {
-          speakAnaPhrase(reply, { target: "coach" });
+          speakAnaPhrase(reply, { target: "debrief" });
         }
       } catch (err) {
         if (inlineOut) inlineOut.textContent = `Debrief error: ${err.message}`;
@@ -1249,7 +1253,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
         <div style="background:#0f172a; border:1px solid ${m.role === "Ana" ? "var(--accent)" : "var(--border)"}; border-radius:9px; padding:10px 12px; font-size:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
             <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
-            ${m.role === "Ana" ? `<button type="button" class="secondary" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">Listen</button>` : ""}
+            ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
           </div>
           <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
         </div>
@@ -2045,13 +2049,34 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       const coachBtn = document.getElementById("speakCoachBtn");
       if (coachBtn) {
         if (anaSpeechActiveTarget === "coach_loading") {
-          coachBtn.textContent = "Loading...";
+          coachBtn.textContent = "Stop";
+          coachBtn.classList.add("speaking-stop");
         } else if (anaSpeechActiveTarget === "coach") {
           coachBtn.textContent = "Stop";
+          coachBtn.classList.add("speaking-stop");
         } else {
           coachBtn.textContent = "Listen";
+          coachBtn.classList.remove("speaking-stop");
         }
       }
+
+      const debriefBtn = document.getElementById("speakDebriefBtn");
+      if (debriefBtn) {
+        if (anaSpeechActiveTarget === "debrief_loading" || anaSpeechActiveTarget === "debrief") {
+          debriefBtn.textContent = "Stop";
+          debriefBtn.classList.add("speaking-stop");
+        } else {
+          debriefBtn.textContent = "Listen";
+          debriefBtn.classList.remove("speaking-stop");
+        }
+      }
+
+      document.querySelectorAll("[data-chat-speak-idx]").forEach(btn => {
+        const idx = btn.getAttribute("data-chat-speak-idx");
+        const isActive = anaSpeechActiveTarget === `chat_${idx}_loading` || anaSpeechActiveTarget === `chat_${idx}`;
+        btn.textContent = isActive ? "Stop" : "Listen";
+        btn.classList.toggle("speaking-stop", isActive);
+      });
     }
 
     function cleanSpeechText(raw) {
@@ -2251,7 +2276,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
         return started;
       }
 
-      anaSpeechActiveTarget = target === "coach" ? "coach_loading" : target;
+      anaSpeechActiveTarget = target ? `${target}_loading` : "global_loading";
       updateSpeechButtonsUI();
 
       synthesizeWithGeminiTts(phrase).then(audioObj => {
@@ -2280,7 +2305,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     }
 
     function toggleSpeakCoach() {
-      if (anaSpeechActiveTarget === "coach") {
+      if (anaSpeechActiveTarget === "coach" || anaSpeechActiveTarget === "coach_loading") {
         stopAnaSpeech();
         return;
       }
@@ -2295,7 +2320,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     function speakChatReply(idx) {
       const item = coachChatHistory[idx];
       if (!item) return;
-      if (anaSpeechActiveTarget === `chat_${idx}`) {
+      if (anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading`) {
         stopAnaSpeech();
         return;
       }
