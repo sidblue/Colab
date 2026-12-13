@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=356").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=357").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -961,9 +961,12 @@ if ("serviceWorker" in navigator) {
       const latest = cachedWellness[cachedWellness.length - 1] || {};
       const ftp = getEffectiveFtp();
       const wt = getLatestWeight();
-      const recentRidesSummary = cachedRides.slice(0, 5).map(r =>
-        `${(r.start_date_local || "").slice(0, 10)}: ${r.name} (${fmtDur(r.moving_time)}, ${Math.round((r.distance || 0) / 1000)}km, ${Math.round(r.total_elevation_gain || 0)}m, NP ${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W, Load ${Math.round(r.icu_training_load || 0)})`
-      ).join("\n");
+      const todayStr = isoDate(0);
+      const recentRidesSummary = cachedRides.slice(0, 5).map(r => {
+        const rDate = (r.start_date_local || "").slice(0, 10);
+        const dayTag = rDate === todayStr ? " [TODAY]" : "";
+        return `${rDate}${dayTag}: ${r.name} (${fmtDur(r.moving_time)}, ${Math.round((r.distance || 0) / 1000)}km, ${Math.round(r.total_elevation_gain || 0)}m, NP ${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W, Load ${Math.round(r.icu_training_load || 0)})`;
+      }).join("\n");
 
       const archiveLine = cachedStravaArchive
         ? `\n- Strava Career History (${cachedStravaArchive.dateRange}): ${cachedStravaArchive.rideCount} rides, ${Math.round(cachedStravaArchive.totalKm).toLocaleString()} km, ${Math.round(cachedStravaArchive.totalElevM).toLocaleString()} m climbing. Career PRs: Longest ${cachedStravaArchive.prs.longestDist?.valStr || "N/A"}, Biggest Climb ${cachedStravaArchive.prs.biggestClimb?.valStr || "N/A"}, Peak Power ${cachedStravaArchive.prs.maxWatts?.valStr || "N/A"}, Best Weighted Power ${cachedStravaArchive.prs.bestNp?.valStr || "N/A"}.`
@@ -993,6 +996,7 @@ if ("serviceWorker" in navigator) {
         : "";
 
       return `Athlete Profile & Telemetry:
+- Today's Local Date: ${todayStr} (always check ride dates against ${todayStr}—never call a ride from ${todayStr} "yesterday's ride").
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
 - Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${archiveLine}${climbSimLine}${gpxLine}${upcomingLine}
@@ -1041,8 +1045,12 @@ ${recentRidesSummary || "None"}`;
 
       const { todayStr, todayEvents, isRestScheduled } = getTodayScheduledContext();
       const readiness = evaluateReadinessFlags();
+      const latestRide = cachedRides[0] || null;
+      const latestRideDate = (latestRide?.start_date_local || "").slice(0, 10);
+      const rideIsToday = Boolean(latestRide && latestRideDate === todayStr);
+      const rideSig = latestRide ? `${latestRide.id || ""}:${latestRideDate}:${Math.round(latestRide.icu_training_load || 0)}:${Math.round(latestRide.moving_time || 0)}` : "";
       const gpxSig = lastParsedGpx ? `${lastParsedGpx.name}:${lastParsedGpx.distKm}:${lastParsedGpx.gainM}` : "";
-      const currentSig = `${todayStr}|rest=${isRestScheduled}|ovr=${restOverrideToday}|feel=${selectedFeelScore ?? ""}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}|gpx=${gpxSig}`;
+      const currentSig = `${todayStr}|rest=${isRestScheduled}|ovr=${restOverrideToday}|feel=${selectedFeelScore ?? ""}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}|ride=${rideSig}|gpx=${gpxSig}`;
 
       if (!force && localStorage.getItem("icu_brief_date") === todayStr && localStorage.getItem("icu_brief_sig") === currentSig && localStorage.getItem("icu_cached_brief")) {
         out.textContent = localStorage.getItem("icu_cached_brief");
@@ -1056,11 +1064,16 @@ ${recentRidesSummary || "None"}`;
           ? `GUARDRAIL: Rest is scheduled or recovery flags are elevated (${readiness.reasons.join("; ") || "rest day"}). Do NOT prescribe 4-min VO2 repeats today—recommend rest or an easy recovery spin.`
           : `READINESS: Clear (${readiness.reasons.join("; ") || "metrics green"}).`;
 
+        const rideDebriefInstruction = rideIsToday && latestRide
+          ? `TODAY'S RIDE DEBRIEF: The latest ride ("${latestRide.name}", ${fmtDur(latestRide.moving_time)}, ${Math.round((latestRide.distance || 0) / 1000)} km, ${Math.round(latestRide.total_elevation_gain || 0)} m, NP ${Math.round(latestRide.icu_weighted_avg_watts || latestRide.average_watts || 0)}W, Load ${Math.round(latestRide.icu_training_load || 0)}) occurred TODAY (${todayStr}), NOT yesterday. Give a proper debrief of today's ride (effort/load, pacing/climbing takeaway, and recovery/refuel) alongside today's call.`
+          : `Note any latest ride impact accurately using its actual date (do not call a ${todayStr} ride "yesterday's ride").`;
+
         const prompt = `${buildAthleteSnapshot()}
 Today Scheduled: ${eventSummary}
 ${guardInstruction}
+${rideDebriefInstruction}
 
-Write a crisp daily brief (max 120 words) as Ana: state today's call, note any latest ride impact, and give one 78 kg fueling/climbing cue.`;
+Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's call, give a proper debrief of today's ride if one was done today, and give one 78 kg fueling/climbing cue.`;
         const reply = await callGemini(prompt);
         out.textContent = reply;
         localStorage.setItem("icu_cached_brief", reply);
