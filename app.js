@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=362").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=363").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -257,8 +257,125 @@ if ("serviceWorker" in navigator) {
     }
 
     // ============================================================
-    // 42-DAY POWER CURVES & ESTIMATED FTP (eFTP)
+    // 42-DAY POWER CURVES, DURATION PEAKS & ESTIMATED FTP (eFTP)
     // ============================================================
+    const PDC_KEY_DURATIONS = [
+      { key: "5s", secs: 5, label: "5s Sprint" },
+      { key: "15s", secs: 15, label: "15s Neuromuscular" },
+      { key: "1m", secs: 60, label: "1m Anaerobic" },
+      { key: "4m", secs: 240, label: "4m VO2 / Climb" },
+      { key: "8m", secs: 480, label: "8m Sust. Climb" },
+      { key: "20m", secs: 1200, label: "20m Threshold" },
+      { key: "60m", secs: 3600, label: "60m Endurance" }
+    ];
+
+    function getWattsAtDurationFromCurve(curveObj, targetSecs) {
+      if (!curveObj || typeof curveObj !== "object") return null;
+      if (curveObj.curve && typeof curveObj.curve === "object") {
+        const nested = getWattsAtDurationFromCurve(curveObj.curve, targetSecs);
+        if (nested) return nested;
+      }
+      const wattsArr = Array.isArray(curveObj.watts) ? curveObj.watts : (Array.isArray(curveObj.values) ? curveObj.values : null);
+      const secsArr = Array.isArray(curveObj.secs) ? curveObj.secs : null;
+      if (!Array.isArray(wattsArr) || !wattsArr.length) return null;
+
+      let rawW = null;
+      if (Array.isArray(secsArr) && secsArr.length === wattsArr.length) {
+        const exactIdx = secsArr.findIndex(s => Number(s) === targetSecs);
+        if (exactIdx >= 0) {
+          rawW = Number(wattsArr[exactIdx]);
+        } else {
+          // Find closest sample within 15% tolerance if exact second bucket isn't present
+          let bestIdx = -1;
+          let bestDiff = Infinity;
+          for (let i = 0; i < secsArr.length; i++) {
+            const s = Number(secsArr[i]);
+            if (!Number.isFinite(s)) continue;
+            const diff = Math.abs(s - targetSecs);
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestIdx = i;
+            }
+          }
+          if (bestIdx >= 0 && bestDiff <= Math.max(2, targetSecs * 0.15)) {
+            rawW = Number(wattsArr[bestIdx]);
+          }
+        }
+      } else if (wattsArr.length >= targetSecs) {
+        rawW = Number(wattsArr[targetSecs - 1]);
+      }
+
+      return Number.isFinite(rawW) && rawW > 30 && rawW < 2500 ? Math.round(rawW) : null;
+    }
+
+    function extractPowerProfileFromCurve(curveObj, weightKg = null) {
+      if (!curveObj || typeof curveObj !== "object") return null;
+      const wt = Number(weightKg) > 30 ? Number(weightKg) : getLatestWeight();
+      const peaks = {};
+      let foundCount = 0;
+
+      for (const d of PDC_KEY_DURATIONS) {
+        const w = getWattsAtDurationFromCurve(curveObj, d.secs);
+        if (w) {
+          peaks[d.key] = {
+            secs: d.secs,
+            label: d.label,
+            watts: w,
+            wkg: Number((w / wt).toFixed(2))
+          };
+          foundCount++;
+        }
+      }
+      if (!foundCount) return null;
+
+      // Determine relative strengths & weaknesses vs benchmark curve ratios (relative to eFTP/20m)
+      const ftpRef = extractEstimatedFtpFromCurve(curveObj) || (peaks["20m"] ? Math.round(peaks["20m"].watts * 0.95) : null);
+      const expectedRatios = { "5s": 3.25, "15s": 2.75, "1m": 1.85, "4m": 1.24, "8m": 1.12, "20m": 1.05, "60m": 0.92 };
+      const ranked = [];
+
+      if (ftpRef && ftpRef > 50) {
+        for (const [k, p] of Object.entries(peaks)) {
+          const expRatio = expectedRatios[k];
+          if (!expRatio) continue;
+          const actualRatio = p.watts / ftpRef;
+          const deltaPct = Math.round(((actualRatio - expRatio) / expRatio) * 100);
+          ranked.push({ key: k, label: p.label, watts: p.watts, wkg: p.wkg, deltaPct });
+        }
+        ranked.sort((a, b) => b.deltaPct - a.deltaPct);
+      }
+
+      const strengths = ranked.filter(r => r.deltaPct >= 3).slice(0, 2);
+      const weaknesses = ranked.filter(r => r.deltaPct <= -3).slice(-2).reverse();
+      const gapTo5Wkg4m = peaks["4m"]
+        ? {
+            currentWkg: peaks["4m"].wkg,
+            currentWatts: peaks["4m"].watts,
+            targetWkg: 5.0,
+            targetWattsAtCurrentWt: Math.round(5.0 * wt),
+            targetWattsAtGoalWt: Math.round(5.0 * TARGET_WEIGHT),
+            wkgGap: Number((5.0 - peaks["4m"].wkg).toFixed(2))
+          }
+        : null;
+
+      return { weightKg: Number(wt.toFixed(1)), ftpRef, peaks, ranked, strengths, weaknesses, gapTo5Wkg4m };
+    }
+
+    function get42dPowerProfile(weightKg = null) {
+      const raw = powerCurve?.raw || powerCurve;
+      if (raw && typeof raw === "object") {
+        const prof = extractPowerProfileFromCurve(raw, weightKg);
+        if (prof) return prof;
+      }
+      try {
+        const cached = JSON.parse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
+        const cachedRaw = cached?.raw || cached;
+        if (cachedRaw && typeof cachedRaw === "object") {
+          return extractPowerProfileFromCurve(cachedRaw, weightKg);
+        }
+      } catch {}
+      return null;
+    }
+
     function extractEstimatedFtpFromCurve(curveObj) {
       if (!curveObj || typeof curveObj !== "object") return null;
 
@@ -272,18 +389,8 @@ if ("serviceWorker" in navigator) {
         if (nested) return nested;
       }
 
-      const wattsArr = Array.isArray(curveObj.watts) ? curveObj.watts : (Array.isArray(curveObj.values) ? curveObj.values : null);
-      const secsArr = Array.isArray(curveObj.secs) ? curveObj.secs : null;
-      if (Array.isArray(wattsArr) && wattsArr.length) {
-        let p1200 = null;
-        if (Array.isArray(secsArr) && secsArr.length === wattsArr.length) {
-          const idx1200 = secsArr.findIndex(s => Number(s) >= 1200);
-          if (idx1200 >= 0) p1200 = Number(wattsArr[idx1200]);
-        } else if (wattsArr.length >= 1200) {
-          p1200 = Number(wattsArr[1199]);
-        }
-        if (Number.isFinite(p1200) && p1200 > 50 && p1200 < 900) return Math.round(p1200 * 0.95);
-      }
+      const p1200 = getWattsAtDurationFromCurve(curveObj, 1200);
+      if (Number.isFinite(p1200) && p1200 > 50 && p1200 < 900) return Math.round(p1200 * 0.95);
 
       return null;
     }
@@ -1014,6 +1121,24 @@ if ("serviceWorker" in navigator) {
         gpxLine = `\n- Loaded GPX Route ("${g.name}"): ${g.distKm} km, ${g.gainM} m gain, ${g.climbSharePct}% climbing, ≥8% gradients ${g.steep8Km} km (max ~${g.maxGradePct}%), est. ~${fmtDur(g.estDurationSecs)} / ~${g.estTss} TSS @ ~${g.estAvgWatts}W (IF ${g.intensityFactor}), Focus: ${g.focusTag}. Climbs: ${topClimbs}.`;
       }
 
+      const pdc = get42dPowerProfile(wt);
+      let pdcLine = "";
+      if (pdc && pdc.peaks && Object.keys(pdc.peaks).length) {
+        const peakSummary = Object.entries(pdc.peaks)
+          .map(([k, v]) => `${k}: ${v.watts}W (${v.wkg.toFixed(2)} W/kg)`)
+          .join(", ");
+        const strText = pdc.strengths.length
+          ? pdc.strengths.map(s => `${s.label} (+${s.deltaPct}% vs curve)`).join(", ")
+          : "Balanced profile";
+        const weakText = pdc.weaknesses.length
+          ? pdc.weaknesses.map(w => `${w.label} (${w.deltaPct}% vs curve)`).join(", ")
+          : "No major curve drop-off";
+        const gap4mText = pdc.gapTo5Wkg4m
+          ? ` | 4-min Mallorca Benchmark: currently ${pdc.gapTo5Wkg4m.currentWatts}W (${pdc.gapTo5Wkg4m.currentWkg.toFixed(2)} W/kg) vs 5.0 W/kg target (${pdc.gapTo5Wkg4m.targetWattsAtGoalWt}W @ ${TARGET_WEIGHT}kg, gap ${pdc.gapTo5Wkg4m.wkgGap > 0 ? "+" + pdc.gapTo5Wkg4m.wkgGap.toFixed(2) : "0.00"} W/kg).`
+          : "";
+        pdcLine = `\n- 42-Day Power-Duration Curve (PDC @ ${wt.toFixed(1)}kg): ${peakSummary}. Relative Strengths: ${strText}. Relative Limiters: ${weakText}.${gap4mText}`;
+      }
+
       const upcomingLine = Array.isArray(cachedUpcoming) && cachedUpcoming.length
         ? `\n- Scheduled Upcoming Events: ${cachedUpcoming.slice(0, 5).map(e => `${(e.start_date_local || "").slice(0, 10)} — ${e.name || e.category}`).join("; ")}.`
         : "";
@@ -1022,7 +1147,7 @@ if ("serviceWorker" in navigator) {
 - Today's Local Date: ${todayStr} (always check ride dates against ${todayStr}—never call a ride from ${todayStr} "yesterday's ride").
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
-- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${archiveLine}${climbSimLine}${gpxLine}${upcomingLine}
+- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${pdcLine}${archiveLine}${climbSimLine}${gpxLine}${upcomingLine}
 - Recent Rides:
 ${recentRidesSummary || "None"}`;
     }
@@ -1130,11 +1255,16 @@ Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's
         const modeNote = isSkipOrEasyHome
           ? "\nATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
           : "";
-        const prompt = `${buildAthleteSnapshot()}${modeNote}
+        const isPowerProfileQuery = /strength|weakness|limiter|power curve|power profile|pdc|sprint|anaerobic|vo2|threshold|endurance|where am i strong|what should i work on/i.test(q);
+        const pdcInstruction = isPowerProfileQuery
+          ? "\nCOACHING FOCUS: Break down my 42-day Power-Duration Curve (5s, 15s, 1m, 4m, 8m, 20m, 60m in W and W/kg), pinpoint my top physiological strength vs. biggest limiter relative to my Mallorca 4-min 5.0 W/kg goal, and give 2 concrete session prescriptions to close the gap."
+          : "\nCOACHING RULE: Use my 42-day Power-Duration Curve (PDC) strengths/limiters and readiness metrics when giving pacing, interval, or training advice. Be specific with watts and W/kg.";
+
+        const prompt = `${buildAthleteSnapshot()}${modeNote}${pdcInstruction}
 
 Athlete question: ${q}
 
-Respond directly as Ana, a sharp road cycling coach. Keep it concise and actionable.`;
+Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific with numbers, and actionable.`;
         const reply = await callGemini(prompt);
         coachChatHistory.push({ role: "Ana", text: reply });
       } catch (err) {
