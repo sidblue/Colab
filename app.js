@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=358").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=359").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -390,6 +390,23 @@ if ("serviceWorker" in navigator) {
           .sort((a, b) => String(a.start_date_local || "").localeCompare(String(b.start_date_local || "")));
 
         powerCurve = await fetchPowerCurves(42).catch(() => null);
+        if (!powerCurve?.eftp) {
+          try {
+            const prof = await icuFetch("");
+            const profEftp = Number(prof?.icu_eftp ?? prof?.eftp ?? prof?.sportSettings?.find?.(s => /Ride/i.test(s?.type || ""))?.eftp);
+            if (Number.isFinite(profEftp) && profEftp > 50 && profEftp < 900) {
+              powerCurve = { ...(powerCurve || { days: 42 }), eftp: Math.round(profEftp) };
+              localStorage.setItem("icu_cache_power_curve_42d", JSON.stringify(powerCurve));
+            }
+          } catch {}
+        }
+        if (!powerCurve?.eftp && cachedRides.length) {
+          const rideEftp = cachedRides.map(r => Number(r?.icu_eftp ?? r?.eftp)).find(v => Number.isFinite(v) && v > 50 && v < 900);
+          if (rideEftp) {
+            powerCurve = { ...(powerCurve || { days: 42 }), eftp: Math.round(rideEftp) };
+            localStorage.setItem("icu_cache_power_curve_42d", JSON.stringify(powerCurve));
+          }
+        }
 
         localStorage.setItem("icu_cache_wellness", JSON.stringify(cachedWellness));
         localStorage.setItem("icu_cache_rides", JSON.stringify(cachedRides));
