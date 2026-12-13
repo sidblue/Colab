@@ -23,6 +23,9 @@ if ("serviceWorker" in navigator) {
     let chartMode = "load";
     let activeCoachTab = "brief";
     let selectedClimbRideId = null;
+    let selectedDebriefRideId = null;
+    let debriefWindowDays = 7;
+    let lastDebriefAnalysisText = "";
     let coachChatHistory = [];
     let lastParsedGpx = null;
     let cachedStravaArchive = null;
@@ -74,11 +77,14 @@ if ("serviceWorker" in navigator) {
         requestAnimationFrame(() => {
           drawTrendChart();
           drawDailyLoadChart();
-          drawStravaYearlyChart();
         });
       }
-      if (clamped === 3 && cachedRides[0]) {
-        requestAnimationFrame(() => renderLastRidePowerZones(cachedRides[0]));
+      if (clamped === 3) {
+        requestAnimationFrame(() => {
+          const activeRide = getSelectedDebriefRide();
+          if (activeRide) renderLastRidePowerZones(activeRide);
+          drawStravaYearlyChart();
+        });
       }
     }
 
@@ -1122,12 +1128,90 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise and actiona
       }
     }
 
+    function getSelectedDebriefRide() {
+      if (!Array.isArray(cachedRides) || !cachedRides.length) return null;
+      if (selectedDebriefRideId != null) {
+        const found = cachedRides.find(r => String(r.id) === String(selectedDebriefRideId));
+        if (found) return found;
+      }
+      return cachedRides[0];
+    }
+
+    function selectDebriefRide(activityId, scrollTop = true) {
+      selectedDebriefRideId = activityId;
+      lastDebriefAnalysisText = "";
+      const inlineWrap = document.getElementById("debriefInlineAnalysisWrap");
+      if (inlineWrap) inlineWrap.style.display = "none";
+      renderRidesTab();
+      if (scrollTop) {
+        document.getElementById("rideDebriefCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function setDebriefWindow(days) {
+      debriefWindowDays = days === 14 ? 14 : 7;
+      document.getElementById("debriefWin7Btn")?.classList.toggle("active", debriefWindowDays === 7);
+      document.getElementById("debriefWin14Btn")?.classList.toggle("active", debriefWindowDays === 14);
+      renderRidesTab();
+    }
+
+    function analyzeSelectedDebriefClimb() {
+      const ride = getSelectedDebriefRide();
+      if (ride) analyzeRideClimb(ride.id);
+    }
+
+    function speakDebriefAnalysis() {
+      if (lastDebriefAnalysisText && typeof speakAnaPhrase === "function") {
+        speakAnaPhrase(lastDebriefAnalysisText, { target: "coach" });
+      }
+    }
+
+    async function askAnaAboutSelectedRide() {
+      const ride = getSelectedDebriefRide();
+      if (!ride) return;
+      const inlineWrap = document.getElementById("debriefInlineAnalysisWrap");
+      const inlineOut = document.getElementById("debriefInlineAnalysis");
+      if (inlineWrap) inlineWrap.style.display = "block";
+      if (inlineOut) inlineOut.textContent = "Ana is reviewing your ride data...";
+
+      const ftp = getEffectiveFtp();
+      const wt = getLatestWeight();
+      const durStr = fmtDur(ride.moving_time);
+      const distKm = ((ride.distance || 0) / 1000).toFixed(1);
+      const elevM = Math.round(ride.total_elevation_gain || 0);
+      const npW = Math.round(ride.icu_weighted_avg_watts || ride.average_watts || 0);
+      const avgW = Math.round(ride.average_watts || 0);
+      const avgHr = Math.round(ride.average_heartrate || 0);
+      const maxHr = Math.round(ride.max_heartrate || 0);
+      const load = Math.round(ride.icu_training_load || 0);
+      const ifVal = ftp > 0 && npW > 0 ? (npW / ftp).toFixed(2) : "N/A";
+      const viVal = avgW > 0 && npW > 0 ? (npW / avgW).toFixed(2) : "N/A";
+
+      try {
+        const prompt = `${buildAthleteSnapshot()}
+
+Debrief this specific ride for me:
+- Ride: "${ride.name}" on ${(ride.start_date_local || "").slice(0, 10)}
+- Duration: ${durStr} | Distance: ${distKm} km | Climbing: ${elevM} m
+- Power: NP ${npW} W, Avg ${avgW} W (${(npW / Math.max(30, wt)).toFixed(2)} W/kg), IF ${ifVal}, VI ${viVal}
+- Heart Rate: Avg ${avgHr || "N/A"} bpm, Max ${maxHr || "N/A"} bpm | Training Load: ${load} TSS
+
+Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verdict, (2) what it builds toward my Mallorca 5.0 W/kg 4-min climbing goal, and (3) immediate recovery/fuelling action.`;
+        const reply = await callGemini(prompt);
+        lastDebriefAnalysisText = reply;
+        if (inlineOut) inlineOut.textContent = reply;
+        if (typeof speakAnaPhrase === "function") {
+          speakAnaPhrase(reply, { target: "coach" });
+        }
+      } catch (err) {
+        if (inlineOut) inlineOut.textContent = `Debrief error: ${err.message}`;
+      }
+    }
+
     function askAnaAboutLatestRide() {
-      const latest = cachedRides[0];
-      goToPage(2);
-      switchCoachTab("brief");
-      if (!latest) return;
-      runGemini(`Review my latest ride "${latest.name}" (${fmtDur(latest.moving_time)}, ${Math.round((latest.distance || 0) / 1000)} km, ${Math.round(latest.total_elevation_gain || 0)} m, NP ${Math.round(latest.icu_weighted_avg_watts || latest.average_watts || 0)}W, Load ${Math.round(latest.icu_training_load || 0)}) and tell me how to recover.`);
+      if (cachedRides[0]) selectedDebriefRideId = cachedRides[0].id;
+      goToPage(3);
+      askAnaAboutSelectedRide();
     }
 
     function renderCoachChat() {
@@ -1333,43 +1417,151 @@ Cooldown
     // RIDES & POWER ZONE DISTRIBUTION
     // ============================================================
     function renderRidesTab() {
-      const cutoff = isoDate(-7);
-      const recent7 = cachedRides.filter(r => (r.start_date_local || "").slice(0, 10) >= cutoff);
+      const cutoff = isoDate(-debriefWindowDays);
+      const blockRides = cachedRides.filter(r => (r.start_date_local || "").slice(0, 10) >= cutoff);
+
+      const winTitle = document.getElementById("ridesWindowTitle");
+      if (winTitle) winTitle.textContent = `${debriefWindowDays}-Day Block Volume`;
 
       const badge = document.getElementById("ridesSummaryBadge");
-      if (badge) badge.textContent = `${recent7.length} rides`;
+      if (badge) badge.textContent = `${blockRides.length} ride${blockRides.length === 1 ? "" : "s"}`;
 
-      const totalSecs = recent7.reduce((s, r) => s + (r.moving_time || 0), 0);
-      const totalDist = recent7.reduce((s, r) => s + (r.distance || 0), 0) / 1000;
-      const totalElev = recent7.reduce((s, r) => s + (r.total_elevation_gain || 0), 0);
+      const totalSecs = blockRides.reduce((s, r) => s + (r.moving_time || 0), 0);
+      const totalDist = blockRides.reduce((s, r) => s + (r.distance || 0), 0) / 1000;
+      const totalElev = blockRides.reduce((s, r) => s + (r.total_elevation_gain || 0), 0);
+      const totalLoad = blockRides.reduce((s, r) => s + (r.icu_training_load || 0), 0);
 
       const grid = document.getElementById("ridesSummaryGrid");
       if (grid) {
         grid.innerHTML = `
-          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
             <div class="sub">Time</div>
-            <div style="font-size:15px; font-weight:800;">${fmtDur(totalSecs)}</div>
+            <div style="font-size:14px; font-weight:800;">${fmtDur(totalSecs)}</div>
           </div>
-          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
+          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
             <div class="sub">Distance</div>
-            <div style="font-size:15px; font-weight:800;">${Math.round(totalDist)} km</div>
+            <div style="font-size:14px; font-weight:800;">${Math.round(totalDist)} km</div>
           </div>
-          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-            <div class="sub">Elevation</div>
-            <div style="font-size:15px; font-weight:800;">${Math.round(totalElev)} m</div>
+          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
+            <div class="sub">Climbing</div>
+            <div style="font-size:14px; font-weight:800;">${Math.round(totalElev)} m</div>
+          </div>
+          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
+            <div class="sub">Load</div>
+            <div style="font-size:14px; font-weight:800; color:var(--amber);">${Math.round(totalLoad)}</div>
           </div>
         `;
       }
 
-      const latest = cachedRides[0];
-      const meta = document.getElementById("postRideMeta");
-      if (meta) {
-        meta.textContent = latest
-          ? `${latest.name} (${(latest.start_date_local || "").slice(0, 10)}) • ${fmtDur(latest.moving_time)} • NP ${Math.round(latest.icu_weighted_avg_watts || latest.average_watts || 0)}W • Load ${Math.round(latest.icu_training_load || 0)}`
-          : "No recent ride found.";
-      }
+      const activeRide = getSelectedDebriefRide();
+      const isLatest = activeRide && cachedRides[0] && String(activeRide.id) === String(cachedRides[0].id);
+      const cardLabel = document.getElementById("debriefCardLabel");
+      const titleEl = document.getElementById("debriefRideTitle");
+      const metaEl = document.getElementById("postRideMeta");
+      const metricsEl = document.getElementById("debriefMetricsGrid");
+      const insightsEl = document.getElementById("debriefInsightsRow");
 
-      if (latest) renderLastRidePowerZones(latest);
+      if (!activeRide) {
+        if (cardLabel) cardLabel.textContent = "Ride Debrief";
+        if (titleEl) titleEl.textContent = "No recent ride found";
+        if (metaEl) metaEl.textContent = "Sync Intervals.icu to populate your ride debrief.";
+        if (metricsEl) metricsEl.innerHTML = "";
+        if (insightsEl) insightsEl.innerHTML = "";
+        renderLastRidePowerZones(null);
+      } else {
+        const ftp = getEffectiveFtp();
+        const wt = getLatestWeight();
+        const dateStr = (activeRide.start_date_local || "").slice(0, 10);
+        const startTimeStr = (activeRide.start_date_local || "").slice(11, 16);
+        const durStr = fmtDur(activeRide.moving_time);
+        const distKm = (activeRide.distance || 0) / 1000;
+        const elevM = Math.round(activeRide.total_elevation_gain || 0);
+        const npW = Math.round(activeRide.icu_weighted_avg_watts || activeRide.average_watts || 0);
+        const avgW = Math.round(activeRide.average_watts || 0);
+        const maxW = Math.round(activeRide.max_watts || 0);
+        const avgHr = Math.round(activeRide.average_heartrate || 0);
+        const maxHr = Math.round(activeRide.max_heartrate || 0);
+        const load = Math.round(activeRide.icu_training_load || 0);
+        const avgSpdKmh = activeRide.average_speed
+          ? (Number(activeRide.average_speed) * 3.6)
+          : (activeRide.moving_time > 0 ? distKm / (activeRide.moving_time / 3600) : 0);
+        const wkg = npW > 0 && wt > 0 ? (npW / wt).toFixed(2) : "--";
+        const ifVal = npW > 0 && ftp > 0 ? (npW / ftp) : null;
+        const viVal = npW > 0 && avgW > 0 ? (npW / avgW) : null;
+        const kjWork = activeRide.icu_joules
+          ? Math.round(activeRide.icu_joules / 1000)
+          : (avgW > 0 && activeRide.moving_time > 0 ? Math.round((avgW * activeRide.moving_time) / 1000) : null);
+        const stravaId = activeRide.strava_id || (activeRide.external_id && /^\d+$/.test(String(activeRide.external_id)) ? activeRide.external_id : null);
+
+        if (cardLabel) cardLabel.textContent = isLatest ? "Ride Debrief · Latest Ride" : "Ride Debrief · Selected Ride";
+        if (titleEl) titleEl.textContent = activeRide.name || "Ride";
+        if (metaEl) {
+          metaEl.innerHTML = `${escapeHtml(dateStr)}${startTimeStr ? " at " + escapeHtml(startTimeStr) : ""} • ${escapeHtml(activeRide.type || "Ride")}${stravaId ? ` • <a href="https://www.strava.com/activities/${escapeHtml(String(stravaId))}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:700;">View on Strava ↗</a>` : ""}`;
+        }
+
+        if (metricsEl) {
+          metricsEl.innerHTML = `
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
+              <div class="sub">Moving Time</div>
+              <div style="font-size:15px; font-weight:800; color:var(--text);">${durStr}</div>
+              <div class="sub">${avgSpdKmh > 0 ? avgSpdKmh.toFixed(1) + " km/h" : "--"}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
+              <div class="sub">Distance</div>
+              <div style="font-size:15px; font-weight:800; color:var(--text);">${distKm.toFixed(1)} km</div>
+              <div class="sub">${kjWork != null ? kjWork + " kJ" : "--"}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
+              <div class="sub">Climbing</div>
+              <div style="font-size:15px; font-weight:800; color:var(--green);">${elevM} m</div>
+              <div class="sub">${distKm > 0.5 ? Math.round(elevM / distKm) + " m/km" : "--"}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
+              <div class="sub">Norm / Avg Power</div>
+              <div style="font-size:15px; font-weight:800; color:var(--accent);">${npW > 0 ? npW + " W" : "--"}</div>
+              <div class="sub">${avgW > 0 ? "Avg " + avgW + "W" : "--"}${maxW > 0 ? " • Pk " + maxW + "W" : ""}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
+              <div class="sub">Specific Power</div>
+              <div style="font-size:15px; font-weight:800; color:var(--text);">${wkg} W/kg</div>
+              <div class="sub">${ifVal != null ? "IF " + ifVal.toFixed(2) : "IF --"}${viVal != null ? " • VI " + viVal.toFixed(2) : ""}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
+              <div class="sub">Load &amp; HR</div>
+              <div style="font-size:15px; font-weight:800; color:var(--amber);">${load} TSS</div>
+              <div class="sub">${avgHr > 0 ? avgHr + " bpm" : "--"}${maxHr > 0 ? " (max " + maxHr + ")" : ""}</div>
+            </div>
+          `;
+        }
+
+        if (insightsEl) {
+          const pills = [];
+          if (ifVal != null) {
+            let stimLabel = "Recovery / Easy";
+            let stimColor = "var(--muted)";
+            if (ifVal >= 0.95) { stimLabel = "Threshold / Race Effort"; stimColor = "var(--pink)"; }
+            else if (ifVal >= 0.85) { stimLabel = "Sweet Spot / Tempo"; stimColor = "var(--amber)"; }
+            else if (ifVal >= 0.72) { stimLabel = "Solid Aerobic Endurance"; stimColor = "var(--green)"; }
+            else if (ifVal >= 0.60) { stimLabel = "Base Z2 Spin"; stimColor = "var(--accent)"; }
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:${stimColor};">Stimulus: ${stimLabel}</span>`);
+          }
+          if (viVal != null) {
+            const paceTag = viVal <= 1.05 ? "Steady Pacing" : (viVal <= 1.12 ? "Moderate Surge" : "Punchy / Variable");
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:var(--text);">Pacing: ${paceTag} (VI ${viVal.toFixed(2)})</span>`);
+          }
+          if (avgW > 0 && avgHr > 0) {
+            const ef = (npW / avgHr).toFixed(2);
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:var(--accent);">EF: ${ef} W/bpm</span>`);
+          }
+          if (kjWork != null && kjWork > 0) {
+            const estCarbG = Math.round(kjWork * 0.14);
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:var(--green);">Refuel ~${estCarbG}g carbs</span>`);
+          }
+          insightsEl.innerHTML = pills.join("");
+        }
+
+        renderLastRidePowerZones(activeRide);
+      }
 
       const list = document.getElementById("ridesList");
       if (!list) return;
@@ -1378,19 +1570,26 @@ Cooldown
         return;
       }
 
-      list.innerHTML = cachedRides.slice(0, 10).map(r => {
+      const activeIdStr = activeRide ? String(activeRide.id) : "";
+      list.innerHTML = cachedRides.slice(0, 14).map(r => {
+        const isSelected = String(r.id) === activeIdStr;
         const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
         return `
-          <div class="ride-row" onclick="analyzeRideClimb('${escapeHtml(r.id)}')">
-            <div>
-              <div style="font-weight:700; color:var(--text);">${escapeHtml(r.name || "Ride")}</div>
+          <div class="ride-row" style="${isSelected ? "background:rgba(56,189,248,0.09); margin:0 -8px; padding:10px 8px; border-radius:8px; border-bottom-color:transparent;" : ""}" onclick="selectDebriefRide('${escapeHtml(String(r.id))}')">
+            <div style="min-width:0;">
+              <div style="font-weight:700; color:${isSelected ? "var(--accent)" : "var(--text)"};">
+                ${isSelected ? "▶ " : ""}${escapeHtml(r.name || "Ride")}
+              </div>
               <div class="sub">
                 ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} •
-                ${Math.round((r.distance || 0) / 1000)} km • ${Math.round(r.total_elevation_gain || 0)} m
+                ${((r.distance || 0) / 1000).toFixed(1)} km • ${Math.round(r.total_elevation_gain || 0)} m
               </div>
-              ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber);">Strava</a>` : ""}
+              <div style="display:flex; gap:10px; align-items:center; margin-top:2px;">
+                ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber); font-weight:600;">Strava ↗</a>` : ""}
+                <a href="#" onclick="event.preventDefault(); event.stopPropagation(); analyzeRideClimb('${escapeHtml(String(r.id))}')" class="sub" style="color:var(--green); font-weight:600;">Climb Sim →</a>
+              </div>
             </div>
-            <div style="text-align:right;">
+            <div style="text-align:right; flex-shrink:0;">
               <div style="font-weight:800; color:var(--accent);">${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W</div>
               <div class="sub">Load ${Math.round(r.icu_training_load || 0)}</div>
             </div>
@@ -1434,10 +1633,18 @@ Cooldown
       const barW = (w - 28) / vals.length * 0.65;
       vals.forEach((v, i) => {
         const x = 14 + (i + 0.5) * ((w - 28) / vals.length) - barW / 2;
-        const barH = (v / maxV) * (h - 36);
-        const y = h - 20 - barH;
+        const barH = (v / maxV) * (h - 44);
+        const y = h - 22 - barH;
         ctx.fillStyle = colors[i] || "#38bdf8";
         ctx.fillRect(x, y, barW, Math.max(2, barH));
+
+        const pct = Math.round((v / total) * 100);
+        if (pct > 0) {
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "10px sans-serif";
+          ctx.fillText(`${pct}%`, x + 1, Math.max(11, y - 4));
+        }
+
         ctx.fillStyle = "#94a3b8";
         ctx.font = "11px sans-serif";
         ctx.fillText(labels[i], x + 2, h - 6);
