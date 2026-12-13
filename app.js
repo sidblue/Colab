@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=365").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=366").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -2926,16 +2926,19 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
     }
 
     function parseCsvMatrix(text) {
+      const cleanText = String(text || "").replace(/^\uFEFF/, "");
+      const firstLine = cleanText.split(/\r?\n/)[0] || "";
+      const delim = (firstLine.split(";").length > firstLine.split(",").length) ? ";" : ",";
       const rows = [];
       let row = [];
       let field = "";
       let inQuotes = false;
 
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
+      for (let i = 0; i < cleanText.length; i++) {
+        const ch = cleanText[i];
         if (inQuotes) {
           if (ch === '"') {
-            if (text[i + 1] === '"') {
+            if (cleanText[i + 1] === '"') {
               field += '"';
               i++;
             } else {
@@ -2947,11 +2950,11 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         } else {
           if (ch === '"') {
             inQuotes = true;
-          } else if (ch === ",") {
+          } else if (ch === delim) {
             row.push(field);
             field = "";
           } else if (ch === "\r") {
-            if (text[i + 1] === "\n") i++;
+            if (cleanText[i + 1] === "\n") i++;
             row.push(field);
             rows.push(row);
             row = [];
@@ -2979,35 +2982,42 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         throw new Error("CSV appears empty or missing activity rows.");
       }
 
-      // Deduplicate Strava's repeated column headers (e.g., Distance, Distance.1)
+      // Deduplicate Strava's repeated column headers (e.g., Distance, Distance.1) & strip UTF-8 BOM
       const seen = {};
       const headers = matrix[0].map(raw => {
-        const clean = String(raw || "").trim();
-        if (!seen[clean]) {
-          seen[clean] = 1;
-          return clean;
+        const clean = String(raw || "").replace(/^\uFEFF/, "").trim();
+        const key = clean.toLowerCase();
+        if (!seen[key]) {
+          seen[key] = 1;
+          return key;
         }
-        const suffix = seen[clean];
-        seen[clean] += 1;
-        return `${clean}.${suffix}`;
+        const suffix = seen[key];
+        seen[key] += 1;
+        return `${key}.${suffix}`;
       });
 
-      const colIdx = name => headers.indexOf(name);
-      const iId = colIdx("Activity ID");
-      const iDate = colIdx("Activity Date");
-      const iName = colIdx("Activity Name");
-      const iType = colIdx("Activity Type");
-      const iDist = colIdx("Distance");
-      const iDistM = colIdx("Distance.1");
-      const iMove = colIdx("Moving Time");
-      const iAvgSpd = colIdx("Average Speed");
-      const iMaxSpd = colIdx("Max Speed");
-      const iElev = colIdx("Elevation Gain");
-      const iMaxW = colIdx("Max Watts");
-      const iWap = colIdx("Weighted Average Power");
-      const iAvgW = colIdx("Average Watts");
-      const iCal = colIdx("Calories");
-      const iFlag = colIdx("Flagged");
+      const colIdx = (...names) => {
+        for (const n of names) {
+          const idx = headers.indexOf(String(n).toLowerCase());
+          if (idx >= 0) return idx;
+        }
+        return -1;
+      };
+      const iId = colIdx("activity id", "id", "activity_id", "strava id");
+      const iDate = colIdx("activity date", "date", "start_date_local", "start date");
+      const iName = colIdx("activity name", "name", "title");
+      const iType = colIdx("activity type", "type", "sport_type");
+      const iDist = colIdx("distance");
+      const iDistM = colIdx("distance.1");
+      const iMove = colIdx("moving time", "moving_time");
+      const iAvgSpd = colIdx("average speed", "average_speed");
+      const iMaxSpd = colIdx("max speed", "max_speed");
+      const iElev = colIdx("elevation gain", "total_elevation_gain");
+      const iMaxW = colIdx("max watts", "max_watts");
+      const iWap = colIdx("weighted average power", "weighted_average_watts");
+      const iAvgW = colIdx("average watts", "average_watts");
+      const iCal = colIdx("calories");
+      const iFlag = colIdx("flagged");
 
       if (iType < 0 || iDist < 0) {
         throw new Error("Missing expected Strava columns (Activity Type, Distance).");
@@ -3097,7 +3107,8 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         }
 
         const rawActId = iId >= 0 ? String(cols[iId] || "").trim() : "";
-        const actId = /^\d+$/.test(rawActId) ? rawActId : "";
+        const idMatch = rawActId.match(/(\d{6,})/);
+        const actId = idMatch ? idMatch[1] : "";
         const metaBase = { id: actId, name: actName, date: shortDate, type: actType };
         allRides.push({
           id: actId,
@@ -3211,15 +3222,20 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       ].filter(r => r.item);
 
       if (prListEl) {
+        const allActs = Array.isArray(arc.activities) ? arc.activities : [];
         prListEl.innerHTML = prRows.map((r, idx) => {
-          const cleanId = r.item.id && /^\d+$/.test(String(r.item.id)) ? String(r.item.id) : "";
+          let cleanId = r.item.id && /^\d+$/.test(String(r.item.id)) ? String(r.item.id) : "";
+          if (!cleanId && allActs.length) {
+            const matched = allActs.find(a => a.id && a.name === r.item.name && a.date === r.item.date);
+            if (matched) cleanId = String(matched.id);
+          }
           const stravaUrl = cleanId ? `https://www.strava.com/activities/${cleanId}` : "";
           const titleHtml = stravaUrl
             ? `<a href="${stravaUrl}" target="_blank" rel="noopener" style="font-weight:700; color:var(--text); text-decoration:none; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.item.name)}</a>`
             : `<div style="font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.item.name)}</div>`;
           const linkHtml = stravaUrl
-            ? ` • <a href="${stravaUrl}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:600; text-decoration:none;">Strava ↗</a>`
-            : "";
+            ? ` • <a href="${stravaUrl}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:700; text-decoration:underline;">Open in Strava ↗</a>`
+            : ` • <span style="color:var(--muted);">Re-import CSV for Strava link</span>`;
           return `
           <div class="climb-pill" style="padding:7px 10px; ${idx === prRows.length - 1 ? "margin-bottom:0;" : "margin-bottom:6px;"} display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div style="min-width:0;">
@@ -3283,7 +3299,7 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
           ? `<a href="${url}" target="_blank" rel="noopener" style="font-weight:700; color:var(--text); text-decoration:none;">${escapeHtml(a.name)}</a>`
           : `<span style="font-weight:700; color:var(--text);">${escapeHtml(a.name)}</span>`;
         const linkHtml = url
-          ? ` • <a href="${url}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:600; text-decoration:none;">Strava ↗</a>`
+          ? ` • <a href="${url}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:700; text-decoration:underline;">Open in Strava ↗</a>`
           : ` • <span class="sub">No ID</span>`;
 
         return `
