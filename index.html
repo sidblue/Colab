@@ -347,7 +347,7 @@
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 6px;
       padding: 6px 10px;
     }
@@ -580,7 +580,7 @@
         if (track) {
           track.style.transform = "translate3d(-" + (pageIdx * 100) + "%, 0, 0)";
         }
-        for (var i = 0; i <= 4; i++) {
+        for (var i = 0; i <= 3; i++) {
           var sec = document.getElementById("page" + i);
           if (sec) sec.classList.toggle("active", i === pageIdx);
           var nav = document.getElementById("navBtn" + i);
@@ -617,7 +617,6 @@
     <button id="navBtn1" onclick="goToPage(1)">Trends</button>
     <button id="navBtn2" onclick="goToPage(2)">Coach</button>
     <button id="navBtn3" onclick="goToPage(3)">Debrief</button>
-    <button id="navBtn4" onclick="goToPage(4)">7-Day Plan</button>
   </nav>
 
   <div class="container">
@@ -1011,37 +1010,6 @@
             </div>
           </div>
         </section>
-
-        <!-- PAGE 4: 7-DAY CALENDAR & INTERVALS.ICU WORKOUT PLANNER -->
-        <section id="page4" class="page-section">
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-              <div>
-                <div class="kpi-label" style="color:var(--accent);">7-Day Training Calendar</div>
-                <div id="planWeekSubtitle" style="font-size:15px; font-weight:800; color:var(--text); margin-top:2px;">Next 7 Days · Synced with Intervals.icu</div>
-              </div>
-              <div style="display:flex; gap:6px; flex-shrink:0;">
-                <button type="button" id="aiFillWeekBtn" class="secondary" style="padding:6px 10px; font-size:12px; color:var(--amber); border-color:rgba(245,158,11,0.5);" onclick="generate7DayRecommendations()">Auto-Fill Gaps</button>
-                <button type="button" style="padding:6px 10px; font-size:12px;" onclick="syncAll(false)">Refresh</button>
-              </div>
-            </div>
-            <div id="planWeekSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-top:8px;"></div>
-          </div>
-
-          <div id="sevenDayCalendarList"></div>
-
-          <div class="card" id="icuLibraryCard">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-              <div>
-                <div class="kpi-label" style="color:var(--purple);">Intervals.icu Workout Library</div>
-                <div class="sub">Saved workouts &amp; templates from your Intervals.icu account</div>
-              </div>
-              <button type="button" class="secondary" style="padding:5px 9px; font-size:11px;" onclick="loadIcuWorkoutLibrary(true)">Reload</button>
-            </div>
-            <div id="icuLibraryStatus" class="sub" style="margin-bottom:8px;">Sync to load your Intervals.icu workout library.</div>
-            <div id="icuLibraryList"></div>
-          </div>
-        </section>
       </div>
     </div>
   </div>
@@ -1059,7 +1027,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=367" defer></script>
+  <script src="./app.js?v=366" defer></script>
 
 </body>
 </html>
