@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=369").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=370").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -1158,6 +1158,11 @@ if ("serviceWorker" in navigator) {
         pdcLine = `\n- 42-Day Power-Duration Curve (PDC @ ${wt.toFixed(1)}kg): ${peakSummary}. Relative Strengths: ${strText}. Relative Limiters: ${weakText}.${gap4mText}`;
       }
 
+      const p12 = get12WeekPhaseForDate(todayStr);
+      const periodizationLine = p12
+        ? `\n- Active 12-Week Periodization Plan (Start ${getDefaultMondayStart()}): Week ${p12.weekNum}/12 — ${p12.phase}. Mesocycle Focus: ${p12.focus}. Key Session: ${p12.keySession}.`
+        : "";
+
       const upcomingLine = Array.isArray(cachedUpcoming) && cachedUpcoming.length
         ? `\n- Scheduled Upcoming Events: ${cachedUpcoming.slice(0, 5).map(e => `${(e.start_date_local || "").slice(0, 10)} — ${e.name || e.category}`).join("; ")}.`
         : "";
@@ -1166,7 +1171,7 @@ if ("serviceWorker" in navigator) {
 - Today's Local Date: ${todayStr} (always check ride dates against ${todayStr}—never call a ride from ${todayStr} "yesterday's ride").
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
-- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${pdcLine}${archiveLine}${climbSimLine}${gpxLine}${upcomingLine}
+- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${pdcLine}${archiveLine}${climbSimLine}${gpxLine}${periodizationLine}${upcomingLine}
 - Recent Rides:
 ${recentRidesSummary || "None"}`;
     }
@@ -1459,6 +1464,11 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
 
       const dateInput = document.getElementById("workoutDate");
       if (dateInput && !dateInput.value) dateInput.value = isoDate(1);
+      const targetPhase = get12WeekPhaseForDate(dateInput?.value || isoDate(1));
+      const goalInput = document.getElementById("workoutGoal");
+      if (goalInput && targetPhase) {
+        goalInput.placeholder = `Wk ${targetPhase.weekNum}/12: ${targetPhase.keySession}`;
+      }
 
       const body = document.getElementById("workoutReadinessBody");
       if (body) {
@@ -1479,7 +1489,9 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
 
     async function generateWorkout() {
       const ftp = getEffectiveFtp();
-      const goal = document.getElementById("workoutGoal")?.value.trim() || "4-minute VO2 max climbing repeats";
+      const targetDate = document.getElementById("workoutDate")?.value || isoDate(1);
+      const targetPhase = get12WeekPhaseForDate(targetDate);
+      const goal = document.getElementById("workoutGoal")?.value.trim() || targetPhase?.keySession || "4-minute VO2 max climbing repeats";
       const durVal = document.getElementById("workoutDuration")?.value || "auto";
       const mins = durVal === "auto" ? 60 : Number(durVal);
 
@@ -1507,7 +1519,8 @@ Cooldown
       }
 
       try {
-        const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W. Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % or W grouped under Warmup, Main Set, Cooldown. No markdown code fences.`;
+        const phaseCtx = targetPhase ? ` Active 12-Week Plan: Week ${targetPhase.weekNum}/12 (${targetPhase.phase} — ${targetPhase.focus}).` : "";
+        const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W.${phaseCtx} Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % or W grouped under Warmup, Main Set, Cooldown. No markdown code fences.`;
         const steps = await callGemini(prompt);
         stepsEl.value = steps.replace(/```[a-z]*\n?/gi, "").trim();
       } catch {
@@ -3379,6 +3392,155 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
 
     
     
+
+    // ============================================================
+    // 12-WEEK PERIODIZATION OUTLINE ENGINE
+    // ============================================================
+    const PERIODIZATION_12_WEEK = [
+      {
+        weeks: [1, 2, 3],
+        phase: "Phase 1 · Aerobic Base & 78 kg Cut",
+        focus: "Z2 aerobic volume, cadence efficiency, 1.8 g/kg protein floor, steady calorie deficit",
+        keySession: "Sweet Spot 3x10m @ 88–92% FTP + Z2 endurance",
+        tueGoal: "Sweet Spot Climbing 3x10m",
+        thuGoal: "Tempo / Cadence Torque 2x15m",
+        satMins: 120,
+        satTss: 95
+      },
+      {
+        weeks: [4],
+        phase: "Week 4 · Recovery & Adaptation",
+        focus: "Deload volume ~35%, shed fatigue (ATL), check weight & eFTP progression",
+        keySession: "Easy Z1/Z2 recovery spins + 4x20s openers",
+        tueGoal: "Easy Aerobic Spin + 4x20s Openers",
+        thuGoal: "Light Z2 Endurance 50m",
+        satMins: 75,
+        satTss: 50
+      },
+      {
+        weeks: [5, 6, 7],
+        phase: "Phase 2 · Climbing Torque & Sweet Spot",
+        focus: "Sustained muscular endurance (88–94% FTP @ 75–82 rpm) for 15–30 min climbs",
+        keySession: "Sweet Spot Climbing Blocks 3x15m @ 90% FTP",
+        tueGoal: "Sweet Spot Climbing 3x15m @ 78rpm",
+        thuGoal: "Over-Unders 3x9m (88%/102% FTP)",
+        satMins: 135,
+        satTss: 115
+      },
+      {
+        weeks: [8],
+        phase: "Week 8 · Recovery & 4-Min Benchmark",
+        focus: "Deload volume ~35%, mid-block 4-min & 20-min climbing power test",
+        keySession: "4-Min Max Climb Benchmark + Z2 recovery",
+        tueGoal: "4-Min Climbing Power Benchmark Test",
+        thuGoal: "Active Recovery Spin 45m",
+        satMins: 80,
+        satTss: 55
+      },
+      {
+        weeks: [9, 10, 11],
+        phase: "Phase 3 · 4-Min VO2 Max Peak (5.0 W/kg)",
+        focus: "High-intensity 4-min repeatability (112–120% FTP) & race-pace Mallorca climbs",
+        keySession: "5x4m VO2 Climb Repeats @ 114–118% FTP",
+        tueGoal: "5x4m VO2 Climb Repeats @ 115% FTP",
+        thuGoal: "Threshold Climb Efforts 3x8m @ 100% FTP",
+        satMins: 150,
+        satTss: 130
+      },
+      {
+        weeks: [12],
+        phase: "Week 12 · Taper & Peak Freshness",
+        focus: "Cut volume ~45%, keep short 2-min VO2 sharpness, arrive TSB +8 to +15",
+        keySession: "3x2m sharp openers + full recovery",
+        tueGoal: "Taper Openers 3x2m @ 115% FTP",
+        thuGoal: "Easy Z1/Z2 Spin 40m",
+        satMins: 60,
+        satTss: 42
+      }
+    ];
+
+    function getDefaultMondayStart() {
+      const saved = localStorage.getItem("icu_12w_start_date");
+      if (saved) return saved;
+      const d = new Date();
+      const day = d.getDay();
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diffToMonday);
+      const iso = d.toISOString().slice(0, 10);
+      localStorage.setItem("icu_12w_start_date", iso);
+      return iso;
+    }
+
+    function get12WeekPhaseForDate(targetDateStr = isoDate(0)) {
+      const startStr = getDefaultMondayStart();
+      const startMs = Date.parse(startStr + "T00:00:00");
+      const targetMs = Date.parse(targetDateStr + "T00:00:00");
+      const diffDays = Math.floor((targetMs - startMs) / 86400000);
+      const weekNum = Math.floor(diffDays / 7) + 1;
+
+      if (weekNum < 1) {
+        return {
+          weekNum: 0,
+          phase: "Pre-Block Preparation",
+          focus: "Aerobic readiness before Week 1 begins",
+          keySession: "Steady Z2 endurance",
+          tueGoal: "Zone 2 Aerobic Base",
+          thuGoal: "Tempo Openers 2x10m",
+          satMins: 90,
+          satTss: 70
+        };
+      }
+      if (weekNum > 12) {
+        return {
+          weekNum,
+          phase: "Event / Maintenance Week",
+          focus: "Maintain freshness and execute climb pacing",
+          keySession: "Short openers & climb execution",
+          tueGoal: "3x3m Climb Openers",
+          thuGoal: "Easy Z2 Spin",
+          satMins: 90,
+          satTss: 70
+        };
+      }
+
+      const block = PERIODIZATION_12_WEEK.find(b => b.weeks.includes(weekNum)) || PERIODIZATION_12_WEEK[0];
+      return { weekNum, ...block };
+    }
+
+    function render12WeekPeriodizationCard() {
+      const startStr = getDefaultMondayStart();
+      const inputEl = document.getElementById("plan12wStartInput");
+      if (inputEl && inputEl.value !== startStr) inputEl.value = startStr;
+
+      const p = get12WeekPhaseForDate(isoDate(0));
+      const titleEl = document.getElementById("periodizationPhaseTitle");
+      const badgeEl = document.getElementById("periodizationWeekBadge");
+      const descEl = document.getElementById("periodizationFocusDesc");
+
+      if (titleEl) titleEl.textContent = p.phase;
+      if (badgeEl) badgeEl.textContent = p.weekNum >= 1 && p.weekNum <= 12 ? `Week ${p.weekNum} of 12` : `Week ${p.weekNum}`;
+      if (descEl) descEl.textContent = `${p.focus} • Key focus: ${p.keySession}`;
+    }
+
+    function set12WeekStartDate(dateStr) {
+      if (!dateStr) return;
+      localStorage.setItem("icu_12w_start_date", dateStr);
+      recommended7DayPlan = {};
+      localStorage.removeItem("icu_rec_7day_plan_v1");
+      render12WeekPeriodizationCard();
+      renderWorkoutBuilderState();
+      render7DayCalendar();
+      setStatus(`12-week plan anchored to ${dateStr}`);
+    }
+
+    function apply12WeekPlanToWeek() {
+      recommended7DayPlan = {};
+      localStorage.removeItem("icu_rec_7day_plan_v1");
+      render12WeekPeriodizationCard();
+      render7DayCalendar();
+      generate7DayRecommendations();
+    }
+
     // ============================================================
     // 7-DAY CALENDAR & INTERVALS.ICU WORKOUT RECOMMENDATIONS
     // ============================================================
@@ -3500,22 +3662,60 @@ Cooldown
         };
       }
 
+      const p12 = get12WeekPhaseForDate(dateStr);
+      const isDeload = p12 && (p12.weekNum === 4 || p12.weekNum === 8 || p12.weekNum === 12);
+
       if (dow === 2) {
+        if (isDeload) {
+          return {
+            source: `Wk ${p12.weekNum}/12 · ${p12.phase}`,
+            name: p12.tueGoal,
+            type: "Ride",
+            durationMins: p12.weekNum === 8 ? 55 : 45,
+            tss: p12.weekNum === 8 ? 52 : 34,
+            rationale: p12.focus,
+            description: p12.weekNum === 8
+              ? `Warmup\n- 15m ramp 50%-70% ${ftp}w\n\nMain Set\n- 4m 118% ${ftp}w\n- 15m 55% ${ftp}w\n\nCooldown\n- 15m 50% ${ftp}w`
+              : `Warmup\n- 12m 55% ${ftp}w\n\nMain Set 3x\n- 2m 112% ${ftp}w\n- 3m 52% ${ftp}w\n\nCooldown\n- 15m 50% ${ftp}w`
+          };
+        }
+        if (p12 && p12.weekNum <= 3) {
+          return {
+            source: `Wk ${p12.weekNum}/12 · Base & Cut`,
+            name: "Sweet Spot Climbing 3x10m",
+            type: "Ride",
+            durationMins: 60,
+            tss: 64,
+            rationale: `${p12.phase}: builds aerobic torque while protecting the 78 kg cut.`,
+            description: `Warmup\n- 12m ramp 50%-70% ${ftp}w\n\nMain Set 3x\n- 10m 90% ${ftp}w\n- 4m 55% ${ftp}w\n\nCooldown\n- 10m 50% ${ftp}w`
+          };
+        }
+        if (p12 && p12.weekNum >= 5 && p12.weekNum <= 7) {
+          return {
+            source: `Wk ${p12.weekNum}/12 · Climbing Torque`,
+            name: "Sweet Spot Climbing 3x15m @ 78rpm",
+            type: "Ride",
+            durationMins: 70,
+            tss: 76,
+            rationale: `${p12.phase}: sustained muscular endurance for long Mallorca ascents.`,
+            description: `Warmup\n- 12m ramp 50%-72% ${ftp}w\n\nMain Set 3x\n- 15m 91% ${ftp}w\n- 4m 55% ${ftp}w\n\nCooldown\n- 10m 50% ${ftp}w`
+          };
+        }
         const lib = findLibMatch(/vo2|4m|4-min|4 min|5x4|4x4|climb/i);
         if (lib) {
           return {
-            source: "Intervals.icu Library",
+            source: `Wk ${p12?.weekNum || 9}/12 · Intervals.icu Library`,
             workoutId: lib.id,
             name: lib.name,
             type: lib.type || "Ride",
             durationMins: lib.moving_time ? Math.round(lib.moving_time / 60) : 65,
             tss: Math.round(lib.icu_training_load || 76),
-            rationale: "Key Tuesday stimulus building 4-minute climbing power toward 5.0 W/kg.",
+            rationale: "Peak 4-minute VO2 stimulus building toward 5.0 W/kg climbing power.",
             description: lib.description
           };
         }
         return {
-          source: "Coach Ana · Mallorca 4m VO2",
+          source: `Wk ${p12?.weekNum || 9}/12 · 4m VO2 Peak`,
           name: "4-Min VO2 Climb Repeats (5x4m)",
           type: "Ride",
           durationMins: 65,
@@ -3525,7 +3725,7 @@ Cooldown
 - 15m ramp 50%-72% ${ftp}w
 
 Main Set 5x
-- 4m 114% ${ftp}w
+- 4m 115% ${ftp}w
 - 4m 52% ${ftp}w
 
 Cooldown
@@ -3703,6 +3903,7 @@ Cooldown
     }
 
     function render7DayCalendar() {
+      render12WeekPeriodizationCard();
       const listEl = document.getElementById("sevenDayCalendarList");
       const sumGrid = document.getElementById("planWeekSummaryGrid");
       const subEl = document.getElementById("planWeekSubtitle");
@@ -3962,11 +4163,14 @@ Cooldown
             cachedWorkoutLibrary.slice(0, 25).map(w => `- [ID:${w.id}] ${w.name} (${w.type}, ${w.moving_time ? Math.round(w.moving_time / 60) + "m" : "n/a"}, ${Math.round(w.icu_training_load || 0)} TSS)`).join("\n")
           : "";
 
-        const openDatesList = openDays.map(d => `${d.dateStr} (${d.dayName})`).join(", ");
+        const openDatesList = openDays.map(d => {
+          const ph = get12WeekPhaseForDate(d.dateStr);
+          return `${d.dateStr} (${d.dayName} — Wk ${ph.weekNum}/12: ${ph.phase})`;
+        }).join(", ");
         const prompt = `${buildAthleteSnapshot()}${libSummary}
 
-Generate tailored cycling workout recommendations for these open calendar dates: ${openDatesList}.
-Keep existing scheduled events in mind so hard VO2/Threshold days are separated by easy Z2 or rest days, supporting both the 5.0 W/kg 4-min climbing goal and 78 kg weight cut.
+Generate tailored cycling workout recommendations strictly aligned with my 12-Week Periodization Outline for these open calendar dates: ${openDatesList}.
+Respect recovery/deload weeks (Weeks 4, 8, 12), progress from Base/Sweet Spot (Weeks 1–7) into 4-Min VO2 Max Peak (Weeks 9–11), and separate hard days with Z2/rest days.
 
 Respond ONLY with valid JSON (no markdown fences) as an array of objects:
 [{"date":"YYYY-MM-DD","workoutId":null,"source":"Intervals.icu Library or Coach Ana","isRest":false,"name":"Workout Title","type":"Ride","durationMins":60,"tss":65,"rationale":"One short sentence why","description":"Warmup\n- 10m 55% ${ftp}w\n\nMain Set\n- 40m 70% ${ftp}w\n\nCooldown\n- 10m 50% ${ftp}w"}]`;

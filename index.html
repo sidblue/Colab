@@ -1018,6 +1018,24 @@
 
         <!-- PAGE 4: 7-DAY CALENDAR & INTERVALS.ICU WORKOUT PLANNER -->
         <section id="page4" class="page-section">
+          <div class="card" id="periodization12wCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+              <div>
+                <div class="kpi-label" style="color:var(--purple);">12-Week Periodization Outline</div>
+                <div id="periodizationPhaseTitle" style="font-size:14px; font-weight:800; color:var(--text); margin-top:2px;">Set Block Start Date</div>
+              </div>
+              <span id="periodizationWeekBadge" style="background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid rgba(167,139,250,0.45); border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800; white-space:nowrap;">12-Wk Plan</span>
+            </div>
+            <div id="periodizationFocusDesc" class="sub" style="margin-bottom:8px;">Select your Week 1 Monday start date so all suggested workouts follow your 12-week mesocycle progression.</div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <div style="flex:1; min-width:140px;">
+                <label for="plan12wStartInput" style="font-size:11px; margin-bottom:2px;">Week 1 Start Date</label>
+                <input id="plan12wStartInput" type="date" style="padding:6px 9px; font-size:13px;" onchange="set12WeekStartDate(this.value)" />
+              </div>
+              <button type="button" class="secondary" style="margin-top:15px; padding:7px 11px; font-size:12px; color:var(--purple); border-color:rgba(167,139,250,0.45);" onclick="apply12WeekPlanToWeek()">Sync 12-Wk Plan</button>
+            </div>
+          </div>
+
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
               <div>
@@ -1063,7 +1081,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=369" defer></script>
+  <script src="./app.js?v=370" defer></script>
 
 </body>
 </html>
