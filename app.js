@@ -3814,9 +3814,6 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
           description: ov.isRest ? "" : (ov.description || formatKarooSafeSteps([{ t: "10m", p: "55%" }, { t: "40m", p: "68%" }, { t: "10m", p: "52%" }], ftp))
         };
       }
-      const p12 = get12WeekPhaseForDate(dateStr);
-      const dow = new Date(dateStr + "T12:00:00").getDay();
-      const readiness = evaluateReadinessFlags();
 
       if (dayOffset === 0 && restOverrideToday) {
         return {
