@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=378").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=374").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -22,7 +22,6 @@ if ("serviceWorker" in navigator) {
     let cachedAllUpcomingEvents = [];
     let cachedWorkoutLibrary = [];
     let recommended7DayPlan = {};
-    let coachPlanOverrides = JSON.parse(localStorage.getItem("icu_coach_plan_overrides_v1") || "{}");
     let skippedPlanDates = JSON.parse(localStorage.getItem("icu_skipped_plan_dates_v1") || "{}");
     let powerCurve = null;
     let chartMode = "load";
@@ -1309,14 +1308,9 @@ Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's
 
 Athlete question: ${q}
 
-Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific with numbers, and actionable.
-IMPORTANT: Whenever your response includes an updated daily or 7-day training schedule/plan, append a valid JSON block at the very end wrapped in \`\`\`plan_json and \`\`\` using this exact schema (dates in YYYY-MM-DD starting ${isoDate(0)}):
-\`\`\`plan_json
-[{"date":"YYYY-MM-DD","name":"Session Title","isRest":false,"durationMins":60,"tss":55,"rationale":"Short focus note","steps":[{"t":"10m","p":"55%"},{"t":"40m","p":"68%"},{"t":"10m","p":"52%"}]}]
-\`\`\``;
-        const rawReply = await callGemini(prompt);
-        const { cleanText, planEntries } = extractAndApplyCoachPlan(rawReply);
-        coachChatHistory.push({ role: "Ana", text: cleanText, appliedCount: planEntries.length });
+Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific with numbers, and actionable.`;
+        const reply = await callGemini(prompt);
+        coachChatHistory.push({ role: "Ana", text: reply });
       } catch (err) {
         coachChatHistory.push({ role: "Error", text: err.message });
       } finally {
@@ -1432,13 +1426,10 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
       thread.innerHTML = coachChatHistory.map((m, idx) => `
         <div style="background:#0f172a; border:1px solid ${m.role === "Ana" ? "var(--accent)" : "var(--border)"}; border-radius:9px; padding:10px 12px; font-size:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
-              ${m.appliedCount > 0 ? `<span style="font-size:10px; font-weight:800; color:var(--green); background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.4); border-radius:999px; padding:1px 7px; cursor:pointer;" onclick="goToPage(4)">✓ 7-Day Plan Updated (${m.appliedCount}d)</span>` : ""}
-            </div>
+            <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
             ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
           </div>
-          <div style="white-space:pre-wrap; line-height:1.5;">${formatCoachMarkdownHtml(m.text)}</div>
+          <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
         </div>
       `).join("");
     }
@@ -1614,15 +1605,18 @@ Cooldown
         return;
       }
 
-      list.innerHTML = cachedUpcoming.map(w => `
-        <div class="ride-row" style="cursor:default;">
+      list.innerHTML = cachedUpcoming.map((w, idx) => {
+        const wKey = w.id != null ? String(w.id) : `${(w.start_date_local || "").slice(0, 10)}_${idx}`;
+        return `
+        <div class="ride-row" onclick="openWorkoutDetail('scheduled', '${escapeHtml(wKey)}', '${escapeHtml((w.start_date_local || "").slice(0, 10))}', ${idx})">
           <div>
             <div style="font-weight:700; color:var(--text);">${escapeHtml(w.name || "Workout")}</div>
-            <div class="sub">${escapeHtml((w.start_date_local || "").slice(0, 10))} • ${escapeHtml(w.type || "Ride")}</div>
+            <div class="sub">${escapeHtml((w.start_date_local || "").slice(0, 10))} • ${escapeHtml(w.type || "Ride")} • <span style="color:var(--accent);">Inspect ›</span></div>
           </div>
           <div class="sub" style="color:var(--accent); font-weight:700;">${w.icu_training_load ? Math.round(w.icu_training_load) + " TSS" : ""}</div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
 
     // ============================================================
@@ -3543,51 +3537,8 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
 
     function formatKarooSafeSteps(steps, ftp) {
       if (!Array.isArray(steps) || !steps.length) return "";
-      const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
-      const parsePct = p => {
-        const m = String(p || "").match(/(\d+(?:\.\d+)?)\s*%/);
-        return m ? Number(m[1]) : 65;
-      };
-      const isWork = pct => pct >= 80;
-
-      // If 3+ steps: first is warmup, middle is main set (repeat if alternating work/recovery), last is cooldown
-      if (steps.length >= 3) {
-        const warm = steps[0];
-        const cool = steps[steps.length - 1];
-        const mid = steps.slice(1, -1);
-
-        // Check if mid alternates [work, rest, work, rest, ..., finalWork]
-        const allWork = mid.filter((_, i) => i % 2 === 0);
-        const allRest = mid.filter((_, i) => i % 2 === 1);
-        const hasAlternatingIntervals =
-          allWork.length >= 2 &&
-          allRest.length >= 1 &&
-          allWork.every(s => isWork(parsePct(s.p))) &&
-          allWork.every(s => s.p === allWork[0].p && s.t === allWork[0].t) &&
-          allRest.every(s => s.p === allRest[0].p && s.t === allRest[0].t);
-
-        const lines = [
-          "Warmup",
-          `- ${warm.t} ${warm.p} FTP`
-        ];
-
-        if (hasAlternatingIntervals) {
-          lines.push(`Main Set ${allWork.length}x`);
-          lines.push(`- ${allWork[0].t} ${allWork[0].p} FTP`);
-          lines.push(`- ${allRest[0].t} ${allRest[0].p} FTP`);
-        } else {
-          lines.push("Main Set");
-          for (const s of mid) {
-            lines.push(`- ${s.t} ${s.p} FTP`);
-          }
-        }
-
-        lines.push("Cooldown");
-        lines.push(`- ${cool.t} ${cool.p} FTP`);
-        return lines.join("\n");
-      }
-
-      return ["Main Set", ...steps.map(s => `- ${s.t} ${s.p} FTP`)].join("\n");
+      const w = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      return steps.map(s => `- ${s.t} ${s.p} ${w}w`).join("\n");
     }
 
     function getDefaultMondayStart() {
@@ -3691,172 +3642,10 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       }
     }
 
-    function formatCoachMarkdownHtml(text) {
-      let safe = escapeHtml(String(text || ""));
-      // Render **bold** cleanly without leaving raw asterisks
-      safe = safe.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
-      // Convert leading markdown bullets (* or -) into clean bullet dots
-      safe = safe.replace(/^(\s*)[*-]\s+/gm, "$1• ");
-      return safe;
-    }
-
-    function parseCoachPlanFromText(text) {
-      const entries = [];
-      const src = String(text || "");
-
-      // 1. Try structured ```plan_json ... ``` block first
-      const jsonMatch = src.match(/```(?:plan_json|json)\s*([\s\S]*?)```/i);
-      if (jsonMatch) {
-        try {
-          const parsed = JSON.parse(jsonMatch[1].trim());
-          const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.days) ? parsed.days : []);
-          for (const item of arr) {
-            if (!item || !item.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date).trim())) continue;
-            const isRest = Boolean(item.isRest) || /\b(full\s*rest|rest\s*day|off\s*the\s*bike)\b/i.test(String(item.name || ""));
-            const steps = Array.isArray(item.steps)
-              ? item.steps.filter(s => s && s.t && s.p).map(s => ({ t: String(s.t).trim(), p: String(s.p).trim() }))
-              : [];
-            entries.push({
-              date: String(item.date).trim(),
-              name: String(item.name || (isRest ? "Full Rest Day" : "Coach Ana Session")).trim(),
-              isRest,
-              durationMins: isRest ? 0 : Math.max(0, Number(item.durationMins) || 60),
-              tss: isRest ? 0 : Math.max(0, Math.round(Number(item.tss) || 45)),
-              rationale: String(item.rationale || "").trim(),
-              steps
-            });
-          }
-          if (entries.length) return entries;
-        } catch {}
-      }
-
-      // 2. Fallback: parse natural language day blocks (e.g., "* **Tue, Dec 15 — Week 1 Kickoff...**")
-      const monthMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
-      const now = new Date();
-      const lines = src.split(/\r?\n/);
-      let cur = null;
-
-      const flushCur = () => {
-        if (!cur) return;
-        const combined = `${cur.name} ${cur.rationale}`.toLowerCase();
-        if (/\bfull\s*rest|rest\s*day|0\s*tss|off\s*the\s*bike/.test(combined)) {
-          cur.isRest = true;
-          cur.durationMins = 0;
-          cur.tss = 0;
-        } else if (!cur.durationMins) {
-          cur.durationMins = 60;
-        }
-        entries.push(cur);
-        cur = null;
-      };
-
-      for (const rawLine of lines) {
-        const clean = rawLine.replace(/\*/g, "").trim();
-        const hdr = clean.match(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*|^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})/i);
-        if (hdr) {
-          flushCur();
-          const dayNum = Number(hdr[1] || hdr[4]);
-          const monKey = String(hdr[2] || hdr[3]).slice(0, 3).toLowerCase();
-          const monIdx = monthMap[monKey];
-          if (Number.isFinite(dayNum) && monIdx != null) {
-            let yr = now.getFullYear();
-            if (now.getMonth() === 11 && monIdx === 0) yr += 1;
-            const dObj = new Date(yr, monIdx, dayNum, 12, 0, 0);
-            const dateStr = formatLocalDateIso(dObj);
-            const titlePart = clean.split(/[—–-]/).slice(1).join("—").trim() || "Coach Ana Session";
-            cur = { date: dateStr, name: titlePart, isRest: false, durationMins: 0, tss: 0, rationale: "", steps: [] };
-          }
-          continue;
-        }
-        if (!cur || !clean) continue;
-        const durM = clean.match(/Duration:\s*(?:(\d+)\s*h(?:ours?)?)?\s*(?:(\d+)\s*m(?:in)?)?/i);
-        if (durM && (durM[1] || durM[2])) {
-          cur.durationMins = (Number(durM[1] || 0) * 60) + Number(durM[2] || 0);
-          continue;
-        }
-        const loadM = clean.match(/(?:Target\s*Load|TSS):\s*~?(\d+)/i);
-        if (loadM) {
-          cur.tss = Number(loadM[1]) || 0;
-          continue;
-        }
-        const workM = clean.match(/^Work:\s*(.+)$/i);
-        if (workM) {
-          cur.rationale = workM[1].trim();
-          continue;
-        }
-        const focusM = clean.match(/^Focus:\s*(.+)$/i);
-        if (focusM) {
-          cur.rationale = focusM[1].trim();
-        }
-      }
-      flushCur();
-      return entries;
-    }
-
-    function extractAndApplyCoachPlan(rawReply) {
-      const src = String(rawReply || "");
-      const planEntries = parseCoachPlanFromText(src);
-      const cleanText = src.replace(/```(?:plan_json|json)[\s\S]*?```/gi, "").trim();
-
-      if (planEntries.length) {
-        const ftp = getEffectiveFtp();
-        for (const item of planEntries) {
-          delete skippedPlanDates[item.date];
-          const defaultSteps = item.isRest
-            ? ""
-            : (item.steps && item.steps.length
-                ? formatKarooSafeSteps(item.steps, ftp)
-                : formatKarooSafeSteps([{ t: "10m", p: "55%" }, { t: `${Math.max(15, (item.durationMins || 60) - 20)}m`, p: "70%" }, { t: "10m", p: "52%" }], ftp));
-
-          coachPlanOverrides[item.date] = {
-            source: "Coach Ana · Updated Plan",
-            isRest: Boolean(item.isRest),
-            name: item.name,
-            type: "Ride",
-            durationMins: item.isRest ? 0 : (item.durationMins || 60),
-            tss: item.isRest ? 0 : (item.tss || 45),
-            rationale: item.rationale || "Updated by Coach Ana.",
-            description: defaultSteps
-          };
-
-          if (item.date === isoDate(0)) {
-            restOverrideToday = Boolean(item.isRest);
-            localStorage.setItem("icu_rest_override_date", isoDate(0));
-            localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
-          }
-        }
-        localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates));
-        localStorage.setItem("icu_coach_plan_overrides_v1", JSON.stringify(coachPlanOverrides));
-        renderFeedbackWidget();
-        renderYourZonesCard();
-        render7DayCalendar();
-        setStatus(`7-Day Plan updated (${planEntries.length} day${planEntries.length === 1 ? "" : "s"})`);
-      }
-
-      return { cleanText, planEntries };
-    }
-
-    function clearCoachPlanOverrides() {
-      coachPlanOverrides = {};
-      localStorage.removeItem("icu_coach_plan_overrides_v1");
-      render7DayCalendar();
-      setStatus("Reset to 12-week baseline plan");
-    }
-
     function buildDefaultRecommendedWorkoutForDay(dayOffset, dateStr, ftp) {
       const p12 = get12WeekPhaseForDate(dateStr);
       const dow = new Date(dateStr + "T12:00:00").getDay();
       const readiness = evaluateReadinessFlags();
-
-      // Check Coach Ana's updated schedule overrides first (unless explicitly skipped/removed by user)
-      if (!(skippedPlanDates && skippedPlanDates[dateStr]) && coachPlanOverrides && coachPlanOverrides[dateStr]) {
-        const ov = coachPlanOverrides[dateStr];
-        return {
-          ...ov,
-          isCoachOverride: true,
-          description: ov.isRest ? "" : (ov.description || formatKarooSafeSteps([{ t: "10m", p: "55%" }, { t: "40m", p: "68%" }, { t: "10m", p: "52%" }], ftp))
-        };
-      }
 
       if (dayOffset === 0 && restOverrideToday) {
         return {
@@ -3972,11 +3761,6 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const subEl = document.getElementById("planWeekSubtitle");
       if (!listEl) return;
 
-      const resetBtn = document.getElementById("resetCoachPlanBtn");
-      if (resetBtn) {
-        const hasOverrides = Object.keys(coachPlanOverrides || {}).some(k => k >= isoDate(0));
-        resetBtn.style.display = hasOverrides ? "inline-block" : "none";
-      }
       const days = get7DayPlanItems();
       const startLabel = days[0]?.shortDate || "";
       const endLabel = days[6]?.shortDate || "";
@@ -4034,34 +3818,43 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
           </div>
         `).join("") : "";
 
-        const scheduledHtml = hasScheduled ? d.scheduledEvents.map(ev => `
-          <div style="background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.45); border-radius:8px; padding:8px 10px; margin-bottom:6px;">
+        const scheduledHtml = hasScheduled ? d.scheduledEvents.map((ev, evIdx) => {
+          const evKey = ev.id != null ? String(ev.id) : `${d.dateStr}_${evIdx}`;
+          const miniChart = renderMiniWorkoutChartHtml(ev.description, 44);
+          return `
+          <div onclick="openWorkoutDetail('scheduled', '${escapeHtml(evKey)}', '${escapeHtml(d.dateStr)}', ${evIdx})" style="cursor:pointer; background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.45); border-radius:8px; padding:8px 10px; margin-bottom:6px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <span style="font-size:11px; font-weight:800; color:var(--accent); text-transform:uppercase;">Intervals.icu · ${escapeHtml(ev.category || "WORKOUT")}</span>
-              ${ev.id ? `<button type="button" class="secondary" style="padding:2px 7px; font-size:10px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="deleteIcuCalendarEvent('${escapeHtml(String(ev.id))}')">Remove</button>` : ""}
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:10px; font-weight:700; color:var(--accent);">Details ›</span>
+                ${ev.id ? `<button type="button" class="secondary" style="padding:2px 7px; font-size:10px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="event.stopPropagation(); deleteIcuCalendarEvent('${escapeHtml(String(ev.id))}')">Remove</button>` : ""}
+              </div>
             </div>
             <div style="font-weight:800; font-size:14px; color:var(--text); margin-top:2px;">${escapeHtml(ev.name || "Scheduled Workout")}</div>
             <div class="sub">${escapeHtml(ev.type || "Ride")}${ev.moving_time ? " • " + fmtDur(ev.moving_time) : ""}${ev.icu_training_load ? " • " + Math.round(ev.icu_training_load) + " TSS" : ""}</div>
-            ${ev.description ? `<div class="sub" style="margin-top:4px; color:var(--muted); white-space:pre-line; max-height:68px; overflow:hidden;">${escapeHtml(ev.description)}</div>` : ""}
+            ${miniChart}
+            ${ev.description ? `<div class="sub" style="margin-top:4px; color:var(--muted); white-space:pre-line; max-height:54px; overflow:hidden;">${escapeHtml(ev.description)}</div>` : ""}
           </div>
-        `).join("") : "";
+        `;
+        }).join("") : "";
 
         const recHtml = (!hasScheduled && !hasCompleted && rec) ? `
-          <div style="background:#0f172a; border:1px dashed ${rec.isRest ? "var(--border)" : "rgba(245,158,11,0.55)"}; border-radius:8px; padding:9px 10px;">
+          <div ${!rec.isRest ? `onclick="openWorkoutDetail('recommended', '${escapeHtml(d.dateStr)}', '${escapeHtml(d.dateStr)}', 0)"` : ""} style="${!rec.isRest ? "cursor:pointer;" : ""} background:#0f172a; border:1px dashed ${rec.isRest ? "var(--border)" : "rgba(245,158,11,0.55)"}; border-radius:8px; padding:9px 10px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:3px;">
               <span style="font-size:11px; font-weight:800; color:${rec.isRest ? "var(--muted)" : "var(--amber)"}; text-transform:uppercase;">${escapeHtml(rec.source || "12-Week Plan")}</span>
-              ${!rec.isRest ? `<span class="sub" style="color:var(--text); font-weight:700;">${rec.durationMins}m • ~${rec.tss} TSS</span>` : ""}
+              ${!rec.isRest ? `<span class="sub" style="color:var(--text); font-weight:700;">${rec.durationMins}m • ~${rec.tss} TSS • <span style="color:var(--accent);">Details ›</span></span>` : ""}
             </div>
             <div style="font-weight:800; font-size:14px; color:var(--text);">${escapeHtml(rec.name)}</div>
             <div class="sub" style="margin-top:2px;">${escapeHtml(rec.rationale || "")}</div>
+            ${!rec.isRest ? renderMiniWorkoutChartHtml(rec.description, 40) : ""}
             ${!rec.isRest ? `
-              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;" onclick="event.stopPropagation()">
                 <button type="button" style="padding:5px 10px; font-size:11px;" onclick="scheduleRecommendedDayToIcu('${escapeHtml(d.dateStr)}')">Push to Intervals.icu</button>
                 <button type="button" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="openRecommendedInBuilder('${escapeHtml(d.dateStr)}')">Edit in Builder</button>
                 <button type="button" class="secondary" style="padding:5px 10px; font-size:11px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="removeRecommendedPlanDay('${escapeHtml(d.dateStr)}')">Remove</button>
               </div>
             ` : (rec.isSkippedWorkout ? `
-              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;" onclick="event.stopPropagation()">
                 <button type="button" class="secondary" style="padding:5px 10px; font-size:11px; color:var(--accent); border-color:rgba(56,189,248,0.45);" onclick="restoreRecommendedPlanDay('${escapeHtml(d.dateStr)}')">Restore Workout</button>
               </div>
             ` : "")}
@@ -4106,12 +3899,12 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
 
       const tomorrowStr = isoDate(1);
       listEl.innerHTML = cachedWorkoutLibrary.slice(0, 15).map(w => `
-        <div class="climb-pill" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+        <div class="climb-pill" onclick="openWorkoutDetail('library', '${escapeHtml(String(w.id))}')" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
           <div style="min-width:0;">
             <div style="font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(w.name)}</div>
-            <div class="sub">${escapeHtml(w.folder)} • Ride${w.moving_time ? " • " + fmtDur(w.moving_time) : ""}${w.icu_training_load ? " • " + Math.round(w.icu_training_load) + " TSS" : ""}</div>
+            <div class="sub">${escapeHtml(w.folder)} • Ride${w.moving_time ? " • " + fmtDur(w.moving_time) : ""}${w.icu_training_load ? " • " + Math.round(w.icu_training_load) + " TSS" : ""} • <span style="color:var(--accent);">Inspect ›</span></div>
           </div>
-          <button type="button" class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0; color:var(--accent); border-color:rgba(56,189,248,0.45);" onclick="scheduleLibraryWorkoutToIcu(${Number(w.id)}, '${tomorrowStr}')">+ Tomorrow</button>
+          <button type="button" class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0; color:var(--accent); border-color:rgba(56,189,248,0.45);" onclick="event.stopPropagation(); scheduleLibraryWorkoutToIcu(${Number(w.id)}, '${tomorrowStr}')">+ Tomorrow</button>
         </div>
       `).join("");
     }
@@ -4291,8 +4084,504 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       }
     }
 
+    // ============================================================
+    // INTERVALS.ICU-STYLE WORKOUT PARSER & DETAIL MODAL
+    // ============================================================
+    function getZoneStyleForPct(pct) {
+      if (pct <= 55) return { zone: "Z1", label: "Recovery", color: "#94a3b8" };
+      if (pct <= 75) return { zone: "Z2", label: "Endurance", color: "#38bdf8" };
+      if (pct <= 90) return { zone: "Z3", label: "Tempo / SS", color: "#22c55e" };
+      if (pct <= 105) return { zone: "Z4", label: "Threshold", color: "#f59e0b" };
+      if (pct <= 120) return { zone: "Z5", label: "VO2 Max", color: "#f97316" };
+      if (pct <= 150) return { zone: "Z6", label: "Anaerobic", color: "#ef4444" };
+      return { zone: "Z7", label: "Sprint", color: "#a78bfa" };
+    }
+
+    function parseDurationTokenSecs(line) {
+      let total = 0;
+      let matched = false;
+      const hrMatch = line.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*h(?:r|rs|our|ours)?(?=\s|$|,)/i);
+      if (hrMatch) {
+        total += Math.round(parseFloat(hrMatch[1]) * 3600);
+        matched = true;
+      }
+      const minMatch = line.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*m(?:in|ins|inute|inutes)?(?=\s|$|,)/i);
+      if (minMatch) {
+        total += Math.round(parseFloat(minMatch[1]) * 60);
+        matched = true;
+      }
+      const secMatch = line.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*s(?:ec|ecs|econd|econds)?(?=\s|$|,)/i);
+      if (secMatch) {
+        total += Math.round(parseFloat(secMatch[1]));
+        matched = true;
+      }
+      return matched ? total : 0;
+    }
+
+    function parseIntensityToken(line, ftp) {
+      const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      // 1. Percentage range e.g. 50%-70% or 50-70%
+      const pctRange = line.match(/(\d+(?:\.\d+)?)\s*%?\s*[-–to]+\s*(\d+(?:\.\d+)?)\s*%/i);
+      if (pctRange) {
+        const startPct = parseFloat(pctRange[1]);
+        const endPct = parseFloat(pctRange[2]);
+        const avgPct = (startPct + endPct) / 2;
+        return {
+          startPct,
+          endPct,
+          avgPct,
+          startWatts: Math.round((startPct / 100) * safeFtp),
+          endWatts: Math.round((endPct / 100) * safeFtp),
+          avgWatts: Math.round((avgPct / 100) * safeFtp),
+          isRamp: /ramp/i.test(line) || Math.abs(endPct - startPct) >= 5,
+          displayTarget: `${Math.round(startPct)}–${Math.round(endPct)}% FTP (${Math.round((startPct / 100) * safeFtp)}–${Math.round((endPct / 100) * safeFtp)}W)`
+        };
+      }
+      // 2. Single percentage e.g. 90% FTP or 90% 280w
+      const pctSingle = line.match(/(\d+(?:\.\d+)?)\s*%/i);
+      if (pctSingle) {
+        const pct = parseFloat(pctSingle[1]);
+        const w = Math.round((pct / 100) * safeFtp);
+        return {
+          startPct: pct,
+          endPct: pct,
+          avgPct: pct,
+          startWatts: w,
+          endWatts: w,
+          avgWatts: w,
+          isRamp: false,
+          displayTarget: `${Math.round(pct)}% FTP (${w}W)`
+        };
+      }
+      // 3. Watt range e.g. 150-200w
+      const wRange = line.match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*w(?:atts?)?(?=\s|$|,)/i);
+      if (wRange) {
+        const sw = parseFloat(wRange[1]);
+        const ew = parseFloat(wRange[2]);
+        const aw = (sw + ew) / 2;
+        const sp = (sw / safeFtp) * 100;
+        const ep = (ew / safeFtp) * 100;
+        return {
+          startPct: sp,
+          endPct: ep,
+          avgPct: (sp + ep) / 2,
+          startWatts: Math.round(sw),
+          endWatts: Math.round(ew),
+          avgWatts: Math.round(aw),
+          isRamp: /ramp/i.test(line) || Math.abs(ew - sw) >= 15,
+          displayTarget: `${Math.round(sw)}–${Math.round(ew)}W (${Math.round((sp + ep) / 2)}% FTP)`
+        };
+      }
+      // 4. Single watt value e.g. 250w
+      const wSingle = line.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*w(?:atts?)?(?=\s|$|,)/i);
+      if (wSingle) {
+        const w = parseFloat(wSingle[1]);
+        const pct = (w / safeFtp) * 100;
+        return {
+          startPct: pct,
+          endPct: pct,
+          avgPct: pct,
+          startWatts: Math.round(w),
+          endWatts: Math.round(w),
+          avgWatts: Math.round(w),
+          isRamp: false,
+          displayTarget: `${Math.round(w)}W (${Math.round(pct)}% FTP)`
+        };
+      }
+      // 5. Zone fallback e.g. Z2
+      const zMatch = line.match(/\bZ([1-7])\b/i);
+      if (zMatch) {
+        const zMap = { 1: 50, 2: 68, 3: 83, 4: 96, 5: 112, 6: 130, 7: 165 };
+        const pct = zMap[Number(zMatch[1])] || 65;
+        const w = Math.round((pct / 100) * safeFtp);
+        return {
+          startPct: pct,
+          endPct: pct,
+          avgPct: pct,
+          startWatts: w,
+          endWatts: w,
+          avgWatts: w,
+          isRamp: false,
+          displayTarget: `Z${zMatch[1]} (~${pct}% · ${w}W)`
+        };
+      }
+      return {
+        startPct: 60,
+        endPct: 60,
+        avgPct: 60,
+        startWatts: Math.round(0.6 * safeFtp),
+        endWatts: Math.round(0.6 * safeFtp),
+        avgWatts: Math.round(0.6 * safeFtp),
+        isRamp: false,
+        displayTarget: `Free Ride (~60% · ${Math.round(0.6 * safeFtp)}W)`
+      };
+    }
+
+    function parseIntervalsWorkoutSteps(description, ftp = getEffectiveFtp()) {
+      const text = String(description || "").trim();
+      if (!text) return { sections: [], flatSteps: [], totalSecs: 0, estTss: 0, estIf: 0, estKj: 0, zoneTimes: [0, 0, 0, 0, 0, 0, 0] };
+
+      const rawLines = text.split(/\r?\n/);
+      const sections = [];
+      let currentSection = { title: "Workout Steps", repeat: 1, items: [] };
+
+      const pushSectionIfNotEmpty = () => {
+        if (currentSection.items.length > 0) {
+          sections.push(currentSection);
+        }
+      };
+
+      for (const rawLine of rawLines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (currentSection.items.length > 0 && currentSection.repeat > 1) {
+            pushSectionIfNotEmpty();
+            currentSection = { title: "Main Set", repeat: 1, items: [] };
+          }
+          continue;
+        }
+
+        const isBullet = /^[-*•]/.test(line);
+        const clean = line.replace(/^[-*•]\s*/, "").trim();
+        const durSecs = parseDurationTokenSecs(clean);
+
+        if (!isBullet && durSecs === 0) {
+          pushSectionIfNotEmpty();
+          const repMatch = clean.match(/(\d+)\s*x\b/i);
+          const repeat = repMatch ? Math.max(1, parseInt(repMatch[1], 10)) : 1;
+          currentSection = { title: clean, repeat, items: [] };
+          continue;
+        }
+
+        if (durSecs > 0) {
+          const inlineRep = clean.match(/^(\d+)\s*x\s+(.+)$/i);
+          const itemRepeat = inlineRep ? Math.max(1, parseInt(inlineRep[1], 10)) : 1;
+          const stepBody = inlineRep ? inlineRep[2] : clean;
+          const intensity = parseIntensityToken(stepBody, ftp);
+          const zInfo = getZoneStyleForPct(intensity.avgPct);
+          const cadenceMatch = stepBody.match(/(\d+(?:[-–]\d+)?)\s*rpm/i);
+          const noteText = stepBody
+            .replace(/(?:^|\s)\d+(?:\.\d+)?\s*(?:h(?:r|rs|our|ours)?|m(?:in|ins|inute|inutes)?|s(?:ec|ecs|econd|econds)?)(?=\s|$|,)/gi, " ")
+            .replace(/ramp/gi, " ")
+            .replace(/\d+(?:\.\d+)?\s*%?\s*[-–to]+\s*\d+(?:\.\d+)?\s*%/gi, " ")
+            .replace(/\d+(?:\.\d+)?\s*%\s*(?:FTP)?/gi, " ")
+            .replace(/\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?\s*w(?:atts?)?/gi, " ")
+            .replace(/(?:^|\s)\d+(?:\.\d+)?\s*w(?:atts?)?(?=\s|$|,)/gi, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+          currentSection.items.push({
+            raw: stepBody,
+            durationSecs: durSecs,
+            repeat: itemRepeat,
+            note: noteText,
+            cadence: cadenceMatch ? `${cadenceMatch[1]} rpm` : "",
+            ...intensity,
+            ...zInfo
+          });
+        }
+      }
+      pushSectionIfNotEmpty();
+
+      const flatSteps = [];
+      sections.forEach(sec => {
+        for (let r = 0; r < sec.repeat; r++) {
+          sec.items.forEach(item => {
+            for (let ir = 0; ir < item.repeat; ir++) {
+              flatSteps.push({
+                ...item,
+                sectionTitle: sec.title,
+                repIndex: sec.repeat > 1 ? r + 1 : (item.repeat > 1 ? ir + 1 : null),
+                repTotal: sec.repeat > 1 ? sec.repeat : (item.repeat > 1 ? item.repeat : null)
+              });
+            }
+          });
+        }
+      });
+
+      const totalSecs = flatSteps.reduce((s, st) => s + st.durationSecs, 0);
+      const zoneTimes = [0, 0, 0, 0, 0, 0, 0];
+      let weightedFourthSum = 0;
+      let totalJoules = 0;
+
+      flatSteps.forEach(st => {
+        const zIdx = Math.min(6, Math.max(0, parseInt(st.zone.replace("Z", ""), 10) - 1));
+        zoneTimes[zIdx] += st.durationSecs;
+        const fracFtp = (st.avgPct || 60) / 100;
+        weightedFourthSum += Math.pow(fracFtp, 4) * st.durationSecs;
+        totalJoules += (st.avgWatts || 0) * st.durationSecs;
+      });
+
+      const estIf = totalSecs > 0 ? Math.pow(weightedFourthSum / totalSecs, 0.25) : 0;
+      const estTss = totalSecs > 0 ? Math.round(((totalSecs * (estIf * ftp) * estIf) / (ftp * 3600)) * 100) : 0;
+      const estKj = Math.round(totalJoules / 1000);
+
+      return { sections, flatSteps, totalSecs, estTss, estIf, estKj, zoneTimes };
+    }
+
+    function renderWorkoutStructureSvg(parsed, heightPx = 110, compact = false) {
+      if (!parsed || !parsed.flatSteps.length || !parsed.totalSecs) return "";
+      const maxPct = Math.max(115, ...parsed.flatSteps.map(s => Math.max(s.startPct, s.endPct) + 8));
+      const viewW = 600;
+      const viewH = heightPx;
+      const padBottom = compact ? 2 : 18;
+      const padTop = compact ? 3 : 10;
+      const plotH = Math.max(20, viewH - padBottom - padTop);
+
+      let cursorX = 0;
+      const shapes = parsed.flatSteps.map(st => {
+        const w = Math.max(1.5, (st.durationSecs / parsed.totalSecs) * viewW);
+        const h1 = Math.max(4, (Math.min(maxPct, st.startPct) / maxPct) * plotH);
+        const h2 = Math.max(4, (Math.min(maxPct, st.endPct) / maxPct) * plotH);
+        const y1 = padTop + (plotH - h1);
+        const y2 = padTop + (plotH - h2);
+        const x1 = cursorX;
+        const x2 = cursorX + w;
+        const baseY = padTop + plotH;
+        cursorX += w;
+
+        const pts = `${x1.toFixed(1)},${baseY} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${baseY}`;
+        return `<polygon points="${pts}" fill="${st.color}" fill-opacity="0.88" stroke="#0b1120" stroke-width="${compact ? 0.7 : 1.1}" />`;
+      }).join("");
+
+      const ftpY = padTop + (plotH - (100 / maxPct) * plotH);
+      const ftpLine = !compact
+        ? `<line x1="0" y1="${ftpY.toFixed(1)}" x2="${viewW}" y2="${ftpY.toFixed(1)}" stroke="rgba(248,250,252,0.35)" stroke-dasharray="4,4" stroke-width="1" />
+           <text x="6" y="${Math.max(11, ftpY - 3).toFixed(1)}" fill="#94a3b8" font-size="10" font-weight="700">100% FTP</text>`
+        : "";
+
+      const axisLabels = !compact
+        ? `<text x="4" y="${viewH - 4}" fill="#94a3b8" font-size="10">0:00</text>
+           <text x="${viewW / 2}" y="${viewH - 4}" text-anchor="middle" fill="#94a3b8" font-size="10">${fmtDur(Math.round(parsed.totalSecs / 2))}</text>
+           <text x="${viewW - 4}" y="${viewH - 4}" text-anchor="end" fill="#94a3b8" font-size="10">${fmtDur(parsed.totalSecs)}</text>`
+        : "";
+
+      return `
+        <svg viewBox="0 0 ${viewW} ${viewH}" preserveAspectRatio="none" style="width:100%; height:${heightPx}px; display:block; background:#0b1120; border:1px solid var(--border); border-radius:8px;">
+          ${shapes}
+          ${ftpLine}
+          ${axisLabels}
+        </svg>
+      `;
+    }
+
+    function renderMiniWorkoutChartHtml(description, heightPx = 42) {
+      if (!description) return "";
+      const parsed = parseIntervalsWorkoutSteps(description, getEffectiveFtp());
+      if (!parsed.flatSteps.length) return "";
+      const svg = renderWorkoutStructureSvg(parsed, heightPx, true);
+      return `<div style="margin-top:6px;">${svg}</div>`;
+    }
+
+    function openWorkoutDetail(sourceType, key, dateStr = "", fallbackIdx = 0) {
+      const modal = document.getElementById("workoutDetailModal");
+      const titleEl = document.getElementById("workoutDetailTitle");
+      const subEl = document.getElementById("workoutDetailSubtitle");
+      const metaEl = document.getElementById("workoutDetailMeta");
+      const bodyEl = document.getElementById("workoutDetailBody");
+      if (!modal || !bodyEl) return;
+
+      const ftp = getEffectiveFtp();
+      let workoutObj = null;
+
+      if (sourceType === "scheduled") {
+        const pool = cachedAllUpcomingEvents.length ? cachedAllUpcomingEvents : cachedUpcoming;
+        workoutObj = pool.find(e => e.id != null && String(e.id) === String(key));
+        if (!workoutObj && dateStr) {
+          const dayMatches = pool.filter(e => String(e.start_date_local || "").startsWith(dateStr));
+          workoutObj = dayMatches[Number(fallbackIdx) || 0] || dayMatches[0];
+        }
+        if (workoutObj) {
+          workoutObj = {
+            badge: `Intervals.icu · ${workoutObj.category || "WORKOUT"}`,
+            name: workoutObj.name || "Scheduled Workout",
+            date: String(workoutObj.start_date_local || dateStr || "").slice(0, 10),
+            type: workoutObj.type || "Ride",
+            moving_time: Number(workoutObj.moving_time) || 0,
+            tss: Number(workoutObj.icu_training_load) || 0,
+            description: workoutObj.description || "",
+            rationale: ""
+          };
+        }
+      } else if (sourceType === "recommended") {
+        const dayItem = get7DayPlanItems().find(d => d.dateStr === String(key));
+        const rec = dayItem?.recommendation;
+        if (rec) {
+          workoutObj = {
+            badge: rec.source || "12-Week Plan",
+            name: rec.name || "Planned Session",
+            date: dayItem.dateStr,
+            type: rec.type || "Ride",
+            moving_time: (Number(rec.durationMins) || 0) * 60,
+            tss: Number(rec.tss) || 0,
+            description: rec.description || "",
+            rationale: rec.rationale || ""
+          };
+        }
+      } else if (sourceType === "library") {
+        const libItem = cachedWorkoutLibrary.find(w => String(w.id) === String(key));
+        if (libItem) {
+          workoutObj = {
+            badge: `Library · ${libItem.folder || "Saved"}`,
+            name: libItem.name || "Library Workout",
+            date: "",
+            type: libItem.type || "Ride",
+            moving_time: Number(libItem.moving_time) || 0,
+            tss: Number(libItem.icu_training_load) || 0,
+            description: libItem.description || "",
+            rationale: ""
+          };
+        }
+      }
+
+      if (!workoutObj) return;
+
+      const parsed = parseIntervalsWorkoutSteps(workoutObj.description, ftp);
+      const displaySecs = workoutObj.moving_time || parsed.totalSecs;
+      const displayTss = workoutObj.tss ? Math.round(workoutObj.tss) : parsed.estTss;
+
+      if (subEl) subEl.textContent = workoutObj.badge;
+      if (titleEl) titleEl.textContent = workoutObj.name;
+      if (metaEl) {
+        const parts = [
+          workoutObj.date || null,
+          workoutObj.type,
+          displaySecs ? fmtDur(displaySecs) : null,
+          displayTss ? `${displayTss} TSS` : null,
+          `FTP ${ftp}W`
+        ].filter(Boolean);
+        metaEl.textContent = parts.join(" • ");
+      }
+
+      const chartHtml = parsed.flatSteps.length
+        ? `<div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <span class="kpi-label">Interval Profile</span>
+              <span class="sub">Width = Time • Height = % FTP</span>
+            </div>
+            ${renderWorkoutStructureSvg(parsed, 128, false)}
+          </div>`
+        : "";
+
+      const metricsHtml = parsed.flatSteps.length
+        ? `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center;">
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
+              <div class="sub">Duration</div>
+              <div style="font-size:14px; font-weight:800; color:var(--text);">${fmtDur(displaySecs)}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
+              <div class="sub">Load</div>
+              <div style="font-size:14px; font-weight:800; color:var(--amber);">${displayTss} TSS</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
+              <div class="sub">Est. IF</div>
+              <div style="font-size:14px; font-weight:800; color:var(--accent);">${parsed.estIf.toFixed(2)}</div>
+            </div>
+            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 4px;">
+              <div class="sub">Work</div>
+              <div style="font-size:14px; font-weight:800; color:var(--green);">${parsed.estKj} kJ</div>
+            </div>
+          </div>`
+        : "";
+
+      const zLabels = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"];
+      const zColors = ["#94a3b8", "#38bdf8", "#22c55e", "#f59e0b", "#f97316", "#ef4444", "#a78bfa"];
+      const activeZones = parsed.zoneTimes
+        .map((secs, idx) => ({ label: zLabels[idx], color: zColors[idx], secs }))
+        .filter(z => z.secs > 0);
+
+      const zoneBarHtml = activeZones.length && parsed.totalSecs > 0
+        ? `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 10px;">
+            <div class="kpi-label" style="margin-bottom:6px;">Time in Target Zones</div>
+            <div style="display:flex; height:10px; border-radius:999px; overflow:hidden; background:#1e293b; margin-bottom:7px;">
+              ${activeZones.map(z => `<div style="width:${((z.secs / parsed.totalSecs) * 100).toFixed(1)}%; background:${z.color};"></div>`).join("")}
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:11px;">
+              ${activeZones.map(z => `<span style="color:var(--text); font-weight:700;"><i class="dot" style="background:${z.color};"></i>${z.label} ${fmtDur(z.secs)} (${Math.round((z.secs / parsed.totalSecs) * 100)}%)</span>`).join("")}
+            </div>
+          </div>`
+        : "";
+
+      const stepsHtml = parsed.sections.length
+        ? `<div style="display:flex; flex-direction:column; gap:8px;">
+            <div class="kpi-label">Structured Intervals</div>
+            ${parsed.sections.map(sec => `
+              <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                  <span style="font-weight:800; font-size:13px; color:var(--text);">${escapeHtml(sec.title)}</span>
+                  ${sec.repeat > 1 ? `<span style="background:rgba(56,189,248,0.16); color:var(--accent); border:1px solid rgba(56,189,248,0.45); border-radius:999px; padding:1px 8px; font-size:11px; font-weight:800;">Repeat ${sec.repeat}x</span>` : ""}
+                </div>
+                <div style="display:flex; flex-direction:column; gap:5px;">
+                  ${sec.items.map(it => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:rgba(15,23,42,0.85); border-left:3px solid ${it.color}; border-radius:6px;">
+                      <div style="min-width:0;">
+                        <div style="font-weight:700; color:var(--text); font-size:13px;">
+                          ${it.repeat > 1 ? `${it.repeat}x · ` : ""}${fmtDur(it.durationSecs)} @ <span style="color:${it.color};">${escapeHtml(it.displayTarget)}</span>
+                        </div>
+                        ${(it.cadence || it.note) ? `<div class="sub" style="margin-top:1px;">${escapeHtml([it.cadence, it.note].filter(Boolean).join(" • "))}</div>` : ""}
+                      </div>
+                      <span style="font-size:11px; font-weight:800; color:${it.color}; background:rgba(255,255,255,0.04); border:1px solid ${it.color}44; border-radius:6px; padding:2px 6px; flex-shrink:0;">${it.zone}</span>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            `).join("")}
+          </div>`
+        : "";
+
+      const notesHtml = workoutObj.rationale
+        ? `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 10px;">
+            <div class="kpi-label" style="margin-bottom:3px;">Coach Note</div>
+            <div class="sub" style="color:var(--text);">${escapeHtml(workoutObj.rationale)}</div>
+          </div>`
+        : "";
+
+      const rawTextHtml = workoutObj.description
+        ? `<details style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px 10px;">
+            <summary style="cursor:pointer; font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em;">Raw Intervals.icu Workout Text</summary>
+            <pre style="margin:8px 0 0 0; white-space:pre-wrap; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; color:var(--text);">${escapeHtml(workoutObj.description)}</pre>
+          </details>`
+        : `<div class="sub">No structured workout text attached to this event.</div>`;
+
+      const actionBtnHtml = workoutObj.description
+        ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:2px;">
+            <button type="button" class="secondary" onclick="loadWorkoutDetailIntoBuilder()">Open in Workout Builder</button>
+          </div>`
+        : "";
+
+      window.__activeWorkoutDetail = workoutObj;
+      bodyEl.innerHTML = [chartHtml, metricsHtml, zoneBarHtml, stepsHtml, notesHtml, rawTextHtml, actionBtnHtml].filter(Boolean).join("");
+      modal.style.display = "flex";
+    }
+
+    function closeWorkoutDetail() {
+      const modal = document.getElementById("workoutDetailModal");
+      if (modal) modal.style.display = "none";
+    }
+
+    function loadWorkoutDetailIntoBuilder() {
+      const w = window.__activeWorkoutDetail;
+      if (!w) return;
+      closeWorkoutDetail();
+      goToPage(2);
+      switchCoachTab("workout");
+      const editor = document.getElementById("workoutEditor");
+      const nameEl = document.getElementById("workoutName");
+      const stepsEl = document.getElementById("workoutSteps");
+      const dateEl = document.getElementById("workoutDate");
+      if (editor) editor.style.display = "block";
+      if (nameEl) nameEl.value = w.name || "Custom Workout";
+      if (stepsEl) stepsEl.value = w.description || "";
+      if (dateEl && w.date) dateEl.value = w.date;
+    }
+
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
+        const wModal = document.getElementById("workoutDetailModal");
+        if (wModal && wModal.style.display !== "none") {
+          closeWorkoutDetail();
+          return;
+        }
         const modal = document.getElementById("metricsHelpModal");
         if (modal && modal.style.display !== "none") {
           toggleMetricsHelp(false);
