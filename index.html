@@ -440,6 +440,23 @@
       flex-shrink: 0;
     }
 
+    @keyframes colabOrangePulse {
+      0%, 100% {
+        border-color: rgba(249, 115, 22, 0.35);
+        box-shadow:
+          0 0 0 6px rgba(249, 115, 22, 0.05),
+          0 0 14px rgba(249, 115, 22, 0.14),
+          0 18px 42px rgba(0, 0, 0, 0.65);
+      }
+      50% {
+        border-color: rgba(251, 146, 60, 0.98);
+        box-shadow:
+          0 0 0 12px rgba(249, 115, 22, 0.18),
+          0 0 32px rgba(249, 115, 22, 0.55),
+          0 18px 42px rgba(0, 0, 0, 0.6);
+      }
+    }
+
     .ana-stage {
       position: relative;
       width: min(78vw, 315px, 41dvh);
@@ -448,10 +465,8 @@
       border-radius: 50%;
       overflow: hidden;
       background: #0b1120;
-      border: 3px solid rgba(56, 189, 248, 0.72);
-      box-shadow:
-        0 0 0 10px rgba(56, 189, 248, 0.08),
-        0 18px 42px rgba(0, 0, 0, 0.6);
+      border: 3px solid rgba(249, 115, 22, 0.85);
+      animation: colabOrangePulse 2.8s ease-in-out infinite;
     }
 
     .splash-avatar {
@@ -1114,7 +1129,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=377" defer></script>
+  <script src="./app.js?v=378" defer></script>
 
 </body>
 </html>
