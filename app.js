@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=386").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=384").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -1065,239 +1065,28 @@ if ("serviceWorker" in navigator) {
       });
     }
 
-    const MALLORCA_CAMP_ROUTES = [
-      {
-        id: "day1_femenia_campanet",
-        title: "Day 1 • Coll de Femenia & Campanet Loop",
-        distKm: 68,
-        gainM: 1090,
-        profileTag: "Hill + Flat Mix",
-        presetKey: "femenia",
-        simTitle: "Coll de Femenia (7.6km @ 5.8%)",
-        simMeta: "68 km loop from Port d'Alcúdia • Steady Z2/Z3 climb + fast flat return via Campanet & Sa Pobla",
-        meta: "68 km • 1,090 m • Hill + Flat Mix — Steady Z2/Z3 climb + fast Sa Pobla flats",
-        waypoints: [
-          [39.8408, 3.1286, 4],   // Port d'Alcúdia
-          [39.8788, 3.0156, 48],  // Pollença
-          [39.8525, 2.9482, 195], // Base of Femenia
-          [39.8256, 2.9052, 515], // Coll de Femenia Summit
-          [39.8195, 2.8850, 485], // Lluc junction
-          [39.7942, 2.9315, 235], // Caimari descent
-          [39.7738, 2.9635, 92],  // Campanet
-          [39.7695, 3.0228, 28],  // Sa Pobla flat corridor
-          [39.8055, 3.0912, 8],   // Muro / Albufera flats
-          [39.8408, 3.1286, 4]    // Port d'Alcúdia
-        ]
-      },
-      {
-        id: "day2_formentor_lighthouse",
-        title: "Day 2 • Cap de Formentor & Bay Flats",
-        distKm: 64,
-        gainM: 1120,
-        profileTag: "Punchy Hills + Coastal Flat",
-        presetKey: "formentor",
-        simTitle: "Cap de Formentor (4.2km @ 6.5%)",
-        simMeta: "64 km out-and-back from Port d'Alcúdia • 4-min VO2 climbs + flat bay warm-up/cool-down",
-        meta: "64 km • 1,120 m • Punchy 4-min VO2 rollers + flat Port de Pollença bay",
-        waypoints: [
-          [39.8408, 3.1286, 4],   // Port d'Alcúdia
-          [39.8745, 3.0992, 5],   // Es Barcares / coastal road
-          [39.9068, 3.0815, 6],   // Port de Pollença flat
-          [39.9278, 3.1065, 228], // Mirador Es Colomer climb
-          [39.9345, 3.1285, 85],  // Cala Figuera dip
-          [39.9465, 3.1680, 265], // Formentor ridge climb
-          [39.9612, 3.2125, 210], // Cap de Formentor Lighthouse
-          [39.9465, 3.1680, 265], // Return ridge
-          [39.9068, 3.0815, 6],   // Port de Pollença flat
-          [39.8408, 3.1286, 4]    // Port d'Alcúdia
-        ]
-      },
-      {
-        id: "day3_muro_petra_flat",
-        title: "Day 3 • Muro, Petra & Sineu Recovery Spin",
-        distKm: 72,
-        gainM: 460,
-        profileTag: "Flat / Rolling",
-        presetKey: "custom",
-        customDistKm: 3.2,
-        customGradePct: 3.8,
-        simTitle: "Ermita de Bonany / Petra Rollers (3.2km @ 3.8%)",
-        simMeta: "72 km flat & rolling Es Pla loop • High-cadence Z2 aerobic flush & coffee stop in Petra",
-        meta: "72 km • 460 m • Flat / Rolling Es Pla lanes — High-cadence Z2 recovery & Petra coffee stop",
-        waypoints: [
-          [39.8408, 3.1286, 4],   // Port d'Alcúdia
-          [39.7985, 3.0840, 12],  // Parc Natural de s'Albufera
-          [39.7358, 3.0562, 85],  // Muro
-          [39.6852, 3.0585, 118], // Llubí
-          [39.6448, 3.0115, 145], // Sineu
-          [39.6135, 3.1125, 112], // Petra square
-          [39.6685, 3.1560, 74],  // Santa Margalida
-          [39.7545, 3.1540, 18],  // Can Picafort coastal flat
-          [39.8050, 3.1180, 6],   // Playa de Muro flat
-          [39.8408, 3.1286, 4]    // Port d'Alcúdia
-        ]
-      },
-      {
-        id: "day4_sa_batalla_selva",
-        title: "Day 4 • Coll de sa Batalla & Selva Loop",
-        distKm: 76,
-        gainM: 1180,
-        profileTag: "Steady Climb + Flat Run-In",
-        presetKey: "femenia",
-        simTitle: "Coll de sa Batalla (7.9km @ 5.0%)",
-        simMeta: "76 km loop via Caimari & sa Batalla • Sustained Sweet Spot climb + fast flat tail back to Alcúdia",
-        meta: "76 km • 1,180 m • Steady 7.9 km climb + fast flat return via Inca & Sa Pobla",
-        waypoints: [
-          [39.8408, 3.1286, 4],   // Port d'Alcúdia
-          [39.7720, 3.0245, 28],  // Sa Pobla flat
-          [39.7485, 2.9520, 115], // Selva
-          [39.7725, 2.9310, 192], // Caimari base
-          [39.8115, 2.8935, 576], // Coll de sa Batalla summit
-          [39.8256, 2.9052, 515], // Femenia top
-          [39.8525, 2.9482, 195], // Pollença valley descent
-          [39.8788, 3.0156, 48],  // Pollença
-          [39.8408, 3.1286, 4]    // Port d'Alcúdia
-        ]
-      },
-      {
-        id: "day5_arta_betlem_bay",
-        title: "Day 5 • Colònia de Sant Pere & Betlem Bay",
-        distKm: 74,
-        gainM: 790,
-        profileTag: "Flat Bay + Rolling Finish",
-        presetKey: "custom",
-        customDistKm: 4.5,
-        customGradePct: 4.6,
-        simTitle: "Ermita de Betlem Climb (4.5km @ 4.6%)",
-        simMeta: "74 km around Alcúdia Bay • Fast coastal flats + punchy Betlem headland finale",
-        meta: "74 km • 790 m • Fast Alcúdia Bay coastal flats + punchy Ermita de Betlem climb",
-        waypoints: [
-          [39.8408, 3.1286, 4],   // Port d'Alcúdia
-          [39.7615, 3.1525, 12],  // Can Picafort flat
-          [39.7425, 3.2180, 18],  // Son Serra de Marina flat
-          [39.7355, 3.2740, 22],  // Colònia de Sant Pere
-          [39.7392, 3.3115, 245], // Ermita de Betlem climb
-          [39.7355, 3.2740, 22],  // Colònia de Sant Pere
-          [39.7180, 3.2250, 88],  // Artà foothills
-          [39.7545, 3.1540, 18],  // Can Picafort return
-          [39.8408, 3.1286, 4]    // Port d'Alcúdia
-        ]
-      }
-    ];
-
-    function buildDetailedGpxXml(route) {
-      const pts = [];
-      const wps = route.waypoints || [];
-      for (let i = 0; i < wps.length - 1; i++) {
-        const [lat1, lon1, ele1] = wps[i];
-        const [lat2, lon2, ele2] = wps[i + 1];
-        const segMeters = haversineMeters(lat1, lon1, lat2, lon2);
-        const steps = Math.max(8, Math.min(45, Math.round(segMeters / 220)));
-        for (let s = 0; s < steps; s++) {
-          const t = s / steps;
-          const wave = Math.sin(t * Math.PI) * 0.00045 * ((i % 2 === 0) ? 1 : -1);
-          const lat = lat1 + (lat2 - lat1) * t + wave;
-          const lon = lon1 + (lon2 - lon1) * t - wave * 0.8;
-          const ele = Math.round((ele1 + (ele2 - ele1) * t) * 10) / 10;
-          pts.push({ lat: lat.toFixed(6), lon: lon.toFixed(6), ele: ele.toFixed(1) });
-        }
-      }
-      if (wps.length) {
-        const [lastLat, lastLon, lastEle] = wps[wps.length - 1];
-        pts.push({ lat: lastLat.toFixed(6), lon: lastLon.toFixed(6), ele: lastEle.toFixed(1) });
-      }
-
-      const startMs = Date.UTC(2027, 3, 26, 8, 30, 0);
-      const trkptsXml = pts.map((p, idx) => {
-        const ts = new Date(startMs + idx * 18000).toISOString();
-        return `      <trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele><time>${ts}</time></trkpt>`;
-      }).join("
-");
-
-      return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Coach Ana - Connected Athlete Lab" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata>
-    <name>${escapeHtml(route.title)}</name>
-    <desc>${escapeHtml(route.meta)}</desc>
-  </metadata>
-  <trk>
-    <name>${escapeHtml(route.title)}</name>
-    <type>cycling</type>
-    <trkseg>
-${trkptsXml}
-    </trkseg>
-  </trk>
-</gpx>`;
-    }
-
-    function exportMallorcaRouteGpx(routeId, event) {
-      if (event) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-      const route = MALLORCA_CAMP_ROUTES.find(r => r.id === routeId);
-      if (!route) return;
-
-      const xml = buildDetailedGpxXml(route);
-      const fileName = `${route.id}_mallorca_${route.distKm}km.gpx`;
-
-      try {
-        lastParsedGpx = parseGpxXml(xml, fileName);
-      } catch {}
-
-      const blob = new Blob([xml], { type: "application/gpx+xml;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-    }
-
-    function exportAllMallorcaRoutesGpx() {
-      MALLORCA_CAMP_ROUTES.forEach((r, idx) => {
-        setTimeout(() => exportMallorcaRouteGpx(r.id), idx * 280);
-      });
-    }
-
-    function simulateMallorcaRoute(routeId) {
-      const route = MALLORCA_CAMP_ROUTES.find(r => r.id === routeId);
-      if (!route) return;
-      if (route.presetKey === "custom") {
-        const dEl = document.getElementById("simClimbDistKm");
-        const gEl = document.getElementById("simClimbGradePct");
-        if (dEl) dEl.value = route.customDistKm || 4.0;
-        if (gEl) gEl.value = route.customGradePct || 4.5;
-        loadPresetIntoClimbSim("custom", route.simTitle, route.simMeta);
-      } else {
-        loadPresetIntoClimbSim(route.presetKey, route.simTitle, route.simMeta);
-      }
-    }
-
     function renderMallorcaRoutes() {
       const mCard = document.getElementById("mallorcaPlanCard");
       if (!mCard) return;
 
+      const routes = [
+        { title: "Day 1 • Coll de Femenia & Lluc", meta: "78 km • 1,450 m • Steady Z2/Z3 tempo pacing" },
+        { title: "Day 2 • Sa Calobra (Coll dels Reis)", meta: "105 km • 2,350 m • 9.4 km @ 7.1% — Sweet Spot, save match for final 3 km" },
+        { title: "Day 3 • Cap de Formentor", meta: "64 km • 1,100 m • Punchy 4-min VO2 rollers & coastal recovery" },
+        { title: "Day 4 • Puig Major via Sóller", meta: "118 km • 2,400 m • 14 km sustained climb — 65–80 g carbs/hr" },
+        { title: "Day 5 • Serra d'Artà & Betlem", meta: "88 km • 1,280 m • Rolling climbs & endurance finish around the bay" }
+      ];
+
       mCard.innerHTML = `
         <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-            <div>
-              <div class="kpi-label">Mallorca Camp Routes (&lt;80 km)</div>
-              <div class="sub" style="font-size:11px;">Port d'Alcúdia • Hill &amp; Flat Mix</div>
-            </div>
-            <button type="button" class="secondary" style="padding:5px 10px; font-size:11px; border-radius:7px; color:var(--accent); border-color:rgba(56,189,248,0.45); flex-shrink:0;" onclick="exportAllMallorcaRoutesGpx()">Export All GPX</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div class="kpi-label">Mallorca Camp Routes</div>
+            <span class="sub" style="color:var(--accent); font-weight:700;">Port d'Alcúdia</span>
           </div>
-          ${MALLORCA_CAMP_ROUTES.map((r, idx) => `
-            <div class="climb-pill" style="cursor:pointer; ${idx === MALLORCA_CAMP_ROUTES.length - 1 ? "margin-bottom:0;" : ""}" onclick="simulateMallorcaRoute('${escapeHtml(r.id)}')">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                <div style="min-width:0; flex:1;">
-                  <strong>${escapeHtml(r.title)}</strong>
-                  <div class="sub" style="margin-top:2px;">${escapeHtml(r.meta)}</div>
-                </div>
-                <button type="button" class="secondary" style="padding:4px 9px; font-size:11px; border-radius:6px; color:var(--green); border-color:rgba(34,197,94,0.45); flex-shrink:0;" onclick="exportMallorcaRouteGpx('${escapeHtml(r.id)}', event)">GPX ↓</button>
-              </div>
+          ${routes.map((r, idx) => `
+            <div class="climb-pill" style="${idx === routes.length - 1 ? "margin-bottom:0;" : ""}">
+              <strong>${escapeHtml(r.title)}</strong>
+              <div class="sub">${escapeHtml(r.meta)}</div>
             </div>
           `).join("")}
         </div>
