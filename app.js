@@ -1000,8 +1000,11 @@ if ("serviceWorker" in navigator) {
       if (legend) legend.innerHTML = seriesList.map(s => `<span><i class="dot" style="background:${s.color};"></i>${s.label}</span>`).join("");
       if (readout) {
         readout.textContent = seriesList.map(s => {
-          const last = [...s.data].reverse().find(v => v != null);
-          return last != null ? `${s.label.split(" ")[0]}: ${last}` : null;
+          const last = [...s.data].reverse().find(v => v != null && !isNaN(v));
+          if (last == null) return null;
+          const num = Number(last);
+          const formatted = chartMode === "hrv" ? Math.round(num) : num.toFixed(1);
+          return `${s.label.split(" ")[0]}: ${formatted}`;
         }).filter(Boolean).join(" • ");
       }
     }
@@ -1058,9 +1061,12 @@ if ("serviceWorker" in navigator) {
         ctx.fillStyle = d.load >= 120 ? "#f472b6" : d.load >= 75 ? "#f59e0b" : "#38bdf8";
         ctx.fillRect(x, y, barW, Math.max(2, barH));
 
-        if (i % 3 === 0 || i === days.length - 1) {
+        if (i % 4 === 0 || i === days.length - 1) {
           ctx.fillStyle = "#94a3b8";
-          ctx.fillText(d.date.slice(5), x - 4, h - 6);
+          const lbl = d.date.slice(5);
+          const lblW = ctx.measureText(lbl).width;
+          const lblX = Math.min(w - padR - lblW, Math.max(padL, x + barW / 2 - lblW / 2));
+          ctx.fillText(lbl, lblX, h - 6);
         }
       });
     }
@@ -1412,7 +1418,7 @@ ${trkptsXml}
                   <strong>${escapeHtml(r.title)}</strong>
                   <div class="sub" style="margin-top:2px;">${escapeHtml(r.meta)}</div>
                 </div>
-                <button type="button" class="secondary" style="padding:4px 9px; font-size:11px; border-radius:6px; color:var(--green); border-color:rgba(34,197,94,0.45); flex-shrink:0;" onclick="exportMallorcaRouteGpx('${escapeHtml(r.id)}', event)">GPX ↓</button>
+                <button type="button" class="secondary" style="padding:4px 9px; font-size:11px; border-radius:6px; color:var(--green); border-color:rgba(34,197,94,0.45); flex-shrink:0; white-space:nowrap;" onclick="exportMallorcaRouteGpx('${escapeHtml(r.id)}', event)">GPX ↓</button>
               </div>
             </div>
           `).join("")}
