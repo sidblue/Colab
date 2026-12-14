@@ -2268,6 +2268,10 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       trooper_lane: { name: "Trooper Lane (West Yorkshire)", distKm: 0.7, gradePct: 18.0, elevGainM: 125, pr: null, note: "Cobbled wall testing traction & max torque — stay balanced and keep cadence steady." },
       oxnop_scar: { name: "Oxnop Scar (Yorkshire Dales)", distKm: 2.1, gradePct: 9.2, elevGainM: 193, pr: null, note: "Punchy Dales climb linking Swaledale & Wensleydale — great 6–8 min climbing test." },
       bwlch_penbarras: { name: "Bwlch Penbarras (Clwydian Range, Wales)", distKm: 3.4, gradePct: 6.5, elevGainM: 221, pr: null, note: "Steady Welsh ridge climb — rhythmically build into tempo/threshold." },
+      coll_de_soller: { name: "Coll de Sóller (North via Sóller)", distKm: 7.5, gradePct: 5.7, elevGainM: 430, pr: null, note: "Serpentine switchbacks climbing out of the Sóller valley — steady threshold/tempo rhythm." },
+      sa_batalla: { name: "Coll de sa Batalla", distKm: 7.9, gradePct: 5.0, elevGainM: 391, pr: null, note: "Sustained Tramuntana climb linking Caimari & Lluc — smooth sweet-spot/threshold pacing." },
+      puig_de_randa: { name: "Puig de Randa (Sant Pere)", distKm: 5.5, gradePct: 6.1, elevGainM: 337, pr: null, note: "Central island monastery climb — punchy gradients with panoramic views over Mallorca." },
+      sant_salvador: { name: "Sant Salvador (Felanitx)", distKm: 4.9, gradePct: 6.9, elevGainM: 337, pr: null, note: "Eastern Mallorca monastery ascent — steady 4-to-8 min threshold/VO2 climbing test." },
       custom: { name: "Custom Climb", distKm: 5.0, gradePct: 7.5, pr: null, note: "Enter your own distance and gradient below." }
     };
 
@@ -2282,16 +2286,16 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     ];
 
     const TOP_TEN_CLIMBS = [
-      { rank: 1, key: "bealach_na_ba", title: "1. Bealach na Bà (Scottish Highlands)", meta: "9.1 km • 7.0% avg • ~623 m gain • Max ~20% — Benchmark British mountain climb" },
-      { rank: 2, key: "great_dun_fell", title: "2. Great Dun Fell (Cumbria / Pennines)", meta: "7.5 km • 8.5% avg • ~638 m gain • Long exposed climb to the summit radar" },
-      { rank: 3, key: "hardknott_pass", title: "3. Hardknott Pass (Lake District)", meta: "2.8 km • 12.5% avg • ~350 m gain • Infamous switchbacks & pitches up to ~30%" },
-      { rank: 4, key: "wrynose_pass", keyFallback: "hardknott_pass", title: "4. Wrynose Pass (Lake District)", meta: "2.5 km • 11.0% avg • ~278 m gain • Steep west-side ramps & rough hairpins" },
-      { rank: 5, key: "honister_pass", keyFallback: "burrington_combe", title: "5. Honister Pass (Lake District)", meta: "3.2 km • 8.2% avg • ~262 m gain • Sustained valley climb into slate country" },
-      { rank: 6, key: "rosedale_chimney", keyFallback: "blagdon_two_trees", title: "6. Rosedale Chimney Bank (North York Moors)", meta: "1.3 km • 14.0% avg • ~183 m gain • Short steep brute with ~30% hairpins" },
-      { rank: 7, key: "trooper_lane", keyFallback: "brockley_combe", title: "7. Trooper Lane (West Yorkshire)", meta: "0.7 km • 18.0% avg • ~125 m gain • Cobbled wall testing traction & max torque" },
-      { rank: 8, key: "oxnop_scar", keyFallback: "burrington_combe", title: "8. Oxnop Scar (Yorkshire Dales)", meta: "2.1 km • 9.2% avg • ~193 m gain • Punchy Dales climb linking Swaledale & Wensleydale" },
-      { rank: 9, key: "bwlch_penbarras", keyFallback: "cheddar_gorge", title: "9. Bwlch Penbarras (Clwydian Range, Wales)", meta: "3.4 km • 6.5% avg • ~221 m gain • Steady Welsh ridge climb" },
-      { rank: 10, key: "burrington_combe", title: "10. Burrington Combe / Cheddar Loop (South West)", meta: "4.0 km • 5.4% avg • ~212 m gain • Premier South West training climb near Bristol" }
+      { rank: 1, key: "sa_calobra", title: "1. Sa Calobra – Coll dels Reis (Mallorca)", meta: "9.5 km • 7.1% avg • ~665 m gain • Iconic Tramuntana hairpins & Nus de sa Corbata" },
+      { rank: 2, key: "puig_major", title: "2. Puig Major via Sóller (Mallorca)", meta: "14.0 km • 6.2% avg • ~850 m gain • Mallorca's highest road climb to the tunnel" },
+      { rank: 3, key: "femenia", title: "3. Coll de Femenia (Mallorca)", meta: "7.6 km • 5.8% avg • ~420 m gain • Classic steady Tramuntana climbing test" },
+      { rank: 4, key: "formentor", title: "4. Cap de Formentor (Mallorca)", meta: "4.2 km • 6.5% avg • ~270 m gain • Punchy coastal climb & 4-min VO2 repeats" },
+      { rank: 5, key: "coll_de_soller", title: "5. Coll de Sóller (Mallorca)", meta: "7.5 km • 5.7% avg • ~430 m gain • Switchback climb out of the Sóller valley" },
+      { rank: 6, key: "sa_batalla", title: "6. Coll de sa Batalla (Mallorca)", meta: "7.9 km • 5.0% avg • ~391 m gain • Sustained climb from Caimari toward Lluc" },
+      { rank: 7, key: "puig_de_randa", title: "7. Puig de Randa (Mallorca)", meta: "5.5 km • 6.1% avg • ~337 m gain • Central Mallorca monastery climb" },
+      { rank: 8, key: "bealach_na_ba", title: "8. Bealach na Bà (UK · Scottish Highlands)", meta: "9.1 km • 7.0% avg • ~623 m gain • Benchmark British mountain ascent" },
+      { rank: 9, key: "great_dun_fell", title: "9. Great Dun Fell (UK · North Pennines)", meta: "7.5 km • 8.5% avg • ~638 m gain • Long exposed summit climb" },
+      { rank: 10, key: "burrington_combe", title: "10. Burrington Combe (UK · Mendips)", meta: "4.0 km • 5.4% avg • ~212 m gain • Local South West benchmark climb" }
     ];
 
     function getClimbPacingRecommendation(preset) {
