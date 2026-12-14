@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=371").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=374").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -22,6 +22,7 @@ if ("serviceWorker" in navigator) {
     let cachedAllUpcomingEvents = [];
     let cachedWorkoutLibrary = [];
     let recommended7DayPlan = {};
+    let skippedPlanDates = JSON.parse(localStorage.getItem("icu_skipped_plan_dates_v1") || "{}");
     let powerCurve = null;
     let chartMode = "load";
     let activeCoachTab = "brief";
@@ -33,7 +34,10 @@ if ("serviceWorker" in navigator) {
     let lastParsedGpx = null;
     let cachedStravaArchive = null;
 
-    let selectedFeelScore = Number(localStorage.getItem("icu_manual_feel_10") || 0) || null;
+    let selectedFeelScore =
+      localStorage.getItem("icu_manual_feel_date") === isoDate(0)
+        ? (Number(localStorage.getItem("icu_manual_feel_10") || 0) || null)
+        : null;
     let restOverrideToday =
       localStorage.getItem("icu_rest_override_date") === isoDate(0) &&
       localStorage.getItem("icu_rest_override_val") === "1";
@@ -227,10 +231,17 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     // DATE & FORMATTING HELPERS
     // ============================================================
+    function formatLocalDateIso(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
     function isoDate(offsetDays = 0) {
       const d = new Date();
       d.setDate(d.getDate() + offsetDays);
-      return d.toISOString().slice(0, 10);
+      return formatLocalDateIso(d);
     }
 
     function fmtDur(secs) {
@@ -533,6 +544,9 @@ if ("serviceWorker" in navigator) {
         localStorage.setItem("icu_cache_all_events", JSON.stringify(cachedAllUpcomingEvents));
         loadIcuWorkoutLibrary(false).catch(() => {});
 
+        restOverrideToday =
+          localStorage.getItem("icu_rest_override_date") === isoDate(0) &&
+          localStorage.getItem("icu_rest_override_val") === "1";
         renderAll();
         fetchWeather();
 
@@ -1262,12 +1276,16 @@ Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's
       const q = (overridePrompt ?? input?.value ?? "").trim();
       if (!q) return;
 
-      const isSkipOrEasyHome = /skip|skipping|not doing|don't want|do not want|ride home|riding home|easy ride|recovery spin|spin home/i.test(q);
+      const isRestDayRequest = /\b(rest\s*day|day\s*off|take\s*today\s*off|off\s*the\s*bike|no\s*ride\s*today|full\s*rest)\b/i.test(q);
+      const isSkipOrEasyHome = isRestDayRequest || /skip|skipping|not doing|don't want|do not want|ride home|riding home|easy ride|recovery spin|spin home/i.test(q);
       if (isSkipOrEasyHome) {
         restOverrideToday = true;
         localStorage.setItem("icu_rest_override_date", isoDate(0));
         localStorage.setItem("icu_rest_override_val", "1");
         renderFeedbackWidget();
+        renderYourZonesCard();
+        render7DayCalendar();
+        generateDailyBrief(true);
       }
 
       coachChatHistory.push({ role: "You", text: q });
@@ -1276,9 +1294,11 @@ Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's
       if (btn) btn.disabled = true;
 
       try {
-        const modeNote = isSkipOrEasyHome
-          ? "\nATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
-          : "";
+        const modeNote = isRestDayRequest
+          ? "\nATHLETE PREFERENCE: Athlete requested a FULL REST DAY today (0m, 0 TSS) and updated the 7-day plan. Confirm today is Rest and outline how the remaining 6 days adjust."
+          : (isSkipOrEasyHome
+            ? "\nATHLETE PREFERENCE: Skipping structured work today for an easy ride/spin home. Do NOT prescribe intervals."
+            : "");
         const isPowerProfileQuery = /strength|weakness|limiter|power curve|power profile|pdc|sprint|anaerobic|vo2|threshold|endurance|where am i strong|what should i work on/i.test(q);
         const pdcInstruction = isPowerProfileQuery
           ? "\nCOACHING FOCUS: Break down my 42-day Power-Duration Curve (5s, 15s, 1m, 4m, 8m, 20m, 60m in W and W/kg), pinpoint my top physiological strength vs. biggest limiter relative to my Mallorca 4-min 5.0 W/kg goal, and give 2 concrete session prescriptions to close the gap."
@@ -2145,9 +2165,15 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     }
 
     function setFeelScore(score) {
-      selectedFeelScore = score;
-      localStorage.setItem("icu_manual_feel_10", String(score));
-      localStorage.setItem("icu_manual_feel_date", isoDate(0));
+      if (selectedFeelScore === score) {
+        selectedFeelScore = null;
+        localStorage.removeItem("icu_manual_feel_10");
+        localStorage.removeItem("icu_manual_feel_date");
+      } else {
+        selectedFeelScore = score;
+        localStorage.setItem("icu_manual_feel_10", String(score));
+        localStorage.setItem("icu_manual_feel_date", isoDate(0));
+      }
       renderFeedbackWidget();
       renderYourZonesCard();
       generateDailyBrief(true);
@@ -2159,7 +2185,22 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
       renderFeedbackWidget();
       renderYourZonesCard();
+      render7DayCalendar();
       generateDailyBrief(true);
+    }
+
+    function refresh7DayPlan() {
+      restOverrideToday =
+        localStorage.getItem("icu_rest_override_date") === isoDate(0) &&
+        localStorage.getItem("icu_rest_override_val") === "1";
+      renderFeedbackWidget();
+      renderYourZonesCard();
+      render7DayCalendar();
+      if (getCreds().icuKey) {
+        syncAll(false);
+      } else {
+        setStatus("7-day plan refreshed");
+      }
     }
 
     // ============================================================
@@ -3504,7 +3545,7 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const day = d.getDay();
       const diffToMonday = day === 0 ? -6 : 1 - day;
       d.setDate(d.getDate() + diffToMonday);
-      const iso = d.toISOString().slice(0, 10);
+      const iso = formatLocalDateIso(d);
       localStorage.setItem("icu_12w_start_date", iso);
       return iso;
     }
@@ -3603,6 +3644,19 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const dow = new Date(dateStr + "T12:00:00").getDay();
       const readiness = evaluateReadinessFlags();
 
+      if (dayOffset === 0 && restOverrideToday) {
+        return {
+          source: `Wk ${p12.weekNum}/12 · Rest Override`,
+          isRest: true,
+          name: "Rest & Recovery Day",
+          type: "Ride",
+          durationMins: 0,
+          tss: 0,
+          rationale: "Rest day override active today — planned key session carried forward into your 7-day block.",
+          description: ""
+        };
+      }
+
       if (dayOffset === 0 && readiness.fatigueFlag) {
         return {
           source: `Wk ${p12.weekNum}/12 · Readiness Guard`,
@@ -3613,6 +3667,39 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
           tss: 20,
           rationale: "Readiness flags active today — keep legs easy.",
           description: formatKarooSafeSteps([{ t: "10m", p: "50%" }, { t: "20m", p: "55%" }, { t: "5m", p: "48%" }], ftp)
+        };
+      }
+
+      if (dayOffset === 1 && restOverrideToday && !(skippedPlanDates && skippedPlanDates[dateStr])) {
+        const todayStr = isoDate(0);
+        const todayP12 = get12WeekPhaseForDate(todayStr);
+        const todayDow = new Date(todayStr + "T12:00:00").getDay();
+        const displacedSpec = todayP12.days?.[todayDow];
+        if (displacedSpec && !displacedSpec.isRest) {
+          return {
+            source: `Wk ${p12.weekNum}/12 · Shifted from Today`,
+            isRest: false,
+            name: displacedSpec.name,
+            type: "Ride",
+            durationMins: displacedSpec.durationMins,
+            tss: displacedSpec.tss,
+            rationale: `Shifted forward 1 day after today's rest override. ${displacedSpec.rationale || ""}`.trim(),
+            description: formatKarooSafeSteps(displacedSpec.steps, ftp)
+          };
+        }
+      }
+
+      if (skippedPlanDates && skippedPlanDates[dateStr]) {
+        return {
+          source: `Wk ${p12.weekNum}/12 · Removed / Rest`,
+          isRest: true,
+          isSkippedWorkout: true,
+          name: "Rest / Workout Removed",
+          type: "Ride",
+          durationMins: 0,
+          tss: 0,
+          rationale: "Workout removed from plan for this day — tap Restore to bring it back.",
+          description: ""
         };
       }
 
@@ -3752,8 +3839,13 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
               <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
                 <button type="button" style="padding:5px 10px; font-size:11px;" onclick="scheduleRecommendedDayToIcu('${escapeHtml(d.dateStr)}')">Push to Intervals.icu</button>
                 <button type="button" class="secondary" style="padding:5px 10px; font-size:11px;" onclick="openRecommendedInBuilder('${escapeHtml(d.dateStr)}')">Edit in Builder</button>
+                <button type="button" class="secondary" style="padding:5px 10px; font-size:11px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="removeRecommendedPlanDay('${escapeHtml(d.dateStr)}')">Remove</button>
               </div>
-            ` : ""}
+            ` : (rec.isSkippedWorkout ? `
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+                <button type="button" class="secondary" style="padding:5px 10px; font-size:11px; color:var(--accent); border-color:rgba(56,189,248,0.45);" onclick="restoreRecommendedPlanDay('${escapeHtml(d.dateStr)}')">Restore Workout</button>
+              </div>
+            ` : "")}
           </div>
         ` : "";
 
@@ -3902,6 +3994,22 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         showError(`Could not remove event: ${err.message}`);
         setStatus("Delete error");
       }
+    }
+
+    function removeRecommendedPlanDay(dateStr) {
+      if (!dateStr) return;
+      skippedPlanDates[dateStr] = true;
+      localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates));
+      render7DayCalendar();
+      setStatus(`Removed workout for ${dateStr}`);
+    }
+
+    function restoreRecommendedPlanDay(dateStr) {
+      if (!dateStr) return;
+      delete skippedPlanDates[dateStr];
+      localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates));
+      render7DayCalendar();
+      setStatus(`Restored workout for ${dateStr}`);
     }
 
     function openRecommendedInBuilder(dateStr) {
