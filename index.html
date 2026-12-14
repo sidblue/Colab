@@ -545,24 +545,24 @@
     .splash-bike-track-wrap {
       width: 100%;
       flex-shrink: 0;
-      padding: 2px 4px 0;
+      padding: 0 2px;
       overflow: visible;
     }
 
     .splash-bike-track {
       position: relative;
       width: 100%;
-      height: 26px;
+      height: 36px;
       border-bottom: 2px solid #ffffff;
       overflow: hidden;
     }
 
     @keyframes pencilBikeRide {
       0% {
-        transform: translateX(-34px);
+        left: -54px;
       }
       100% {
-        transform: translateX(calc(100% + 34px));
+        left: calc(100% + 14px);
       }
     }
 
@@ -578,16 +578,16 @@
     .pencil-bike-rider {
       position: absolute;
       bottom: 0;
-      left: 0;
-      width: 30px;
-      height: 20px;
-      animation: pencilBikeRide 7.5s linear infinite;
-      will-change: transform;
+      left: -54px;
+      width: 48px;
+      height: 32px;
+      animation: pencilBikeRide 4.2s linear infinite;
+      will-change: left;
     }
 
     .pencil-bike-svg {
-      width: 30px;
-      height: 20px;
+      width: 48px;
+      height: 32px;
       display: block;
       overflow: visible;
     }
@@ -595,7 +595,7 @@
     .pencil-bike-wheel {
       transform-box: fill-box;
       transform-origin: center;
-      animation: wheelSpin 0.95s linear infinite;
+      animation: wheelSpin 0.55s linear infinite;
     }
 
     .splash-footer-hint {
@@ -641,25 +641,27 @@
       <div class="splash-bike-track-wrap" aria-hidden="true">
         <div class="splash-bike-track">
           <div class="pencil-bike-rider">
-            <svg class="pencil-bike-svg" viewBox="0 0 42 26" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="pencil-bike-svg" viewBox="0 0 46 30" fill="none" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="0" y1="16" x2="5" y2="16" stroke-width="1.1" opacity="0.55" />
+              <line x1="1.5" y1="20" x2="6" y2="20" stroke-width="1.1" opacity="0.45" />
               <g class="pencil-bike-wheel">
-                <circle cx="9.5" cy="19.5" r="5" />
-                <line x1="9.5" y1="14.5" x2="9.5" y2="24.5" stroke-width="0.9" opacity="0.75" />
-                <line x1="4.5" y1="19.5" x2="14.5" y2="19.5" stroke-width="0.9" opacity="0.75" />
+                <circle cx="11.5" cy="22.5" r="5.8" />
+                <line x1="11.5" y1="16.7" x2="11.5" y2="28.3" stroke-width="1" opacity="0.8" />
+                <line x1="5.7" y1="22.5" x2="17.3" y2="22.5" stroke-width="1" opacity="0.8" />
               </g>
               <g class="pencil-bike-wheel">
-                <circle cx="30.5" cy="19.5" r="5" />
-                <line x1="30.5" y1="14.5" x2="30.5" y2="24.5" stroke-width="0.9" opacity="0.75" />
-                <line x1="25.5" y1="19.5" x2="35.5" y2="19.5" stroke-width="0.9" opacity="0.75" />
+                <circle cx="34.5" cy="22.5" r="5.8" />
+                <line x1="34.5" y1="16.7" x2="34.5" y2="28.3" stroke-width="1" opacity="0.8" />
+                <line x1="28.7" y1="22.5" x2="40.3" y2="22.5" stroke-width="1" opacity="0.8" />
               </g>
-              <path d="M9.5 19.5 L18 19.5 L26.5 12 L16 12 Z" />
-              <path d="M18 19.5 L15.2 9.2" />
-              <path d="M12.5 9.2 L18 9.2" />
-              <path d="M26.5 12 L30.5 19.5" />
-              <path d="M26.5 12 L25 9 L27.5 8.4" />
-              <circle cx="21.5" cy="5.2" r="2" />
-              <path d="M21 7.3 L18 12.2 L24.8 11.2" />
-              <path d="M18 12.2 L15.5 16.5 L18.5 17.5" />
+              <path d="M11.5 22.5 L20.5 22.5 L29.5 14 L18 14 Z" />
+              <path d="M20.5 22.5 L17.2 10.8" />
+              <path d="M14.2 10.8 L20.2 10.8" />
+              <path d="M29.5 14 L34.5 22.5" />
+              <path d="M29.5 14 L28 10.5 L31 9.8" />
+              <circle cx="24" cy="6" r="2.4" />
+              <path d="M23.5 8.5 L19.8 14.2 L27.8 12.8" />
+              <path d="M19.8 14.2 L17.2 19.2 L20.8 20.5" />
             </svg>
           </div>
         </div>
@@ -1221,7 +1223,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=382" defer></script>
+  <script src="./app.js?v=383" defer></script>
 
 </body>
 </html>
