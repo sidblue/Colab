@@ -691,24 +691,36 @@ if ("serviceWorker" in navigator) {
       const target4mW = Math.round(wt * TARGET_4M_WKG);
       const lastRide = cachedRides[0];
 
+      const saCalobraClimbW = Math.round(ftp * 0.94);
+      const saCalobraWkgNow = (saCalobraClimbW / Math.max(35, wt)).toFixed(2);
+      const saCalobraWkgGoal = (saCalobraClimbW / TARGET_WEIGHT).toFixed(2);
+      const climbDistM = 9500;
+      const climbSlope = 0.071;
+      const massNow = wt + 8.5;
+      const climbSpeedNow = saCalobraClimbW / (massNow * 9.81 * (climbSlope + 0.004) + 12);
+      const estClimbMins = Math.round((climbDistM / Math.max(1.8, climbSpeedNow)) / 60);
+
       host.innerHTML = `
         <div class="card" style="padding:11px 12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
-            <div class="kpi-label">Mallorca Climbing Target</div>
-            <span class="sub" style="color:var(--accent); font-weight:700;">5.0 W/kg 4-Min Goal</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:7px;">
+            <div class="kpi-label">Sa Calobra Climb Goal</div>
+            <span class="sub" style="color:var(--accent); font-weight:700;">9.5 km @ 7.1% • ~${estClimbMins}m</span>
           </div>
           <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; text-align:center;">
             <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
-              <div class="sub" style="font-size:11px;">4m @ ${wt.toFixed(1)}kg</div>
-              <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${target4mW} W</div>
+              <div class="sub" style="font-size:11px;">Sustained (${wt.toFixed(1)}kg)</div>
+              <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${saCalobraClimbW} W</div>
+              <div class="sub" style="font-size:10.5px;">${saCalobraWkgNow} W/kg</div>
             </div>
             <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
-              <div class="sub" style="font-size:11px;">4m @ 78.0kg</div>
-              <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">390 W</div>
+              <div class="sub" style="font-size:11px;">At ${TARGET_WEIGHT}kg Goal</div>
+              <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">${saCalobraWkgGoal} W/kg</div>
+              <div class="sub" style="font-size:10.5px;">${saCalobraClimbW} W steady</div>
             </div>
             <div style="padding:8px 6px;">
-              <div class="sub" style="font-size:11px;">VO2 Zone</div>
-              <div style="font-size:15px; font-weight:800; margin-top:2px;">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W</div>
+              <div class="sub" style="font-size:11px;">4m VO2 Boost</div>
+              <div style="font-size:15px; font-weight:800; margin-top:2px;">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.18)} W</div>
+              <div class="sub" style="font-size:10.5px;">4m @ 5W/kg: ${target4mW}W</div>
             </div>
           </div>
         </div>
@@ -1514,7 +1526,7 @@ ${trkptsXml}
 
       return `Athlete Profile & Telemetry:
 - Today's Local Date: ${todayStr} (always check ride dates against ${todayStr}—never call a ride from ${todayStr} "yesterday's ride").
-- Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
+- Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, primary Mallorca goal: sustained Sa Calobra climbing durability [9.5 km @ 7.1%, ~665 m] backed by 4-min VO2 ceiling & surge repeatability).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
 - Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${pdcLine}${archiveLine}${climbSimLine}${gpxLine}${periodizationLine}${upcomingLine}
 - Recent Rides:
@@ -1632,7 +1644,7 @@ Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's
             : "");
         const isPowerProfileQuery = /strength|weakness|limiter|power curve|power profile|pdc|sprint|anaerobic|vo2|threshold|endurance|where am i strong|what should i work on/i.test(q);
         const pdcInstruction = isPowerProfileQuery
-          ? "\nCOACHING FOCUS: Break down my 42-day Power-Duration Curve (5s, 15s, 1m, 4m, 8m, 20m, 60m in W and W/kg), pinpoint my top physiological strength vs. biggest limiter relative to my Mallorca 4-min 5.0 W/kg goal, and give 2 concrete session prescriptions to close the gap."
+          ? "\nCOACHING FOCUS: Break down my 42-day Power-Duration Curve (5s, 15s, 1m, 4m, 8m, 20m, 60m in W and W/kg), pinpoint my top physiological strength vs. biggest limiter relative to my Mallorca Sa Calobra sustained climbing goal (and supporting 4-min VO2 ceiling), and give 2 concrete session prescriptions to close the gap."
           : "\nCOACHING RULE: Use my 42-day Power-Duration Curve (PDC) strengths/limiters and readiness metrics when giving pacing, interval, or training advice. Be specific with watts and W/kg.";
 
         const prompt = `${buildAthleteSnapshot()}${modeNote}${pdcInstruction}
@@ -1722,7 +1734,7 @@ Debrief this specific ride for me:
 - Power: NP ${npW} W, Avg ${avgW} W (${(npW / Math.max(30, wt)).toFixed(2)} W/kg), IF ${ifVal}, VI ${viVal}
 - Heart Rate: Avg ${avgHr || "N/A"} bpm, Max ${maxHr || "N/A"} bpm | Training Load: ${load} TSS
 
-Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verdict, (2) what it builds toward my Mallorca 5.0 W/kg 4-min climbing goal, and (3) immediate recovery/fuelling action.`;
+Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verdict, (2) what it builds toward my Mallorca Sa Calobra sustained climbing goal (and supporting 4-min VO2 power), and (3) immediate recovery/fuelling action.`;
         const reply = await callGemini(prompt);
         lastDebriefAnalysisText = reply;
         if (inlineOut) inlineOut.textContent = reply;
@@ -3837,12 +3849,12 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       },
       {
         weeks: [8],
-        phase: "Week 8 · Recovery & 4-Min Benchmark",
-        focus: "Deload volume ~35%, mid-block 4-min & 20-min climbing power test",
-        keySession: "4-Min Max Climb Benchmark + Z2 recovery",
+        phase: "Week 8 · Recovery & Sa Calobra Check",
+        focus: "Deload volume ~35%, check sustained climbing threshold & 20-min power",
+        keySession: "20-Min Sustained Climb Test + Z2 recovery",
         days: {
           1: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Rest ahead of Tuesday 4-min benchmark.", description: "" },
-          2: { name: "4-Min Climbing Power Benchmark", durationMins: 55, tss: 54, rationale: "Mid-block 4-min power test toward 5.0 W/kg.", steps: [{ t: "15m", p: "58%" }, { t: "4m", p: "118%" }, { t: "15m", p: "55%" }, { t: "21m", p: "52%" }] },
+          2: { name: "20-Min Sustained Climb Benchmark", durationMins: 60, tss: 62, rationale: "Mid-block sustained climbing check for Sa Calobra.", steps: [{ t: "15m", p: "60%" }, { t: "20m", p: "96%" }, { t: "10m", p: "55%" }, { t: "15m", p: "52%" }] },
           3: { name: "Light Z2 Spin", durationMins: 50, tss: 36, rationale: "Week 8 deload spin.", steps: [{ t: "10m", p: "52%" }, { t: "30m", p: "65%" }, { t: "10m", p: "50%" }] },
           4: { name: "Easy Z1/Z2 Spin", durationMins: 45, tss: 30, rationale: "Shed fatigue before weekend.", steps: [{ t: "10m", p: "50%" }, { t: "25m", p: "62%" }, { t: "10m", p: "50%" }] },
           5: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Freshness before Saturday.", description: "" },
@@ -3852,12 +3864,12 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       },
       {
         weeks: [9, 10, 11],
-        phase: "Phase 3 · 4-Min VO2 Max Peak (5.0 W/kg)",
-        focus: "High-intensity 4-min repeatability (114–118% FTP) & Mallorca climb pacing",
-        keySession: "5x4m VO2 Climb Repeats @ 115% FTP",
+        phase: "Phase 3 · Sa Calobra Threshold & VO2 Peak",
+        focus: "Sustained climbing threshold (92–100% FTP), long climb endurance & targeted 4-min VO2 repeats",
+        keySession: "2x16m Sa Calobra Threshold + 3x4m VO2 Tune-Up",
         days: {
           1: { isRest: true, name: "Rest Day / Mobility", durationMins: 0, tss: 0, rationale: "Full recovery before peak VO2 repeats.", description: "" },
-          2: { name: "4-Min VO2 Climb Repeats (5x4m)", durationMins: 65, tss: 78, rationale: "Directly targets 4-minute climbing power toward 5.0 W/kg.", steps: [{ t: "15m", p: "60%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "10m", p: "52%" }] },
+          2: { name: "Sa Calobra Climb Blocks (2x16m + 3x4m)", durationMins: 75, tss: 82, rationale: "Builds sustained Sa Calobra climbing power with a short 4-min VO2 top-up.", steps: [{ t: "12m", p: "60%" }, { t: "16m", p: "94%" }, { t: "5m", p: "55%" }, { t: "16m", p: "94%" }, { t: "5m", p: "55%" }, { t: "4m", p: "114%" }, { t: "3m", p: "55%" }, { t: "4m", p: "114%" }, { t: "11m", p: "52%" }] },
           3: { name: "Zone 2 Aerobic Endurance", durationMins: 75, tss: 55, rationale: "Aerobic support between hard VO2 sessions.", steps: [{ t: "10m", p: "55%" }, { t: "55m", p: "68%" }, { t: "10m", p: "52%" }] },
           4: { name: "Threshold Climb Efforts 3x8m", durationMins: 65, tss: 75, rationale: "Sustained climbing threshold repeatability.", steps: [{ t: "12m", p: "58%" }, { t: "8m", p: "100%" }, { t: "4m", p: "55%" }, { t: "8m", p: "100%" }, { t: "4m", p: "55%" }, { t: "8m", p: "100%" }, { t: "21m", p: "55%" }] },
           5: { name: "Easy Spin + 3x30s Openers", durationMins: 40, tss: 28, rationale: "Prime legs for Saturday's long climb ride.", steps: [{ t: "15m", p: "55%" }, { t: "30s", p: "115%" }, { t: "3m", p: "52%" }, { t: "30s", p: "115%" }, { t: "3m", p: "52%" }, { t: "30s", p: "115%" }, { t: "14m", p: "50%" }] },
