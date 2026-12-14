@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=375").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=378").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -3543,8 +3543,51 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
 
     function formatKarooSafeSteps(steps, ftp) {
       if (!Array.isArray(steps) || !steps.length) return "";
-      const w = Math.max(100, Number(ftp) || DEFAULT_FTP);
-      return steps.map(s => `- ${s.t} ${s.p} ${w}w`).join("\n");
+      const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      const parsePct = p => {
+        const m = String(p || "").match(/(\d+(?:\.\d+)?)\s*%/);
+        return m ? Number(m[1]) : 65;
+      };
+      const isWork = pct => pct >= 80;
+
+      // If 3+ steps: first is warmup, middle is main set (repeat if alternating work/recovery), last is cooldown
+      if (steps.length >= 3) {
+        const warm = steps[0];
+        const cool = steps[steps.length - 1];
+        const mid = steps.slice(1, -1);
+
+        // Check if mid alternates [work, rest, work, rest, ..., finalWork]
+        const allWork = mid.filter((_, i) => i % 2 === 0);
+        const allRest = mid.filter((_, i) => i % 2 === 1);
+        const hasAlternatingIntervals =
+          allWork.length >= 2 &&
+          allRest.length >= 1 &&
+          allWork.every(s => isWork(parsePct(s.p))) &&
+          allWork.every(s => s.p === allWork[0].p && s.t === allWork[0].t) &&
+          allRest.every(s => s.p === allRest[0].p && s.t === allRest[0].t);
+
+        const lines = [
+          "Warmup",
+          `- ${warm.t} ${warm.p} FTP`
+        ];
+
+        if (hasAlternatingIntervals) {
+          lines.push(`Main Set ${allWork.length}x`);
+          lines.push(`- ${allWork[0].t} ${allWork[0].p} FTP`);
+          lines.push(`- ${allRest[0].t} ${allRest[0].p} FTP`);
+        } else {
+          lines.push("Main Set");
+          for (const s of mid) {
+            lines.push(`- ${s.t} ${s.p} FTP`);
+          }
+        }
+
+        lines.push("Cooldown");
+        lines.push(`- ${cool.t} ${cool.p} FTP`);
+        return lines.join("\n");
+      }
+
+      return ["Main Set", ...steps.map(s => `- ${s.t} ${s.p} FTP`)].join("\n");
     }
 
     function getDefaultMondayStart() {
