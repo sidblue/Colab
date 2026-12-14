@@ -542,6 +542,61 @@
       border-radius: 10px;
     }
 
+    .splash-bike-track-wrap {
+      width: 100%;
+      flex-shrink: 0;
+      padding: 2px 6px 0;
+    }
+
+    .splash-bike-track {
+      position: relative;
+      width: 100%;
+      height: 24px;
+      border-bottom: 1.5px solid #ffffff;
+      overflow: hidden;
+    }
+
+    @keyframes pencilBikeRide {
+      0% {
+        transform: translateX(-28px);
+      }
+      100% {
+        transform: translateX(calc(100% + 28px));
+      }
+    }
+
+    @keyframes wheelSpin {
+      0% {
+        transform: rotate(0deg);
+      }
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    .pencil-bike-rider {
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 24px;
+      height: 15px;
+      animation: pencilBikeRide 8.5s linear infinite;
+      will-change: transform;
+    }
+
+    .pencil-bike-svg {
+      width: 24px;
+      height: 15px;
+      display: block;
+      overflow: visible;
+    }
+
+    .pencil-bike-wheel {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: wheelSpin 1.1s linear infinite;
+    }
+
     .splash-footer-hint {
       font-size: 11px;
       font-weight: 700;
@@ -551,6 +606,7 @@
       text-align: center;
       opacity: 0.85;
       flex-shrink: 0;
+      margin-top: 6px;
     }
   </style>
 </head>
@@ -581,7 +637,30 @@
           <button type="button" class="secondary" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(2);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(2);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(2);}">Coach Ana</button>
         </div>
       </div>
-      <div class="splash-footer-hint">TAP TO ENTER THE LAB</div>
+      <div class="splash-bike-track-wrap" aria-hidden="true">
+        <div class="splash-bike-track">
+          <div class="pencil-bike-rider">
+            <svg class="pencil-bike-svg" viewBox="0 0 36 22" fill="none" stroke="#f8fafc" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+              <g class="pencil-bike-wheel">
+                <circle cx="8" cy="16.5" r="4.5" />
+                <line x1="8" y1="12" x2="8" y2="21" stroke-width="0.8" opacity="0.7" />
+                <line x1="3.5" y1="16.5" x2="12.5" y2="16.5" stroke-width="0.8" opacity="0.7" />
+              </g>
+              <g class="pencil-bike-wheel">
+                <circle cx="27" cy="16.5" r="4.5" />
+                <line x1="27" y1="12" x2="27" y2="21" stroke-width="0.8" opacity="0.7" />
+                <line x1="22.5" y1="16.5" x2="31.5" y2="16.5" stroke-width="0.8" opacity="0.7" />
+              </g>
+              <path d="M8 16.5 L15.5 16.5 L23.5 9.5 L14 9.5 Z" />
+              <path d="M15.5 16.5 L13.2 7.2" />
+              <path d="M11 7.2 L15.5 7.2" />
+              <path d="M23.5 9.5 L27 16.5" />
+              <path d="M23.5 9.5 L22.2 6.8 L24.5 6.3" />
+            </svg>
+          </div>
+        </div>
+        <div class="splash-footer-hint">TAP TO ENTER THE LAB</div>
+      </div>
     </div>
   </div>
 
@@ -1138,7 +1217,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=380" defer></script>
+  <script src="./app.js?v=381" defer></script>
 
 </body>
 </html>
