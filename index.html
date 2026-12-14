@@ -641,6 +641,117 @@
       flex-shrink: 0;
       margin-top: 6px;
     }
+  
+    /* ============================================================
+       EASY READ / HIGH-CONTRAST LEGIBILITY MODE (NON-BREAKING)
+       ============================================================ */
+    :root {
+      --muted: #b8c7dc;
+    }
+
+    body {
+      font-size: 15.5px;
+      line-height: 1.52;
+    }
+
+    .sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #coachOutput,
+    #debriefInlineAnalysis {
+      font-size: 15.5px !important;
+      line-height: 1.62 !important;
+    }
+
+    #climbOutput {
+      font-size: 14.5px !important;
+      line-height: 1.58 !important;
+    }
+
+    /* Extra-Large Easy Read Toggle State (Aa+) */
+    body.easy-read {
+      --muted: #cbd5e1;
+      font-size: 17px;
+      line-height: 1.6;
+    }
+
+    body.easy-read .container {
+      max-width: 780px;
+      padding: 14px 14px;
+    }
+
+    body.easy-read .card {
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    body.easy-read .brand-title {
+      font-size: 18px;
+    }
+
+    body.easy-read .sub {
+      font-size: 14.5px !important;
+      line-height: 1.48 !important;
+    }
+
+    body.easy-read .kpi-label {
+      font-size: 13px !important;
+      letter-spacing: 0.03em;
+    }
+
+    body.easy-read .kpi-val {
+      font-size: 25px !important;
+    }
+
+    body.easy-read #coachOutput,
+    body.easy-read #debriefInlineAnalysis,
+    body.easy-read #coachChatThread > div {
+      font-size: 17px !important;
+      line-height: 1.68 !important;
+    }
+
+    body.easy-read #climbOutput,
+    body.easy-read .climb-pill,
+    body.easy-read .ride-row {
+      font-size: 15.5px !important;
+      line-height: 1.55 !important;
+    }
+
+    body.easy-read input,
+    body.easy-read select,
+    body.easy-read textarea,
+    body.easy-read label {
+      font-size: 16px !important;
+    }
+
+    body.easy-read button {
+      font-size: 14.5px;
+      padding: 10px 14px;
+    }
+
+    body.easy-read nav.top-nav button {
+      font-size: 11.5px !important;
+      padding: 9px 2px !important;
+    }
+
+    body.easy-read .tab-btn.coach-subtab {
+      font-size: 15.5px !important;
+      padding: 12px 10px !important;
+    }
+
+    #easyReadToggleBtn.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
   </style>
 </head>
 <body>
@@ -770,6 +881,7 @@
       <div id="statusText" class="sub">Ready</div>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
+      <button type="button" id="easyReadToggleBtn" class="secondary" aria-label="Toggle larger easy-read text" title="Toggle larger text without glasses" onclick="toggleEasyReadMode()" style="padding:8px 10px; font-weight:800;">Aa+</button>
       <button type="button" id="metricsHelpBtn" class="secondary" aria-label="Explain key metrics" title="Key metrics guide" onclick="toggleMetricsHelp(true)" style="padding:8px 10px; font-weight:800;">?</button>
       <button type="button" class="secondary" onclick="toggleSettings()">Keys</button>
       <button type="button" id="syncBtn" onclick="syncAll(false)">Sync</button>
@@ -1283,7 +1395,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=387" defer></script>
+  <script src="./app.js?v=388" defer></script>
 
 </body>
 </html>

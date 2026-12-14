@@ -4818,7 +4818,45 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
     // ============================================================
     // BOOTSTRAP
     // ============================================================
+
+    // ============================================================
+    // EASY READ / LARGE TEXT MODE
+    // ============================================================
+    function applyEasyReadMode(enabled) {
+      const isOn = Boolean(enabled);
+      document.body.classList.toggle("easy-read", isOn);
+      const btn = document.getElementById("easyReadToggleBtn");
+      if (btn) {
+        btn.classList.toggle("active", isOn);
+        btn.textContent = isOn ? "Aa✓" : "Aa+";
+        btn.setAttribute("aria-pressed", isOn ? "true" : "false");
+      }
+      if (typeof drawTrendChart === "function") drawTrendChart();
+      if (typeof drawDailyLoadChart === "function") drawDailyLoadChart();
+    }
+
+    function toggleEasyReadMode() {
+      const next = !document.body.classList.contains("easy-read");
+      try {
+        localStorage.setItem("coach_ana_easy_read_v1", next ? "1" : "0");
+      } catch {}
+      applyEasyReadMode(next);
+      if (typeof setStatus === "function") {
+        setStatus(next ? "Large text enabled" : "Standard text restored");
+      }
+    }
+
+    function initEasyReadMode() {
+      let saved = "1"; // Default ON so reading without glasses is immediately comfortable
+      try {
+        const raw = localStorage.getItem("coach_ana_easy_read_v1");
+        if (raw === "0" || raw === "1") saved = raw;
+      } catch {}
+      applyEasyReadMode(saved === "1");
+    }
+
     function initApp() {
+      initEasyReadMode();
       renderFeedbackWidget();
       runClimbSimulation();
 
