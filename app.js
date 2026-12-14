@@ -1229,7 +1229,116 @@ ${trkptsXml}
 </gpx>`;
     }
 
-    function exportMallorcaRouteGpx(routeId, event) {
+    async function fetchLegRoadCoords(lat1, lon1, lat2, lon2) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return null;
+        const data = await res.json();
+        const coords = data?.routes?.[0]?.geometry?.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) return null;
+        // OSRM GeoJSON returns [lon, lat]
+        return coords.map(([lon, lat]) => ({ lat: Number(lat), lon: Number(lon) }));
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchElevationsForCoords(coords) {
+      if (!Array.isArray(coords) || !coords.length) return [];
+      // Subsample up to 260 points evenly so URL stays compact and fast
+      const maxPts = 260;
+      const step = Math.max(1, Math.ceil(coords.length / maxPts));
+      const sampled = coords.filter((_, i) => i % step === 0 || i === coords.length - 1);
+
+      const elevations = new Array(sampled.length).fill(null);
+      const chunkSize = 100;
+      for (let start = 0; start < sampled.length; start += chunkSize) {
+        const chunk = sampled.slice(start, start + chunkSize);
+        const lats = chunk.map(c => c.lat.toFixed(6)).join(",");
+        const lons = chunk.map(c => c.lon.toFixed(6)).join(",");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+          const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lons}`, {
+            signal: controller.signal
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (Array.isArray(json?.elevation)) {
+              json.elevation.forEach((el, idx) => {
+                if (Number.isFinite(Number(el))) {
+                  elevations[start + idx] = Number(el);
+                }
+              });
+            }
+          }
+        } catch {}
+        clearTimeout(timer);
+      }
+
+      return sampled.map((pt, idx) => ({
+        lat: pt.lat.toFixed(6),
+        lon: pt.lon.toFixed(6),
+        ele: (elevations[idx] != null ? elevations[idx] : 10).toFixed(1)
+      }));
+    }
+
+    async function buildRoadSnappedGpxXml(route) {
+      const wps = route.waypoints || [];
+      if (wps.length < 2) return buildDetailedGpxXml(route);
+
+      const roadPts = [];
+      let allLegsRouted = true;
+
+      for (let i = 0; i < wps.length - 1; i++) {
+        const [lat1, lon1] = wps[i];
+        const [lat2, lon2] = wps[i + 1];
+        const legCoords = await fetchLegRoadCoords(lat1, lon1, lat2, lon2);
+        if (!legCoords || legCoords.length < 2) {
+          allLegsRouted = false;
+          break;
+        }
+        if (i > 0 && roadPts.length > 0) {
+          legCoords.shift();
+        }
+        for (const c of legCoords) {
+          roadPts.push(c);
+        }
+      }
+
+      if (!allLegsRouted || roadPts.length < 5) {
+        return buildDetailedGpxXml(route);
+      }
+
+      const ptsWithEle = await fetchElevationsForCoords(roadPts);
+      const startMs = Date.UTC(2027, 3, 26, 8, 30, 0);
+      const trkptsXml = ptsWithEle.map((p, idx) => {
+        const ts = new Date(startMs + idx * 12000).toISOString();
+        return `      <trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele><time>${ts}</time></trkpt>`;
+      }).join("\n");
+
+      return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Coach Ana - Road Routed GPX" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>${escapeHtml(route.title)}</name>
+    <desc>${escapeHtml(route.meta + " (Road-routed track)")}</desc>
+  </metadata>
+  <trk>
+    <name>${escapeHtml(route.title)}</name>
+    <type>cycling</type>
+    <trkseg>
+${trkptsXml}
+    </trkseg>
+  </trk>
+</gpx>`;
+    }
+
+    async function exportMallorcaRouteGpx(routeId, event) {
       if (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -1237,7 +1346,11 @@ ${trkptsXml}
       const route = MALLORCA_CAMP_ROUTES.find(r => r.id === routeId);
       if (!route) return;
 
-      const xml = buildDetailedGpxXml(route);
+      if (typeof setStatus === "function") {
+        setStatus(`Snapping ${route.title} to Mallorca roads...`);
+      }
+
+      const xml = await buildRoadSnappedGpxXml(route);
       const fileName = `${route.id}_mallorca_${route.distKm}km.gpx`;
 
       try {
@@ -1253,6 +1366,10 @@ ${trkptsXml}
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1500);
+
+      if (typeof setStatus === "function") {
+        setStatus(`Exported ${fileName}`);
+      }
     }
 
     function exportAllMallorcaRoutesGpx() {
