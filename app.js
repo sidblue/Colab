@@ -1493,10 +1493,19 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
       const body = document.getElementById("workoutReadinessBody");
       if (body) {
         body.innerHTML = `
-          <div class="sub" style="color:var(--text);">
-            Z2: <strong>${Math.round(ftp * 0.62)}–${Math.round(ftp * 0.75)}W</strong> •
-            Sweet Spot: <strong>${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W</strong> •
-            4m VO2: <strong>${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)}W</strong>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:7px 8px;">
+            <div>
+              <div class="sub" style="font-size:10.5px; color:#38bdf8; font-weight:700;">Z2 Aerobic</div>
+              <div style="font-size:12.5px; font-weight:800; color:var(--text);">${Math.round(ftp * 0.62)}–${Math.round(ftp * 0.75)}W</div>
+            </div>
+            <div>
+              <div class="sub" style="font-size:10.5px; color:var(--amber); font-weight:700;">Sweet Spot</div>
+              <div style="font-size:12.5px; font-weight:800; color:var(--text);">${Math.round(ftp * 0.88)}–${Math.round(ftp * 0.94)}W</div>
+            </div>
+            <div>
+              <div class="sub" style="font-size:10.5px; color:#f97316; font-weight:700;">4m VO2</div>
+              <div style="font-size:12.5px; font-weight:800; color:var(--text);">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)}W</div>
+            </div>
           </div>
         `;
       }
@@ -1607,13 +1616,18 @@ Cooldown
 
       list.innerHTML = cachedUpcoming.map((w, idx) => {
         const wKey = w.id != null ? String(w.id) : `${(w.start_date_local || "").slice(0, 10)}_${idx}`;
+        const durLabel = w.moving_time ? fmtDur(w.moving_time) : "";
+        const subParts = [(w.start_date_local || "").slice(0, 10), w.type || "Ride", durLabel].filter(Boolean).join(" • ");
         return `
-        <div class="ride-row" onclick="openWorkoutDetail('scheduled', '${escapeHtml(wKey)}', '${escapeHtml((w.start_date_local || "").slice(0, 10))}', ${idx})">
-          <div>
-            <div style="font-weight:700; color:var(--text);">${escapeHtml(w.name || "Workout")}</div>
-            <div class="sub">${escapeHtml((w.start_date_local || "").slice(0, 10))} • ${escapeHtml(w.type || "Ride")} • <span style="color:var(--accent);">Inspect ›</span></div>
+        <div class="ride-row" style="padding:8px 0;" onclick="openWorkoutDetail('scheduled', '${escapeHtml(wKey)}', '${escapeHtml((w.start_date_local || "").slice(0, 10))}', ${idx})">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:700; font-size:13.5px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(w.name || "Workout")}</div>
+            <div class="sub" style="font-size:11.5px; margin-top:1px;">${escapeHtml(subParts)}</div>
           </div>
-          <div class="sub" style="color:var(--accent); font-weight:700;">${w.icu_training_load ? Math.round(w.icu_training_load) + " TSS" : ""}</div>
+          <div style="text-align:right; flex-shrink:0; margin-left:8px;">
+            <div style="font-size:12.5px; font-weight:800; color:var(--accent);">${w.icu_training_load ? Math.round(w.icu_training_load) + " TSS" : "Ride"}</div>
+            <div class="sub" style="font-size:10.5px; color:var(--accent);">Intervals ›</div>
+          </div>
         </div>
       `;
       }).join("");

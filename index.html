@@ -757,17 +757,39 @@
 
             <!-- SUB-TAB: WORKOUT BUILDER -->
             <div id="workoutView" style="display:none;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <div class="kpi-label">Intervals.icu Workout Builder</div>
-                <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:700;">FTP 280W</span>
+              <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px;">
+                <div>
+                  <div class="kpi-label">Workout Builder</div>
+                  <div class="sub" style="font-size:11.5px;">Create a session &amp; push to Intervals.icu</div>
+                </div>
+                <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:800; font-size:12px;">FTP 280W</span>
               </div>
+
               <div id="workoutReadinessBody" style="margin-bottom:10px;"></div>
 
-              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-                <button class="secondary" onclick="applyWorkoutPreset('4-minute VO2 max climbing repeats')">4m VO2 Climb</button>
-                <button class="secondary" onclick="applyWorkoutPreset('Sweet Spot climbing endurance')">Sweet Spot</button>
-                <button class="secondary" onclick="applyWorkoutPreset('Zone 2 aerobic endurance')">Z2 Endurance</button>
-                <button class="secondary" onclick="applyWorkoutPreset('Active recovery spin')">Recovery</button>
+              <div class="kpi-label" style="margin-bottom:5px; font-size:10.5px;">1. Pick a Focus or Preset</div>
+              <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:10px;">
+                <button type="button" class="secondary" style="text-align:left; padding:7px 9px;" onclick="applyWorkoutPreset('4-minute VO2 max climbing repeats')">
+                  <div style="font-weight:700; font-size:12px; color:var(--text);">4m VO2 Climb</div>
+                  <div class="sub" style="font-size:10.5px;">112–120% FTP climbs</div>
+                </button>
+                <button type="button" class="secondary" style="text-align:left; padding:7px 9px;" onclick="applyWorkoutPreset('Sweet Spot climbing endurance')">
+                  <div style="font-weight:700; font-size:12px; color:var(--text);">Sweet Spot</div>
+                  <div class="sub" style="font-size:10.5px;">88–94% FTP steady</div>
+                </button>
+                <button type="button" class="secondary" style="text-align:left; padding:7px 9px;" onclick="applyWorkoutPreset('Zone 2 aerobic endurance')">
+                  <div style="font-weight:700; font-size:12px; color:var(--text);">Z2 Endurance</div>
+                  <div class="sub" style="font-size:10.5px;">62–75% FTP aerobic</div>
+                </button>
+                <button type="button" class="secondary" style="text-align:left; padding:7px 9px;" onclick="applyWorkoutPreset('Active recovery spin')">
+                  <div style="font-weight:700; font-size:12px; color:var(--text);">Recovery</div>
+                  <div class="sub" style="font-size:10.5px;">Easy spin under 55%</div>
+                </button>
+              </div>
+
+              <div class="field">
+                <label for="workoutGoal">Session Focus</label>
+                <input id="workoutGoal" type="text" placeholder="e.g. 4-minute VO2 max climbing repeats" />
               </div>
 
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -776,7 +798,7 @@
                   <input id="workoutDate" type="date" />
                 </div>
                 <div class="field">
-                  <label for="workoutDuration">Duration (mins)</label>
+                  <label for="workoutDuration">Duration</label>
                   <select id="workoutDuration">
                     <option value="auto">Auto (60m)</option>
                     <option value="45">45 min</option>
@@ -787,11 +809,7 @@
                 </div>
               </div>
 
-              <div class="field">
-                <label for="workoutGoal">Session Focus</label>
-                <input id="workoutGoal" type="text" placeholder="e.g. 4-minute VO2 max climbing repeats" />
-              </div>
-
+              <div class="kpi-label" style="margin-top:2px; margin-bottom:5px; font-size:10.5px;">2. Build &amp; Review Steps</div>
               <button onclick="generateWorkout()">Generate Workout</button>
 
               <div id="workoutEditor" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
@@ -817,9 +835,12 @@
               </div>
 
               <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                  <div class="kpi-label">Upcoming Scheduled</div>
-                  <span id="upcomingCountBadge" class="sub">0 planned</span>
+                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:6px;">
+                  <div>
+                    <div class="kpi-label">Upcoming Scheduled</div>
+                    <div class="sub" style="font-size:11px;">Tap any workout to view intervals &amp; zones</div>
+                  </div>
+                  <span id="upcomingCountBadge" class="sub" style="font-weight:700; color:var(--text);">0 planned</span>
                 </div>
                 <div id="upcomingWorkoutsList" class="sub">No upcoming workouts scheduled.</div>
               </div>
@@ -1093,7 +1114,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=376" defer></script>
+  <script src="./app.js?v=377" defer></script>
 
 </body>
 </html>
