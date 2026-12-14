@@ -2,344 +2,1083 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <title>Coach Ana — 12-Week Mallorca Climbing Plan</title>
-  <link rel="manifest" href="./manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Coach Ana · ICU + Gemini</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/jpeg" href="./icon.jpg" />
+  <link rel="apple-touch-icon" href="./icon.jpg" />
   <style>
     :root {
       --bg: #0b1120;
-      --panel: #131c31;
-      --panel-alt: #18233c;
-      --border: #243252;
-      --text: #f1f5f9;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-dark: #0284c7;
-      --amber: #f59e0b;
       --green: #22c55e;
+      --amber: #f59e0b;
       --red: #ef4444;
+      --purple: #a78bfa;
+      --pink: #f472b6;
     }
-    *, *::before, *::after { box-sizing: border-box; }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      overscroll-behavior-y: none;
+    }
+
     body {
       margin: 0;
+      padding: 0 0 28px 0;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       line-height: 1.45;
+      overflow-x: hidden;
     }
-    .app-shell {
-      max-width: 540px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-    .topbar {
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
+      gap: 10px;
     }
-    .topbar h1 {
-      font-size: 1.15rem;
-      margin: 0;
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
     }
-    .topbar .subtitle {
-      font-size: 0.78rem;
+
+    .sub {
+      font-size: 12px;
       color: var(--muted);
     }
-    .topbar-actions {
-      display: flex;
-      gap: 8px;
-    }
-    button {
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--panel-alt);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.85rem;
-      font-weight: 600;
-    }
-    button.primary {
-      background: var(--accent);
-      color: #082f49;
-      border-color: var(--accent);
-    }
-    button.danger {
-      background: rgba(239, 68, 68, 0.14);
-      color: #fca5a5;
-      border-color: rgba(239, 68, 68, 0.4);
-      padding: 4px 10px;
-      font-size: 0.76rem;
-    }
-    .nav-tabs {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 6px;
-      margin-bottom: 14px;
-    }
-    .nav-tabs button.active {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--accent);
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-    .hidden { display: none !important; }
 
-    /* Readiness Panel */
-    .readiness-box {
-      background: var(--panel-alt);
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 14px;
+    }
+
+    .card {
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 12px;
-      margin-top: 14px;
-    }
-    .readiness-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.78rem;
-      margin-bottom: 10px;
-    }
-    .readiness-header .label {
-      color: var(--accent);
-      font-weight: 700;
-      letter-spacing: 0.04em;
-    }
-    .readiness-grid {
-      display: grid;
-      grid-template-columns: repeat(10, 1fr);
-      gap: 5px;
-      margin-bottom: 10px;
-    }
-    .readiness-grid button {
-      padding: 8px 0;
-      text-align: center;
-      border-radius: 8px;
-      font-size: 0.82rem;
-    }
-    .readiness-grid button.selected {
-      background: var(--accent);
-      color: #082f49;
-      border-color: var(--accent);
-    }
-    .override-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.82rem;
-      color: var(--text);
-      cursor: pointer;
-    }
-    .override-row input {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
+      padding: 14px;
+      margin-bottom: 12px;
     }
 
-    /* Ask Box */
-    .ask-row {
-      display: flex;
-      gap: 8px;
-      margin-top: 12px;
-    }
-    .ask-row input {
-      flex: 1;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      color: var(--text);
-      font-size: 0.86rem;
-    }
-
-    /* 7-Day Plan Summary & Cards */
-    .summary-grid {
+    .kpi-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-top: 12px;
+      margin-bottom: 12px;
     }
-    .stat-tile {
-      background: var(--panel-alt);
+
+    .kpi-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kpi-card {
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      text-align: center;
+      border-radius: 11px;
+      padding: 10px 11px;
     }
-    .stat-tile .stat-label {
-      font-size: 0.72rem;
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
       color: var(--muted);
     }
-    .stat-tile .stat-val {
-      font-size: 1.05rem;
-      font-weight: 700;
+
+    .kpi-val {
+      font-size: 22px;
+      font-weight: 800;
       margin-top: 2px;
     }
-    .day-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      font-size: 0.88rem;
-    }
-    .day-header .date-title {
-      color: var(--accent);
+
+    button {
+      background: var(--accent);
+      color: #0b1120;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 13px;
       font-weight: 700;
+      cursor: pointer;
     }
-    .day-header .slot-status {
-      color: var(--green);
-      font-size: 0.78rem;
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button.danger,
+    button.speaking-stop {
+      background: var(--red);
+      color: #ffffff;
+      border: 1px solid #f87171;
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: #0f172a;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tab-btn.coach-subtab {
+      padding: 11px 10px;
+      font-size: 14px;
+      font-weight: 800;
+      border-radius: 10px;
+      border-width: 1.5px;
+    }
+
+    #coachTabBrief.coach-subtab {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    #coachTabBrief.coach-subtab.active {
+      color: #061322;
+      background: #38bdf8;
+      border-color: #7dd3fc;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+
+    #coachTabWorkout.coach-subtab {
+      color: #f59e0b;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    #coachTabWorkout.coach-subtab.active {
+      color: #1c1002;
+      background: #f59e0b;
+      border-color: #fbbf24;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
+    }
+
+    #coachTabClimb.coach-subtab {
+      color: #22c55e;
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    #coachTabClimb.coach-subtab.active {
+      color: #051b0d;
+      background: #22c55e;
+      border-color: #4ade80;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.28);
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    textarea {
+      resize: vertical;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
       font-weight: 600;
-    }
-    .day-header .slot-status.muted {
       color: var(--muted);
+      margin-bottom: 4px;
     }
-    .workout-inner {
-      border: 1px dashed var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      background: rgba(15, 23, 42, 0.45);
+
+    .field {
+      margin-bottom: 10px;
     }
-    .workout-inner.rest-day {
-      border-style: solid;
-      border-color: rgba(56, 189, 248, 0.35);
-      background: rgba(56, 189, 248, 0.06);
+
+    #settingsPanel {
+      display: none;
     }
-    .workout-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.75rem;
-      margin-bottom: 6px;
+
+    #settingsPanel.open {
+      display: block;
     }
-    .badge {
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      color: var(--amber);
+
+    #errorBox:empty {
+      display: none;
     }
-    .badge.rest {
-      color: var(--accent);
+
+    #errorBox {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid var(--red);
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      margin-bottom: 12px;
     }
-    .badge.icu {
-      color: var(--accent);
-    }
-    .workout-title {
-      font-size: 1rem;
-      font-weight: 700;
-      margin: 4px 0;
-    }
-    .workout-desc {
-      font-size: 0.83rem;
-      color: var(--muted);
-      margin: 0 0 10px 0;
-    }
-    .workout-actions {
+
+    .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .spark {
+      width: 100%;
+      height: 26px;
+      display: block;
+      margin-top: 6px;
+    }
+
+    .ride-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .ride-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .climb-pill {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .pages-viewport {
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .pages-track {
+      display: flex;
+      align-items: flex-start;
+      width: 100%;
+      will-change: transform;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pages-track.dragging {
+      transition: none;
+    }
+
+    .page-section {
+      flex: 0 0 100%;
+      width: 100%;
+      min-width: 100%;
+      padding: 0 2px;
+    }
+
+    nav.top-nav {
+      position: sticky;
+      top: 58px;
+      z-index: 29;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      padding: 6px 6px;
+    }
+
+    nav.top-nav button {
+      background: #0f172a;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 2px;
+      font-size: 10.5px;
+      letter-spacing: -0.01em;
+      font-weight: 700;
+      display: flex;
       align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    nav.top-nav button.active {
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent);
+    }
+
+    #anaSplash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background:
+        radial-gradient(circle at 50% 34%, rgba(56, 189, 248, 0.22), transparent 62%),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow-y: auto;
+      padding: calc(env(safe-area-inset-top, 16px) + 22px) 18px calc(env(safe-area-inset-bottom, 16px) + 22px) 18px;
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+
+    #anaSplash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-stack {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .splash-header-label {
+      width: 100%;
+      font-size: clamp(32px, 8.5vw, 44px);
+      font-weight: 900;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-align: center;
+      margin: 0;
+      line-height: 1.05;
+      flex-shrink: 0;
+    }
+
+    .splash-logo-img {
+      display: block;
+      max-width: 340px;
+      width: 84vw;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    .splash-hero-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 0;
+      flex-shrink: 0;
+    }
+
+    .ana-stage {
+      position: relative;
+      width: min(78vw, 315px, 41dvh);
+      height: min(78vw, 315px, 41dvh);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #0b1120;
+      border: 3px solid rgba(56, 189, 248, 0.72);
+      box-shadow:
+        0 0 0 10px rgba(56, 189, 248, 0.08),
+        0 18px 42px rgba(0, 0, 0, 0.6);
+    }
+
+    .splash-avatar {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 16%;
+      transform: scale(1.16);
+      display: block;
+    }
+
+    .splash-fallback {
+      width: min(76vw, 300px, 39dvh);
+      height: min(76vw, 300px, 39dvh);
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 34px;
+      color: var(--accent);
+      background: #0f172a;
+      border: 3px solid var(--accent);
+    }
+
+    .splash-title-group {
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .splash-sub-label {
+      font-size: clamp(22px, 6vw, 28px);
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #f8fafc;
+      text-align: center;
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .splash-tagline {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .splash-card {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 18px;
+      padding: 18px 18px;
+      text-align: center;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
+      flex-shrink: 0;
+    }
+
+    .splash-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin: 0;
+      flex-wrap: wrap;
+    }
+
+    .splash-actions button {
+      min-width: 122px;
+      padding: 11px 18px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+
+    .splash-footer-hint {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+      opacity: 0.85;
+      flex-shrink: 0;
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div>
-        <h1>Coach Ana</h1>
-        <div class="subtitle" id="plan-updated-label">12-week plan</div>
+  <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
+    <div class="splash-stack">
+      <div class="splash-header-label" aria-label="COLAB">
+        <img src="./colab-logo.png" alt="COLAB · Connected Athlete Lab" class="splash-logo-img" />
       </div>
-      <div class="topbar-actions">
-        <button type="button" id="btn-sync">Sync</button>
-      </div>
-    </header>
-
-    <nav class="nav-tabs" aria-label="Primary Views">
-      <button type="button" data-tab="overview">Overview</button>
-      <button type="button" data-tab="trends">Trends</button>
-      <button type="button" data-tab="coach" class="active">Coach</button>
-      <button type="button" data-tab="debrief">Debrief</button>
-      <button type="button" data-tab="plan">7-Day Plan</button>
-    </nav>
-
-    <!-- COACH TAB -->
-    <section id="tab-coach" class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <strong>Daily Briefing</strong>
-        <button type="button" id="btn-refresh-coach">Refresh</button>
-      </div>
-
-      <div id="coach-briefing-text" style="font-size:0.9rem;"></div>
-
-      <div class="readiness-box">
-        <div class="readiness-header">
-          <span class="label">TODAY'S READINESS FEEL</span>
-          <span id="readiness-status-label">Not set today</span>
+      <div class="splash-hero-wrap">
+        <div id="anaStage" class="ana-stage">
+          <img
+            src="./ana-avatar.gif?v=2"
+            alt="Ana Coach"
+            class="splash-avatar"
+            onerror="document.getElementById('anaStage').style.display='none'; document.getElementById('splashFallback').style.display='flex';"
+          />
         </div>
-        <div class="readiness-grid" id="readiness-buttons"></div>
-        <label class="override-row">
-          <input type="checkbox" id="rest-override-checkbox" />
-          <span>Rest day override today (overrides green readiness numbers)</span>
-        </label>
+        <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
       </div>
-
-      <div class="ask-row">
-        <input type="text" id="ask-ana-input" placeholder="Ask Ana (e.g. 'Review my last ride' or 'Rest today')" />
-        <button type="button" class="primary" id="btn-ask-ana">Ask</button>
+      <div class="splash-title-group">
+        <div class="splash-sub-label">COACH ANA</div>
+        <div class="splash-tagline">CONNECTED ATHLETE TRAINING &amp; ANALYTICS</div>
       </div>
-    </section>
-
-    <!-- 7-DAY PLAN TAB -->
-    <section id="tab-plan" class="hidden">
-      <div class="card">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong id="week-range-title">7-Day Plan</strong>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="primary" id="btn-push-week">Push Week to ICU</button>
-            <button type="button" id="btn-refresh-plan">Refresh</button>
-          </div>
-        </div>
-        <div class="summary-grid">
-          <div class="stat-tile">
-            <div class="stat-label">Scheduled in ICU</div>
-            <div class="stat-val" id="stat-events" style="color:var(--green);">0 events</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-label">Est. 7d Volume</div>
-            <div class="stat-val" id="stat-hours" style="color:var(--accent);">0.0 hrs</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-label">Est. 7d Load</div>
-            <div class="stat-val" id="stat-tss" style="color:var(--amber);">0 TSS</div>
-          </div>
+      <div class="splash-card">
+        <div class="splash-actions">
+          <button id="enterAppBtn" type="button" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(0);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(0);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(0);}">Overview</button>
+          <button type="button" class="secondary" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(2);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(2);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(2);}">Coach Ana</button>
         </div>
       </div>
-
-      <div id="seven-day-cards"></div>
-    </section>
-
-    <!-- PLACEHOLDER TABS -->
-    <section id="tab-overview" class="card hidden"><p>Overview &amp; Mallorca 78 kg / 390 W (5.0 W/kg) progress.</p></section>
-    <section id="tab-trends" class="card hidden"><p>CTL / ATL / TSB trends and 4-minute climbing power curve.</p></section>
-    <section id="tab-debrief" class="card hidden"><p>Recent ride debriefs and Strava / Intervals.icu sync logs.</p></section>
+      <div class="splash-footer-hint">TAP TO ENTER THE LAB</div>
+    </div>
   </div>
 
-  <script src="./app.js"></script>
-  <script src="./pdc.js"></script>
   <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
+    (function () {
+      function dismissSplashFallback(targetPage) {
+        var pageIdx = Number(targetPage) || 0;
+        var splash = document.getElementById("anaSplash");
+        if (splash) {
+          splash.classList.add("hidden");
+          splash.style.display = "none";
+          splash.style.pointerEvents = "none";
+        }
+        var track = document.getElementById("pagesTrack");
+        if (track) {
+          track.style.transform = "translate3d(-" + (pageIdx * 100) + "%, 0, 0)";
+        }
+        for (var i = 0; i <= 4; i++) {
+          var sec = document.getElementById("page" + i);
+          if (sec) sec.classList.toggle("active", i === pageIdx);
+          var nav = document.getElementById("navBtn" + i);
+          if (nav) nav.classList.toggle("active", i === pageIdx);
+        }
+      }
+      window.__dismissSplashFallback = dismissSplashFallback;
+      var prevEnter = window.enterCoachApp;
+      if (typeof prevEnter !== "function") {
+        window.enterCoachApp = function (targetPage) {
+          dismissSplashFallback(targetPage);
+          if (typeof window.goToPage === "function") {
+            window.goToPage(targetPage);
+          }
+        };
+      }
+    })();
   </script>
+
+  <header>
+    <div>
+      <div class="brand-title">Coach Ana</div>
+      <div id="statusText" class="sub">Ready</div>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button type="button" id="metricsHelpBtn" class="secondary" aria-label="Explain key metrics" title="Key metrics guide" onclick="toggleMetricsHelp(true)" style="padding:8px 10px; font-weight:800;">?</button>
+      <button type="button" class="secondary" onclick="toggleSettings()">Keys</button>
+      <button type="button" id="syncBtn" onclick="syncAll(false)">Sync</button>
+    </div>
+  </header>
+
+  <nav class="top-nav">
+    <button id="navBtn0" class="active" onclick="goToPage(0)">Overview</button>
+    <button id="navBtn1" onclick="goToPage(1)">Trends</button>
+    <button id="navBtn2" onclick="goToPage(2)">Coach</button>
+    <button id="navBtn3" onclick="goToPage(3)">Debrief</button>
+    <button id="navBtn4" onclick="goToPage(4)">7-Day Plan</button>
+  </nav>
+
+  <div class="container">
+    <!-- API Keys Drawer -->
+    <div id="settingsPanel" class="card">
+      <div class="kpi-label" style="margin-bottom:8px;">API Credentials</div>
+      <div class="field">
+        <label for="athleteIdInput">Intervals.icu Athlete ID</label>
+        <input id="athleteIdInput" type="text" placeholder="i304327" />
+      </div>
+      <div class="field">
+        <label for="icuKeyInput">Intervals.icu API Key</label>
+        <input id="icuKeyInput" type="password" placeholder="Paste Intervals.icu API key" />
+      </div>
+      <div class="field">
+        <label for="geminiKeyInput">Gemini API Key</label>
+        <input id="geminiKeyInput" type="password" placeholder="Paste Google AI Studio key" />
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button onclick="saveKeys()">Save &amp; Sync</button>
+        <button class="secondary" onclick="toggleSettings()">Close</button>
+      </div>
+    </div>
+
+    <div id="errorBox"></div>
+
+    <div class="pages-viewport">
+      <div id="pagesTrack" class="pages-track">
+        <!-- PAGE 0: OVERVIEW -->
+        <section id="page0" class="page-section active">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Form (TSB)</div>
+              <div id="tsbVal" class="kpi-val">--</div>
+              <div id="tsbTag" class="sub">--</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">42d eFTP</div>
+              <div id="ftpKpiVal" class="kpi-val" style="color:var(--accent);">--</div>
+              <div id="ftpWkgTag" class="sub">-- W/kg</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Weight</div>
+              <div id="weightVal" class="kpi-val" style="color:var(--amber);">--</div>
+              <div id="weightTag" class="sub">Target 78.0 kg</div>
+            </div>
+          </div>
+
+          <div class="kpi-grid-2">
+            <div class="kpi-card">
+              <div class="kpi-label">Sleep</div>
+              <div id="sleepVal" class="kpi-val" style="color:#60a5fa;">--</div>
+              <div id="sleepTag" class="sub">last night</div>
+              <canvas id="spSleep" class="spark"></canvas>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">HRV</div>
+              <div id="hrvVal" class="kpi-val" style="color:var(--green);">--</div>
+              <div id="hrvTag" class="sub">ms</div>
+              <canvas id="spHrv" class="spark"></canvas>
+            </div>
+          </div>
+
+          <div id="weatherCard"></div>
+          <div id="overviewSnapshotCards"></div>
+          <div id="nutritionPlanCard"></div>
+        </section>
+
+        <!-- PAGE 1: TRENDS -->
+        <section id="page1" class="page-section">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div class="kpi-label">14-Day Progression</div>
+              <div id="chartReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
+            </div>
+            <div class="tab-bar" style="margin-bottom:10px;">
+              <button id="tabLoad" class="tab-btn active" onclick="setChartMode('load')">Fitness &amp; Fatigue</button>
+              <button id="tabWeight" class="tab-btn" onclick="setChartMode('weight')">Weight (78 kg Cut)</button>
+              <button id="tabHrv" class="tab-btn" onclick="setChartMode('hrv')">HRV</button>
+            </div>
+            <canvas id="trendCanvas" style="width:100%; height:220px; display:block;"></canvas>
+            <div id="chartLegend" class="legend"></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div class="kpi-label">Daily Training Load (14d)</div>
+              <div id="dailyLoadReadout" class="sub" style="color:var(--text); font-weight:600;"></div>
+            </div>
+            <canvas id="dailyLoadCanvas" style="width:100%; height:170px; display:block;"></canvas>
+            <div class="legend">
+              <span><i class="dot" style="background:var(--accent);"></i>Steady (&lt;75)</span>
+              <span><i class="dot" style="background:var(--amber);"></i>Solid (75–119)</span>
+              <span><i class="dot" style="background:var(--pink);"></i>Big Day (120+)</span>
+            </div>
+          </div>
+
+          <div id="mallorcaPlanCard"></div>
+          <div id="localClimbsCard"></div>
+        </section>
+
+        <!-- PAGE 2: COACH ANA -->
+        <section id="page2" class="page-section">
+          <div class="card">
+            <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
+              <div class="tab-bar" role="tablist" aria-label="Coach views" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+                <button id="coachTabBrief" type="button" class="tab-btn coach-subtab active" onclick="switchCoachTab('brief')">Coach</button>
+                <button id="coachTabWorkout" type="button" class="tab-btn coach-subtab" onclick="switchCoachTab('workout')">Workout</button>
+                <button id="coachTabClimb" type="button" class="tab-btn coach-subtab" onclick="switchCoachTab('climb')">Climb Sim</button>
+              </div>
+              <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px;">
+                <button id="speakCoachBtn" type="button" class="secondary" onclick="toggleSpeakCoach()">Listen</button>
+                <button type="button" class="secondary" onclick="refreshActiveCoach()">Refresh</button>
+              </div>
+            </div>
+
+            <!-- SUB-TAB: BRIEF & CHAT -->
+            <div id="briefView">
+              <div id="coachOutput" style="font-size:14px; line-height:1.55; white-space:pre-wrap;">Tap Sync or Refresh to generate today's coaching brief.</div>
+
+              <div id="coachChatThread" style="display:none; flex-direction:column; gap:8px; margin-top:12px;"></div>
+
+              <div id="quickFeedbackCard" style="margin-top:12px; background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:11px;"></div>
+
+              <div style="margin-top:12px; display:flex; gap:8px; align-items:flex-end;">
+                <textarea id="customQuestion" rows="2" placeholder="Ask Ana (e.g. 'Review my last ride' or 'Easy spin home today')"></textarea>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  <button id="askCoachBtn" onclick="runGemini()">Ask</button>
+                  <button id="clearChatBtn" class="secondary" onclick="clearCoachChat()" style="display:none; padding:6px 10px; font-size:12px;">Clear</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUB-TAB: WORKOUT BUILDER -->
+            <div id="workoutView" style="display:none;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <div class="kpi-label">Intervals.icu Workout Builder</div>
+                <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:700;">FTP 280W</span>
+              </div>
+              <div id="workoutReadinessBody" style="margin-bottom:10px;"></div>
+
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                <button class="secondary" onclick="applyWorkoutPreset('4-minute VO2 max climbing repeats')">4m VO2 Climb</button>
+                <button class="secondary" onclick="applyWorkoutPreset('Sweet Spot climbing endurance')">Sweet Spot</button>
+                <button class="secondary" onclick="applyWorkoutPreset('Zone 2 aerobic endurance')">Z2 Endurance</button>
+                <button class="secondary" onclick="applyWorkoutPreset('Active recovery spin')">Recovery</button>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="field">
+                  <label for="workoutDate">Target Date</label>
+                  <input id="workoutDate" type="date" />
+                </div>
+                <div class="field">
+                  <label for="workoutDuration">Duration (mins)</label>
+                  <select id="workoutDuration">
+                    <option value="auto">Auto (60m)</option>
+                    <option value="45">45 min</option>
+                    <option value="60">60 min</option>
+                    <option value="75">75 min</option>
+                    <option value="90">90 min</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="workoutGoal">Session Focus</label>
+                <input id="workoutGoal" type="text" placeholder="e.g. 4-minute VO2 max climbing repeats" />
+              </div>
+
+              <button onclick="generateWorkout()">Generate Workout</button>
+
+              <div id="workoutEditor" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+                <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px;">
+                  <div class="field">
+                    <label for="workoutName">Title</label>
+                    <input id="workoutName" type="text" />
+                  </div>
+                  <div class="field">
+                    <label for="workoutType">Sport</label>
+                    <select id="workoutType">
+                      <option value="Ride">Ride</option>
+                      <option value="VirtualRide">VirtualRide</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="workoutSteps">Intervals.icu Steps</label>
+                  <textarea id="workoutSteps" rows="6"></textarea>
+                </div>
+                <div id="pushStatus" class="sub" style="color:var(--green); margin-bottom:8px; display:none;"></div>
+                <button onclick="pushWorkoutToIcu()">Push to Intervals.icu</button>
+              </div>
+
+              <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <div class="kpi-label">Upcoming Scheduled</div>
+                  <span id="upcomingCountBadge" class="sub">0 planned</span>
+                </div>
+                <div id="upcomingWorkoutsList" class="sub">No upcoming workouts scheduled.</div>
+              </div>
+            </div>
+
+            <!-- SUB-TAB: STREAMLINED CLIMB SIMULATOR & COLLAPSIBLE GPX ANALYSER -->
+            <div id="climbView" style="display:none;">
+              <div id="climbSummaryBox"></div>
+              <div id="climbSimPanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">
+                  <div class="kpi-label" style="color:var(--accent);">Climb Pacing &amp; Time Simulator</div>
+                  <span class="sub" style="color:var(--green); font-weight:700;">Live</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px; margin-top:8px; margin-bottom:16px; padding-top:10px; padding-bottom:12px; border-top:1px solid rgba(51,65,85,0.65); border-bottom:1px solid rgba(51,65,85,0.85);">
+                  <button type="button" id="toggleGpxDrawerBtn" class="secondary" style="padding:7px 14px; font-size:12px; border-radius:7px; color:var(--purple); border-color:rgba(167,139,250,0.55);" onclick="toggleGpxPanel()">+ GPX</button>
+                  <span class="sub" style="color:var(--muted);">Load a custom climb or route file</span>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+                  <div>
+                    <label for="topClimbsSelect" style="color:var(--amber);">Top &amp; Mallorca Climbs</label>
+                    <select id="topClimbsSelect" onchange="handleClimbDropdownChange(this.value, 'topClimbsSelect')">
+                      <option value="">Choose climb...</option>
+                      <option value="bealach_na_ba">1. Bealach na Bà (9.1km @ 7.0%)</option>
+                      <option value="great_dun_fell">2. Great Dun Fell (7.5km @ 8.5%)</option>
+                      <option value="hardknott_pass">3. Hardknott Pass (2.8km @ 12.5%)</option>
+                      <option value="wrynose_pass">4. Wrynose Pass (2.5km @ 11.0%)</option>
+                      <option value="honister_pass">5. Honister Pass (3.2km @ 8.2%)</option>
+                      <option value="rosedale_chimney">6. Rosedale Chimney Bank (1.3km @ 14.0%)</option>
+                      <option value="trooper_lane">7. Trooper Lane (0.7km @ 18.0%)</option>
+                      <option value="oxnop_scar">8. Oxnop Scar (2.1km @ 9.2%)</option>
+                      <option value="bwlch_penbarras">9. Bwlch Penbarras (3.4km @ 6.5%)</option>
+                      <option value="burrington_combe">10. Burrington Combe (4.0km @ 5.4%)</option>
+                      <option value="sa_calobra">Mallorca: Sa Calobra (9.4km @ 7.1%)</option>
+                      <option value="puig_major">Mallorca: Puig Major (14.0km @ 6.2%)</option>
+                      <option value="femenia">Mallorca: Coll de Femenia (7.6km @ 5.8%)</option>
+                      <option value="formentor">Mallorca: Cap de Formentor (4.2km @ 6.5%)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="localClimbsSelect" style="color:var(--green);">Local Bristol &amp; Mendip</label>
+                    <select id="localClimbsSelect" onchange="handleClimbDropdownChange(this.value, 'localClimbsSelect')">
+                      <option value="">Choose local climb...</option>
+                      <option value="burrington_combe">Burrington Combe (4.0km @ 5.4%)</option>
+                      <option value="cheddar_gorge">Cheddar Gorge (3.5km @ 4.7%)</option>
+                      <option value="brockley_combe">Brockley Combe (1.41km @ 3.4%)</option>
+                      <option value="brockley_tall_pine">Brockley to Tall Pine Sign (3.23km @ 3.4%)</option>
+                      <option value="bridge_valley">Bridge Valley / Avon Gorge (1.2km @ 7.2%)</option>
+                      <option value="blagdon_two_trees">Blagdon Hill / Two Trees (1.5km @ 11.5%)</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
+                  <div>
+                    <label for="simClimbDistKm">Dist (km)</label>
+                    <input id="simClimbDistKm" type="number" step="0.1" min="0.2" max="80" value="5.0" style="padding:7px 8px; font-size:13px;" oninput="runClimbSimulation()" />
+                  </div>
+                  <div>
+                    <label for="simClimbGradePct">Grade %</label>
+                    <input id="simClimbGradePct" type="number" step="0.1" min="0" max="25" value="7.5" style="padding:7px 8px; font-size:13px;" oninput="runClimbSimulation()" />
+                  </div>
+                  <div>
+                    <label for="simClimbWatts">Power W</label>
+                    <input id="simClimbWatts" type="number" step="5" min="80" max="800" value="310" style="padding:7px 8px; font-size:13px;" oninput="this.dataset.touched='1'; runClimbSimulation()" />
+                  </div>
+                  <div>
+                    <label for="simRiderWeightKg">Mass kg</label>
+                    <input id="simRiderWeightKg" type="number" step="0.5" min="45" max="140" value="90.5" style="padding:7px 8px; font-size:13px;" oninput="this.dataset.touched='1'; runClimbSimulation()" />
+                  </div>
+                </div>
+                <div id="climbSimResults" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;"></div>
+              </div>
+
+              <div id="gpxRoutePanel" style="display:none; background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:11px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                  <div class="kpi-label" style="color:var(--purple);">GPX Route Analyser</div>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <label for="gpxFileInput" style="margin:0; cursor:pointer; background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid var(--purple); border-radius:7px; padding:4px 9px; font-size:11px; font-weight:700;">Choose .GPX</label>
+                    <input id="gpxFileInput" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none;" onchange="handleGpxFileUpload(this)" />
+                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; border-radius:6px;" onclick="toggleGpxPanel(false)">Hide</button>
+                  </div>
+                </div>
+                <div id="gpxDropZone" onclick="document.getElementById('gpxFileInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--accent)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleGpxDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:9px; text-align:center; cursor:pointer; margin-bottom:8px;">
+                  <div id="gpxFileLabel" class="sub" style="color:var(--text); font-weight:600;">Drop or choose a .gpx route file</div>
+                </div>
+                <div id="gpxAnalysisBody" style="display:none;">
+                  <div id="gpxStatsGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;"></div>
+                  <canvas id="gpxProfileCanvas" style="width:100%; height:110px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:8px;"></canvas>
+                  <div id="gpxClimbsList" style="margin-bottom:8px;"></div>
+                  <div id="gpxTrainingSummary" class="climb-pill" style="margin-bottom:8px;"></div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="secondary" onclick="loadGpxMainClimbToSim()">Load Main Climb</button>
+                    <button type="button" onclick="askAnaAboutGpxRoute()">Ask Ana</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="climbOutput" class="sub" style="font-size:13px; color:var(--text); white-space:pre-wrap;">Pick a climb or tap a ride on Rides to inspect pacing.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: RIDES & LAST RIDE ZONES -->
+        <section id="page3" class="page-section">
+          <!-- 1. Selected Ride Debrief (defaults to latest ride, updates when any recent ride is tapped) -->
+          <div class="card" id="rideDebriefCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+              <div>
+                <div class="kpi-label" id="debriefCardLabel" style="color:var(--accent);">Ride Debrief · Latest</div>
+                <div id="debriefRideTitle" style="font-size:16px; font-weight:800; color:var(--text); margin-top:2px;">No recent ride synced</div>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+                <button id="debriefClimbBtn" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="analyzeSelectedDebriefClimb()">Climb Sim</button>
+                <button id="debriefAskAnaBtn" style="padding:5px 10px; font-size:12px;" onclick="askAnaAboutSelectedRide()">Ask Ana</button>
+              </div>
+            </div>
+            <div id="postRideMeta" class="sub" style="margin-bottom:10px;">Sync Intervals.icu to load your latest ride metrics.</div>
+
+            <div id="debriefMetricsGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;"></div>
+
+            <div id="debriefInsightsRow" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;"></div>
+
+            <div id="postRideZoneWrap" style="display:none; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                <div class="kpi-label">Power Zone Distribution</div>
+                <div id="postRideZoneSummary" class="sub" style="color:var(--text); font-weight:600;"></div>
+              </div>
+              <canvas id="postRideZoneCanvas" style="width:100%; height:145px; display:block;"></canvas>
+            </div>
+
+            <div id="debriefInlineAnalysisWrap" style="display:none; background:#0f172a; border:1px solid var(--accent); border-radius:9px; padding:10px 12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                <div class="kpi-label" style="color:var(--accent);">Ana's Quick Debrief</div>
+                <button id="speakDebriefBtn" type="button" class="secondary" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakDebriefAnalysis()">Listen</button>
+              </div>
+              <div id="debriefInlineAnalysis" style="font-size:13px; line-height:1.5; white-space:pre-wrap; color:var(--text);"></div>
+            </div>
+          </div>
+
+          <!-- 2. Recent Block Volume (7d / 14d toggle) -->
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <div>
+                <div class="kpi-label" id="ridesWindowTitle">7-Day Block Volume</div>
+                <span id="ridesSummaryBadge" class="sub">0 rides</span>
+              </div>
+              <div class="tab-bar" style="width:auto; flex-shrink:0;">
+                <button id="debriefWin7Btn" type="button" class="tab-btn active" style="padding:5px 10px; font-size:11px;" onclick="setDebriefWindow(7)">7 Days</button>
+                <button id="debriefWin14Btn" type="button" class="tab-btn" style="padding:5px 10px; font-size:11px;" onclick="setDebriefWindow(14)">14 Days</button>
+              </div>
+            </div>
+            <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center;"></div>
+          </div>
+
+          <!-- 3. Recent Rides Log (14d) — tap any ride to inspect it in the Debrief card above -->
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <div class="kpi-label">Recent Rides (Last 14 Days)</div>
+              <span class="sub" style="color:var(--accent); font-weight:600;">Tap ride to inspect</span>
+            </div>
+            <div id="ridesList" class="sub">No rides recorded in the last 14 days.</div>
+          </div>
+
+          <!-- 4. All-Time Strava Archive & PRs (moved here from Trends so all ride stats live in one place) -->
+          <div class="card" id="stravaArchiveCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <div class="kpi-label" style="color:var(--amber);">All-Time Archive · PRs &amp; History</div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" id="clearStravaCsvBtn" class="secondary" style="display:none; padding:5px 8px; font-size:11px;" onclick="clearStravaArchive()">Clear</button>
+                <label for="stravaCsvInput" style="margin:0; cursor:pointer; background:rgba(245,158,11,0.16); color:var(--amber); border:1px solid var(--amber); border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700;">Import activities.csv</label>
+                <input id="stravaCsvInput" type="file" accept=".csv,text/csv" style="display:none;" onchange="handleStravaCsvUpload(this)" />
+              </div>
+            </div>
+            <div id="stravaArchiveDropZone" onclick="document.getElementById('stravaCsvInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--amber)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleStravaCsvDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:10px; text-align:center; cursor:pointer;">
+              <div id="stravaArchiveStatus" class="sub" style="color:var(--text); font-weight:600;">Drop or upload Strava activities.csv to unlock all-time PRs &amp; yearly volume</div>
+              <div class="sub" style="margin-top:2px;">Saved locally in your browser &amp; shared with Coach Ana for long-term context</div>
+            </div>
+            <div id="stravaArchiveBody" style="display:none; margin-top:10px;">
+              <div id="stravaCareerGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;"></div>
+              <div class="kpi-label" style="margin-bottom:6px;">Annual Ride Distance</div>
+              <canvas id="stravaYearlyCanvas" style="width:100%; height:140px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:10px;"></canvas>
+              <div class="kpi-label" style="margin-bottom:6px;">All-Time Activity PRs</div>
+              <div id="stravaPrList" style="margin-bottom:12px;"></div>
+              <div style="border-top:1px solid var(--border); padding-top:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                  <div class="kpi-label">All-Time Activities <span id="stravaActivitiesCountBadge" class="sub" style="text-transform:none; font-weight:600;"></span></div>
+                  <button type="button" id="toggleStravaActivitiesBtn" class="secondary" style="padding:4px 9px; font-size:11px;" onclick="toggleStravaActivitiesList()">Show List</button>
+                </div>
+                <div id="stravaActivitiesPanel" style="display:none;">
+                  <input id="stravaActivitySearch" type="text" placeholder="Filter rides by name, date, or type..." oninput="renderStravaActivitiesList()" style="padding:7px 10px; font-size:12px; margin-bottom:8px;" />
+                  <div id="stravaActivitiesList" style="max-height:320px; overflow-y:auto;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: 7-DAY CALENDAR & INTERVALS.ICU WORKOUT PLANNER -->
+        <section id="page4" class="page-section">
+          <div class="card" id="periodization12wCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+              <div>
+                <div class="kpi-label" style="color:var(--purple);">12-Week Periodization Outline</div>
+                <div id="periodizationPhaseTitle" style="font-size:14px; font-weight:800; color:var(--text); margin-top:2px;">Set Block Start Date</div>
+              </div>
+              <span id="periodizationWeekBadge" style="background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid rgba(167,139,250,0.45); border-radius:999px; padding:3px 9px; font-size:11px; font-weight:800; white-space:nowrap;">12-Wk Plan</span>
+            </div>
+            <div id="periodizationFocusDesc" class="sub" style="margin-bottom:8px;">Week 1 start date drives all 7 days automatically.</div>
+            <div style="max-width:220px;">
+              <label for="plan12wStartInput" style="font-size:11px; margin-bottom:2px;">Week 1 Start Date</label>
+              <input id="plan12wStartInput" type="date" style="padding:6px 9px; font-size:13px;" onchange="set12WeekStartDate(this.value)" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <div>
+                <div class="kpi-label" style="color:var(--accent);">7-Day Training Calendar</div>
+                <div id="planWeekSubtitle" style="font-size:15px; font-weight:800; color:var(--text); margin-top:2px;">Next 7 Days · Synced with Intervals.icu</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button type="button" id="pushWeekIcuBtn" style="padding:6px 10px; font-size:12px;" onclick="pushWeekToIcu()">Push Week to ICU</button>
+                <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="syncAll(false)">Refresh</button>
+              </div>
+            </div>
+            <div id="planWeekSummaryGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-top:8px;"></div>
+          </div>
+
+          <div id="sevenDayCalendarList"></div>
+
+          <div class="card" id="icuLibraryCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <div>
+                <div class="kpi-label" style="color:var(--purple);">Intervals.icu Workout Library</div>
+                <div class="sub">Saved workouts &amp; templates from your Intervals.icu account</div>
+              </div>
+              <button type="button" class="secondary" style="padding:5px 9px; font-size:11px;" onclick="loadIcuWorkoutLibrary(true)">Reload</button>
+            </div>
+            <div id="icuLibraryStatus" class="sub" style="margin-bottom:8px;">Sync to load your Intervals.icu workout library.</div>
+            <div id="icuLibraryList"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="metricsHelpModal" role="dialog" aria-modal="true" aria-labelledby="metricsHelpTitle" onclick="if(event.target===this)toggleMetricsHelp(false)" style="display:none; position:fixed; inset:0; z-index:9998; background:rgba(2,6,23,0.78); backdrop-filter:blur(4px); padding:18px; overflow-y:auto; align-items:center; justify-content:center;">
+    <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; max-width:520px; width:100%; max-height:84dvh; overflow-y:auto; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; position:sticky; top:0; background:var(--card); padding-bottom:6px; border-bottom:1px solid var(--border);">
+        <div>
+          <div class="kpi-label" style="color:var(--accent);">Metrics Guide</div>
+          <div id="metricsHelpTitle" style="font-size:17px; font-weight:800;">Key Training &amp; Ride Metrics</div>
+        </div>
+        <button type="button" class="secondary" onclick="toggleMetricsHelp(false)" aria-label="Close metrics guide" style="padding:6px 11px; font-weight:800;">✕</button>
+      </div>
+      <div id="metricsHelpBody" style="display:flex; flex-direction:column; gap:8px; font-size:13px;"></div>
+    </div>
+  </div>
+
+  <script src="./app.js?v=371" defer></script>
+
 </body>
 </html>
