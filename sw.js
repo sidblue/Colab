@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-ana-v370";
+const CACHE_NAME = "coach-ana-v371";
 const ASSETS = [
   "./",
   "./index.html",

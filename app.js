@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=370").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=371").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -3394,70 +3394,108 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
     
 
     // ============================================================
-    // 12-WEEK PERIODIZATION OUTLINE ENGINE
+    // 12-WEEK PERIODIZATION OUTLINE ENGINE (SINGLE SOURCE OF TRUTH)
     // ============================================================
+    // Every week 1..12 directly defines Monday..Sunday workouts using clean,
+    // Karoo 2-safe Intervals.icu step syntax (no ramp steps, explicit % targets).
     const PERIODIZATION_12_WEEK = [
       {
         weeks: [1, 2, 3],
         phase: "Phase 1 · Aerobic Base & 78 kg Cut",
-        focus: "Z2 aerobic volume, cadence efficiency, 1.8 g/kg protein floor, steady calorie deficit",
-        keySession: "Sweet Spot 3x10m @ 88–92% FTP + Z2 endurance",
-        tueGoal: "Sweet Spot Climbing 3x10m",
-        thuGoal: "Tempo / Cadence Torque 2x15m",
-        satMins: 120,
-        satTss: 95
+        focus: "Z2 endurance, cadence efficiency, 1.8 g/kg protein floor, steady deficit",
+        keySession: "Sweet Spot 3x10m @ 90% FTP + Z2 endurance",
+        days: {
+          1: { isRest: true, name: "Rest Day / Mobility", durationMins: 0, tss: 0, rationale: "Recovery & 1.8 g/kg protein floor before Tuesday climbing.", description: "" },
+          2: { name: "Sweet Spot Climbing 3x10m", durationMins: 60, tss: 64, rationale: "Phase 1 aerobic torque & 78 kg cut.", steps: [{ t: "10m", p: "55%" }, { t: "10m", p: "90%" }, { t: "4m", p: "55%" }, { t: "10m", p: "90%" }, { t: "4m", p: "55%" }, { t: "10m", p: "90%" }, { t: "12m", p: "52%" }] },
+          3: { name: "Zone 2 Aerobic Endurance", durationMins: 75, tss: 55, rationale: "Steady fat-max endurance for the 78 kg cut.", steps: [{ t: "10m", p: "55%" }, { t: "55m", p: "68%" }, { t: "10m", p: "52%" }] },
+          4: { name: "Cadence & Tempo Blocks 2x15m", durationMins: 60, tss: 58, rationale: "Smooth climbing rhythm & aerobic stamina.", steps: [{ t: "10m", p: "55%" }, { t: "15m", p: "82%" }, { t: "5m", p: "55%" }, { t: "15m", p: "82%" }, { t: "15m", p: "52%" }] },
+          5: { name: "Easy Spin + 3x30s Openers", durationMins: 40, tss: 28, rationale: "Light leg activation ahead of weekend climb ride.", steps: [{ t: "15m", p: "55%" }, { t: "30s", p: "110%" }, { t: "3m", p: "52%" }, { t: "30s", p: "110%" }, { t: "3m", p: "52%" }, { t: "30s", p: "110%" }, { t: "14m", p: "50%" }] },
+          6: { name: "Endurance + 2x12m Sweet Spot", durationMins: 115, tss: 95, rationale: "Weekend aerobic volume with controlled climbing blocks.", steps: [{ t: "20m", p: "65%" }, { t: "12m", p: "89%" }, { t: "6m", p: "58%" }, { t: "12m", p: "89%" }, { t: "65m", p: "65%" }] },
+          0: { name: "Steady Zone 2 Ride", durationMins: 90, tss: 66, rationale: "Low-stress aerobic durability.", steps: [{ t: "15m", p: "60%" }, { t: "65m", p: "68%" }, { t: "10m", p: "52%" }] }
+        }
       },
       {
         weeks: [4],
         phase: "Week 4 · Recovery & Adaptation",
-        focus: "Deload volume ~35%, shed fatigue (ATL), check weight & eFTP progression",
-        keySession: "Easy Z1/Z2 recovery spins + 4x20s openers",
-        tueGoal: "Easy Aerobic Spin + 4x20s Openers",
-        thuGoal: "Light Z2 Endurance 50m",
-        satMins: 75,
-        satTss: 50
+        focus: "Deload volume ~35%, shed fatigue (ATL), check weight & eFTP",
+        keySession: "Easy Z1/Z2 spins + 4x20s openers",
+        days: {
+          1: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Deload recovery.", description: "" },
+          2: { name: "Recovery Spin + 4x20s Openers", durationMins: 45, tss: 34, rationale: "Week 4 deload — keep legs fresh without fatigue.", steps: [{ t: "15m", p: "52%" }, { t: "20s", p: "110%" }, { t: "3m", p: "50%" }, { t: "20s", p: "110%" }, { t: "3m", p: "50%" }, { t: "20s", p: "110%" }, { t: "3m", p: "50%" }, { t: "20s", p: "110%" }, { t: "18m", p: "50%" }] },
+          3: { name: "Light Z2 Spin", durationMins: 50, tss: 36, rationale: "Week 4 deload aerobic spin.", steps: [{ t: "10m", p: "52%" }, { t: "30m", p: "65%" }, { t: "10m", p: "50%" }] },
+          4: { name: "Easy Z1/Z2 Spin", durationMins: 45, tss: 30, rationale: "Absorb training load.", steps: [{ t: "10m", p: "50%" }, { t: "25m", p: "62%" }, { t: "10m", p: "50%" }] },
+          5: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Fresh legs for Saturday.", description: "" },
+          6: { name: "Deload Endurance Ride", durationMins: 75, tss: 52, rationale: "Trimmed weekend volume (~35% deload).", steps: [{ t: "15m", p: "55%" }, { t: "50m", p: "68%" }, { t: "10m", p: "52%" }] },
+          0: { name: "Easy Recovery Spin", durationMins: 50, tss: 32, rationale: "Finish deload week fresh.", steps: [{ t: "10m", p: "50%" }, { t: "30m", p: "60%" }, { t: "10m", p: "50%" }] }
+        }
       },
       {
         weeks: [5, 6, 7],
         phase: "Phase 2 · Climbing Torque & Sweet Spot",
-        focus: "Sustained muscular endurance (88–94% FTP @ 75–82 rpm) for 15–30 min climbs",
-        keySession: "Sweet Spot Climbing Blocks 3x15m @ 90% FTP",
-        tueGoal: "Sweet Spot Climbing 3x15m @ 78rpm",
-        thuGoal: "Over-Unders 3x9m (88%/102% FTP)",
-        satMins: 135,
-        satTss: 115
+        focus: "Sustained muscular endurance (88–94% FTP) for 15–30 min climbs",
+        keySession: "Sweet Spot Climbing 3x15m @ 91% FTP",
+        days: {
+          1: { isRest: true, name: "Rest Day / Mobility", durationMins: 0, tss: 0, rationale: "Recovery before Phase 2 climbing blocks.", description: "" },
+          2: { name: "Sweet Spot Climbing 3x15m", durationMins: 70, tss: 76, rationale: "Phase 2 sustained climbing torque for Mallorca ascents.", steps: [{ t: "12m", p: "58%" }, { t: "15m", p: "91%" }, { t: "4m", p: "55%" }, { t: "15m", p: "91%" }, { t: "4m", p: "55%" }, { t: "15m", p: "91%" }, { t: "5m", p: "52%" }] },
+          3: { name: "Zone 2 Aerobic Endurance", durationMins: 80, tss: 58, rationale: "Aerobic base between climbing days.", steps: [{ t: "10m", p: "55%" }, { t: "60m", p: "68%" }, { t: "10m", p: "52%" }] },
+          4: { name: "Over-Unders 3x9m (88% / 102%)", durationMins: 65, tss: 74, rationale: "Lactate clearance & gradient surges on climbs.", steps: [{ t: "12m", p: "58%" }, { t: "6m", p: "88%" }, { t: "3m", p: "102%" }, { t: "4m", p: "55%" }, { t: "6m", p: "88%" }, { t: "3m", p: "102%" }, { t: "4m", p: "55%" }, { t: "6m", p: "88%" }, { t: "3m", p: "102%" }, { t: "13m", p: "52%" }] },
+          5: { name: "Easy Spin + 3x30s Openers", durationMins: 40, tss: 28, rationale: "Keep legs sharp before Saturday.", steps: [{ t: "15m", p: "55%" }, { t: "30s", p: "112%" }, { t: "3m", p: "52%" }, { t: "30s", p: "112%" }, { t: "3m", p: "52%" }, { t: "30s", p: "112%" }, { t: "14m", p: "50%" }] },
+          6: { name: "Long Climb Endurance + 2x15m SST", durationMins: 135, tss: 115, rationale: "Sustained climbing durability & 65–80 g/hr carb fueling.", steps: [{ t: "25m", p: "65%" }, { t: "15m", p: "90%" }, { t: "6m", p: "58%" }, { t: "15m", p: "90%" }, { t: "74m", p: "66%" }] },
+          0: { name: "Steady Zone 2 Ride", durationMins: 90, tss: 66, rationale: "Aerobic recovery & volume.", steps: [{ t: "15m", p: "60%" }, { t: "65m", p: "68%" }, { t: "10m", p: "52%" }] }
+        }
       },
       {
         weeks: [8],
         phase: "Week 8 · Recovery & 4-Min Benchmark",
         focus: "Deload volume ~35%, mid-block 4-min & 20-min climbing power test",
         keySession: "4-Min Max Climb Benchmark + Z2 recovery",
-        tueGoal: "4-Min Climbing Power Benchmark Test",
-        thuGoal: "Active Recovery Spin 45m",
-        satMins: 80,
-        satTss: 55
+        days: {
+          1: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Rest ahead of Tuesday 4-min benchmark.", description: "" },
+          2: { name: "4-Min Climbing Power Benchmark", durationMins: 55, tss: 54, rationale: "Mid-block 4-min power test toward 5.0 W/kg.", steps: [{ t: "15m", p: "58%" }, { t: "4m", p: "118%" }, { t: "15m", p: "55%" }, { t: "21m", p: "52%" }] },
+          3: { name: "Light Z2 Spin", durationMins: 50, tss: 36, rationale: "Week 8 deload spin.", steps: [{ t: "10m", p: "52%" }, { t: "30m", p: "65%" }, { t: "10m", p: "50%" }] },
+          4: { name: "Easy Z1/Z2 Spin", durationMins: 45, tss: 30, rationale: "Shed fatigue before weekend.", steps: [{ t: "10m", p: "50%" }, { t: "25m", p: "62%" }, { t: "10m", p: "50%" }] },
+          5: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Freshness before Saturday.", description: "" },
+          6: { name: "Deload Endurance Ride", durationMins: 80, tss: 56, rationale: "Trimmed weekend volume (~35% deload).", steps: [{ t: "15m", p: "55%" }, { t: "55m", p: "68%" }, { t: "10m", p: "52%" }] },
+          0: { name: "Easy Recovery Spin", durationMins: 50, tss: 32, rationale: "Enter Phase 3 fresh.", steps: [{ t: "10m", p: "50%" }, { t: "30m", p: "60%" }, { t: "10m", p: "50%" }] }
+        }
       },
       {
         weeks: [9, 10, 11],
         phase: "Phase 3 · 4-Min VO2 Max Peak (5.0 W/kg)",
-        focus: "High-intensity 4-min repeatability (112–120% FTP) & race-pace Mallorca climbs",
-        keySession: "5x4m VO2 Climb Repeats @ 114–118% FTP",
-        tueGoal: "5x4m VO2 Climb Repeats @ 115% FTP",
-        thuGoal: "Threshold Climb Efforts 3x8m @ 100% FTP",
-        satMins: 150,
-        satTss: 130
+        focus: "High-intensity 4-min repeatability (114–118% FTP) & Mallorca climb pacing",
+        keySession: "5x4m VO2 Climb Repeats @ 115% FTP",
+        days: {
+          1: { isRest: true, name: "Rest Day / Mobility", durationMins: 0, tss: 0, rationale: "Full recovery before peak VO2 repeats.", description: "" },
+          2: { name: "4-Min VO2 Climb Repeats (5x4m)", durationMins: 65, tss: 78, rationale: "Directly targets 4-minute climbing power toward 5.0 W/kg.", steps: [{ t: "15m", p: "60%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "4m", p: "52%" }, { t: "4m", p: "115%" }, { t: "10m", p: "52%" }] },
+          3: { name: "Zone 2 Aerobic Endurance", durationMins: 75, tss: 55, rationale: "Aerobic support between hard VO2 sessions.", steps: [{ t: "10m", p: "55%" }, { t: "55m", p: "68%" }, { t: "10m", p: "52%" }] },
+          4: { name: "Threshold Climb Efforts 3x8m", durationMins: 65, tss: 75, rationale: "Sustained climbing threshold repeatability.", steps: [{ t: "12m", p: "58%" }, { t: "8m", p: "100%" }, { t: "4m", p: "55%" }, { t: "8m", p: "100%" }, { t: "4m", p: "55%" }, { t: "8m", p: "100%" }, { t: "21m", p: "55%" }] },
+          5: { name: "Easy Spin + 3x30s Openers", durationMins: 40, tss: 28, rationale: "Prime legs for Saturday's long climb ride.", steps: [{ t: "15m", p: "55%" }, { t: "30s", p: "115%" }, { t: "3m", p: "52%" }, { t: "30s", p: "115%" }, { t: "3m", p: "52%" }, { t: "30s", p: "115%" }, { t: "14m", p: "50%" }] },
+          6: { name: "Long Climb Endurance + 2x12m SST", durationMins: 145, tss: 125, rationale: "Long climbing endurance & race-pace fueling.", steps: [{ t: "25m", p: "65%" }, { t: "12m", p: "92%" }, { t: "6m", p: "58%" }, { t: "12m", p: "92%" }, { t: "90m", p: "66%" }] },
+          0: { name: "Steady Zone 2 Ride", durationMins: 90, tss: 66, rationale: "Aerobic endurance without added fatigue.", steps: [{ t: "15m", p: "60%" }, { t: "65m", p: "68%" }, { t: "10m", p: "52%" }] }
+        }
       },
       {
         weeks: [12],
         phase: "Week 12 · Taper & Peak Freshness",
         focus: "Cut volume ~45%, keep short 2-min VO2 sharpness, arrive TSB +8 to +15",
         keySession: "3x2m sharp openers + full recovery",
-        tueGoal: "Taper Openers 3x2m @ 115% FTP",
-        thuGoal: "Easy Z1/Z2 Spin 40m",
-        satMins: 60,
-        satTss: 42
+        days: {
+          1: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Taper rest.", description: "" },
+          2: { name: "Taper Openers 3x2m @ 115%", durationMins: 45, tss: 36, rationale: "Keep VO2 snap while shedding fatigue.", steps: [{ t: "12m", p: "55%" }, { t: "2m", p: "115%" }, { t: "3m", p: "52%" }, { t: "2m", p: "115%" }, { t: "3m", p: "52%" }, { t: "2m", p: "115%" }, { t: "21m", p: "52%" }] },
+          3: { name: "Easy Z2 Spin", durationMins: 45, tss: 32, rationale: "Taper aerobic spin.", steps: [{ t: "10m", p: "52%" }, { t: "25m", p: "65%" }, { t: "10m", p: "50%" }] },
+          4: { name: "Easy Z1/Z2 Spin", durationMins: 40, tss: 26, rationale: "Keep legs moving lightly.", steps: [{ t: "10m", p: "50%" }, { t: "20m", p: "62%" }, { t: "10m", p: "50%" }] },
+          5: { isRest: true, name: "Rest Day", durationMins: 0, tss: 0, rationale: "Rest ahead of weekend.", description: "" },
+          6: { name: "Taper Endurance Ride", durationMins: 65, tss: 45, rationale: "Cut volume ~45% for peak freshness.", steps: [{ t: "12m", p: "55%" }, { t: "43m", p: "68%" }, { t: "10m", p: "50%" }] },
+          0: { name: "Easy Recovery Spin", durationMins: 45, tss: 28, rationale: "Arrive fresh.", steps: [{ t: "10m", p: "50%" }, { t: "25m", p: "60%" }, { t: "10m", p: "50%" }] }
+        }
       }
     ];
+
+    function formatKarooSafeSteps(steps, ftp) {
+      if (!Array.isArray(steps) || !steps.length) return "";
+      const w = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      return steps.map(s => `- ${s.t} ${s.p} ${w}w`).join("\n");
+    }
 
     function getDefaultMondayStart() {
       const saved = localStorage.getItem("icu_12w_start_date");
@@ -3479,28 +3517,10 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const weekNum = Math.floor(diffDays / 7) + 1;
 
       if (weekNum < 1) {
-        return {
-          weekNum: 0,
-          phase: "Pre-Block Preparation",
-          focus: "Aerobic readiness before Week 1 begins",
-          keySession: "Steady Z2 endurance",
-          tueGoal: "Zone 2 Aerobic Base",
-          thuGoal: "Tempo Openers 2x10m",
-          satMins: 90,
-          satTss: 70
-        };
+        return { weekNum: 0, phase: "Pre-Block Preparation", focus: "Aerobic readiness before Week 1 begins", keySession: "Steady Z2 endurance", days: PERIODIZATION_12_WEEK[0].days };
       }
       if (weekNum > 12) {
-        return {
-          weekNum,
-          phase: "Event / Maintenance Week",
-          focus: "Maintain freshness and execute climb pacing",
-          keySession: "Short openers & climb execution",
-          tueGoal: "3x3m Climb Openers",
-          thuGoal: "Easy Z2 Spin",
-          satMins: 90,
-          satTss: 70
-        };
+        return { weekNum, phase: "Event / Maintenance Week", focus: "Maintain freshness and execute climb pacing", keySession: "Steady Z2 + openers", days: PERIODIZATION_12_WEEK[4].days };
       }
 
       const block = PERIODIZATION_12_WEEK.find(b => b.weeks.includes(weekNum)) || PERIODIZATION_12_WEEK[0];
@@ -3519,30 +3539,20 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
 
       if (titleEl) titleEl.textContent = p.phase;
       if (badgeEl) badgeEl.textContent = p.weekNum >= 1 && p.weekNum <= 12 ? `Week ${p.weekNum} of 12` : `Week ${p.weekNum}`;
-      if (descEl) descEl.textContent = `${p.focus} • Key focus: ${p.keySession}`;
+      if (descEl) descEl.textContent = `${p.focus} • Key: ${p.keySession}`;
     }
 
     function set12WeekStartDate(dateStr) {
       if (!dateStr) return;
       localStorage.setItem("icu_12w_start_date", dateStr);
-      recommended7DayPlan = {};
-      localStorage.removeItem("icu_rec_7day_plan_v1");
       render12WeekPeriodizationCard();
       renderWorkoutBuilderState();
       render7DayCalendar();
-      setStatus(`12-week plan anchored to ${dateStr}`);
-    }
-
-    function apply12WeekPlanToWeek() {
-      recommended7DayPlan = {};
-      localStorage.removeItem("icu_rec_7day_plan_v1");
-      render12WeekPeriodizationCard();
-      render7DayCalendar();
-      generate7DayRecommendations();
+      setStatus(`12-week plan updated (${dateStr})`);
     }
 
     // ============================================================
-    // 7-DAY CALENDAR & INTERVALS.ICU WORKOUT RECOMMENDATIONS
+    // 7-DAY CALENDAR & INTERVALS.ICU SYNC (KAROO 2 SAFE)
     // ============================================================
     async function loadIcuWorkoutLibrary(force = false) {
       const statusEl = document.getElementById("icuLibraryStatus");
@@ -3558,315 +3568,77 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         return;
       }
 
-      if (statusEl) statusEl.textContent = "Loading workouts & folders from Intervals.icu...";
+      if (statusEl) statusEl.textContent = "Loading workouts from Intervals.icu...";
       try {
         const [workoutsRes, foldersRes] = await Promise.all([
           icuFetch("/workouts").catch(() => []),
           icuFetch("/folders").catch(() => [])
         ]);
-
         const folderMap = {};
         if (Array.isArray(foldersRes)) {
-          foldersRes.forEach(f => {
-            if (f && f.id != null) folderMap[String(f.id)] = f.name || "Folder";
-          });
+          foldersRes.forEach(f => { if (f && f.id != null) folderMap[String(f.id)] = f.name || "Folder"; });
         }
-
         const list = Array.isArray(workoutsRes) ? workoutsRes : [];
         cachedWorkoutLibrary = list
           .filter(w => w && (w.name || w.description))
           .map(w => ({
             id: w.id,
             name: w.name || "Untitled Workout",
-            type: w.type || "Ride",
+            type: "Ride",
             folder: w.folder_id != null ? (folderMap[String(w.folder_id)] || "Library") : "Library",
             moving_time: Number(w.moving_time) || 0,
             icu_training_load: Number(w.icu_training_load) || 0,
             description: w.description || ""
           }));
-
         localStorage.setItem("icu_cache_workout_library", JSON.stringify(cachedWorkoutLibrary));
         renderIcuWorkoutLibrary();
-        render7DayCalendar();
       } catch (err) {
-        if (statusEl) statusEl.textContent = `Library load note: ${err.message}`;
+        if (statusEl) statusEl.textContent = `Library note: ${err.message}`;
         renderIcuWorkoutLibrary();
       }
     }
 
     function buildDefaultRecommendedWorkoutForDay(dayOffset, dateStr, ftp) {
-      const d = new Date(dateStr + "T12:00:00");
-      const dow = d.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+      const p12 = get12WeekPhaseForDate(dateStr);
+      const dow = new Date(dateStr + "T12:00:00").getDay();
       const readiness = evaluateReadinessFlags();
 
-      // Match a saved Intervals.icu library workout if one aligns with the day's physiological focus
-      const findLibMatch = regex => cachedWorkoutLibrary.find(w => regex.test(`${w.name} ${w.folder} ${w.description}`));
-
       if (dayOffset === 0 && readiness.fatigueFlag) {
-        const recLib = findLibMatch(/recovery|easy|spin|z1/i);
-        if (recLib) {
-          return {
-            source: "Intervals.icu Library",
-            workoutId: recLib.id,
-            name: recLib.name,
-            type: recLib.type || "Ride",
-            durationMins: recLib.moving_time ? Math.round(recLib.moving_time / 60) : 40,
-            tss: Math.round(recLib.icu_training_load || 22),
-            rationale: "Readiness flags elevated today — light active spin from your Intervals.icu library.",
-            description: recLib.description || `Warmup
-- 10m 45%-55% ${ftp}w
-
-Main Set
-- 25m 52% ${ftp}w
-
-Cooldown
-- 5m 45% ${ftp}w`
-          };
-        }
         return {
-          source: "Coach Ana · Readiness Guard",
-          name: "Active Recovery Spin (Z1)",
+          source: `Wk ${p12.weekNum}/12 · Readiness Guard`,
+          isRest: false,
+          name: "Easy Recovery Spin",
           type: "Ride",
-          durationMins: 40,
-          tss: 22,
-          rationale: "Readiness flags elevated today — keep legs spinning easy without adding stress.",
-          description: `Warmup
-- 10m 45%-55% ${ftp}w
-
-Main Set
-- 25m 52% ${ftp}w
-
-Cooldown
-- 5m 45% ${ftp}w`
+          durationMins: 35,
+          tss: 20,
+          rationale: "Readiness flags active today — keep legs easy.",
+          description: formatKarooSafeSteps([{ t: "10m", p: "50%" }, { t: "20m", p: "55%" }, { t: "5m", p: "48%" }], ftp)
         };
       }
 
-      // Weekly structure tailored to 5.0 W/kg 4-min Mallorca climbing & 78 kg cut:
-      // Mon (1): Rest / Easy Recovery
-      // Tue (2): 4-Min VO2 Max Climb Repeats (key Mallorca limiter)
-      // Wed (3): Zone 2 Aerobic Endurance (fat-max / 78 kg cut)
-      // Thu (4): Sweet Spot / Tempo Climbing Torque
-      // Fri (5): Rest or 35m Easy Pre-Weekend Opener
-      // Sat (6): Long Endurance + Climbing Blocks
-      // Sun (0): Steady Z2 Aerobic Ride
-      if (dow === 1) {
+      const daySpec = p12.days?.[dow] || p12.days?.[2];
+      if (daySpec.isRest) {
         return {
-          source: "Coach Ana · Mallorca Block",
+          source: `Wk ${p12.weekNum}/12 · ${p12.phase}`,
           isRest: true,
-          name: "Rest Day / Mobility",
+          name: daySpec.name,
           type: "Ride",
           durationMins: 0,
           tss: 0,
-          rationale: "Absorb weekend endurance load before Tuesday's 4-minute VO2 climb session.",
-          description: "Full rest day. Hit 1.8 g/kg protein floor and hydrate."
+          rationale: daySpec.rationale,
+          description: ""
         };
       }
 
-      const p12 = get12WeekPhaseForDate(dateStr);
-      const isDeload = p12 && (p12.weekNum === 4 || p12.weekNum === 8 || p12.weekNum === 12);
-
-      if (dow === 2) {
-        if (isDeload) {
-          return {
-            source: `Wk ${p12.weekNum}/12 · ${p12.phase}`,
-            name: p12.tueGoal,
-            type: "Ride",
-            durationMins: p12.weekNum === 8 ? 55 : 45,
-            tss: p12.weekNum === 8 ? 52 : 34,
-            rationale: p12.focus,
-            description: p12.weekNum === 8
-              ? `Warmup\n- 15m ramp 50%-70% ${ftp}w\n\nMain Set\n- 4m 118% ${ftp}w\n- 15m 55% ${ftp}w\n\nCooldown\n- 15m 50% ${ftp}w`
-              : `Warmup\n- 12m 55% ${ftp}w\n\nMain Set 3x\n- 2m 112% ${ftp}w\n- 3m 52% ${ftp}w\n\nCooldown\n- 15m 50% ${ftp}w`
-          };
-        }
-        if (p12 && p12.weekNum <= 3) {
-          return {
-            source: `Wk ${p12.weekNum}/12 · Base & Cut`,
-            name: "Sweet Spot Climbing 3x10m",
-            type: "Ride",
-            durationMins: 60,
-            tss: 64,
-            rationale: `${p12.phase}: builds aerobic torque while protecting the 78 kg cut.`,
-            description: `Warmup\n- 12m ramp 50%-70% ${ftp}w\n\nMain Set 3x\n- 10m 90% ${ftp}w\n- 4m 55% ${ftp}w\n\nCooldown\n- 10m 50% ${ftp}w`
-          };
-        }
-        if (p12 && p12.weekNum >= 5 && p12.weekNum <= 7) {
-          return {
-            source: `Wk ${p12.weekNum}/12 · Climbing Torque`,
-            name: "Sweet Spot Climbing 3x15m @ 78rpm",
-            type: "Ride",
-            durationMins: 70,
-            tss: 76,
-            rationale: `${p12.phase}: sustained muscular endurance for long Mallorca ascents.`,
-            description: `Warmup\n- 12m ramp 50%-72% ${ftp}w\n\nMain Set 3x\n- 15m 91% ${ftp}w\n- 4m 55% ${ftp}w\n\nCooldown\n- 10m 50% ${ftp}w`
-          };
-        }
-        const lib = findLibMatch(/vo2|4m|4-min|4 min|5x4|4x4|climb/i);
-        if (lib) {
-          return {
-            source: `Wk ${p12?.weekNum || 9}/12 · Intervals.icu Library`,
-            workoutId: lib.id,
-            name: lib.name,
-            type: lib.type || "Ride",
-            durationMins: lib.moving_time ? Math.round(lib.moving_time / 60) : 65,
-            tss: Math.round(lib.icu_training_load || 76),
-            rationale: "Peak 4-minute VO2 stimulus building toward 5.0 W/kg climbing power.",
-            description: lib.description
-          };
-        }
-        return {
-          source: `Wk ${p12?.weekNum || 9}/12 · 4m VO2 Peak`,
-          name: "4-Min VO2 Climb Repeats (5x4m)",
-          type: "Ride",
-          durationMins: 65,
-          tss: 76,
-          rationale: "Directly targets 4-minute climbing power for Port d'Alcúdia ascents.",
-          description: `Warmup
-- 15m ramp 50%-72% ${ftp}w
-
-Main Set 5x
-- 4m 115% ${ftp}w
-- 4m 52% ${ftp}w
-
-Cooldown
-- 10m 50% ${ftp}w`
-        };
-      }
-
-      if (dow === 3) {
-        const lib = findLibMatch(/z2|zone 2|endurance|aerobic|base/i);
-        if (lib) {
-          return {
-            source: "Intervals.icu Library",
-            workoutId: lib.id,
-            name: lib.name,
-            type: lib.type || "Ride",
-            durationMins: lib.moving_time ? Math.round(lib.moving_time / 60) : 75,
-            tss: Math.round(lib.icu_training_load || 55),
-            rationale: "Steady Z2 aerobic volume supporting mitochondrial density and your 78 kg cut.",
-            description: lib.description
-          };
-        }
-        return {
-          source: "Coach Ana · Aerobic Cut",
-          name: "Zone 2 Aerobic Endurance",
-          type: "Ride",
-          durationMins: 75,
-          tss: 55,
-          rationale: "Builds aerobic base with low fatigue cost while keeping the 78 kg deficit sustainable.",
-          description: `Warmup
-- 10m ramp 50%-65% ${ftp}w
-
-Main Set
-- 55m 68% ${ftp}w
-
-Cooldown
-- 10m 52% ${ftp}w`
-        };
-      }
-
-      if (dow === 4) {
-        const lib = findLibMatch(/sweet\s*spot|sst|threshold|tempo|torque|over/i);
-        if (lib) {
-          return {
-            source: "Intervals.icu Library",
-            workoutId: lib.id,
-            name: lib.name,
-            type: lib.type || "Ride",
-            durationMins: lib.moving_time ? Math.round(lib.moving_time / 60) : 65,
-            tss: Math.round(lib.icu_training_load || 72),
-            rationale: "Sustained climbing muscular endurance for Sa Calobra & Puig Major gradients.",
-            description: lib.description
-          };
-        }
-        return {
-          source: "Coach Ana · Sweet Spot Climb",
-          name: "Sweet Spot Climbing Blocks (3x12m)",
-          type: "Ride",
-          durationMins: 65,
-          tss: 72,
-          rationale: "Raises sustainable climbing power at 75–82 rpm without excessive recovery debt.",
-          description: `Warmup
-- 12m ramp 50%-72% ${ftp}w
-
-Main Set 3x
-- 12m 90% ${ftp}w
-- 4m 55% ${ftp}w
-
-Cooldown
-- 9m 50% ${ftp}w`
-        };
-      }
-
-      if (dow === 5) {
-        return {
-          source: "Coach Ana · Pre-Weekend",
-          name: "Easy Spin + 3x30s Openers",
-          type: "Ride",
-          durationMins: 40,
-          tss: 28,
-          rationale: "Keeps legs snappy for Saturday's long climb ride while staying fresh.",
-          description: `Warmup
-- 15m 55% ${ftp}w
-
-Main Set 3x
-- 30s 115% ${ftp}w
-- 3m 52% ${ftp}w
-
-Cooldown
-- 14m 50% ${ftp}w`
-        };
-      }
-
-      if (dow === 6) {
-        const lib = findLibMatch(/long|endurance|climb|gran\s*fondo|mallorca/i);
-        if (lib && (lib.moving_time >= 4800 || /long|climb/i.test(lib.name))) {
-          return {
-            source: "Intervals.icu Library",
-            workoutId: lib.id,
-            name: lib.name,
-            type: lib.type || "Ride",
-            durationMins: lib.moving_time ? Math.round(lib.moving_time / 60) : 120,
-            tss: Math.round(lib.icu_training_load || 110),
-            rationale: "Weekend climbing endurance ride from your Intervals.icu library.",
-            description: lib.description
-          };
-        }
-        return {
-          source: "Coach Ana · Weekend Endurance",
-          name: "Mendip Hills Endurance + 2x15m Tempo",
-          type: "Ride",
-          durationMins: 120,
-          tss: 108,
-          rationale: "Long aerobic climbing ride — practice 65–75 g/hr carbs on-bike.",
-          description: `Warmup
-- 25m 65% ${ftp}w
-
-Main Set 2x
-- 15m 84% ${ftp}w
-- 15m 65% ${ftp}w
-
-Cooldown
-- 35m 62% ${ftp}w`
-        };
-      }
-
-      // Sunday (dow === 0)
       return {
-        source: "Coach Ana · Sunday Base",
-        name: "Steady Zone 2 Coffee Ride",
+        source: `Wk ${p12.weekNum}/12 · ${p12.phase}`,
+        isRest: false,
+        name: daySpec.name,
         type: "Ride",
-        durationMins: 90,
-        tss: 66,
-        rationale: "Aerobic durability & capillarisation before Monday's rest day.",
-        description: `Warmup
-- 15m 55%-65% ${ftp}w
-
-Main Set
-- 65m 68% ${ftp}w
-
-Cooldown
-- 10m 52% ${ftp}w`
+        durationMins: daySpec.durationMins,
+        tss: daySpec.tss,
+        rationale: daySpec.rationale,
+        description: formatKarooSafeSteps(daySpec.steps, ftp)
       };
     }
 
@@ -3886,18 +3658,8 @@ Cooldown
           ? cachedRides.filter(r => String(r.start_date_local || "").startsWith(dateStr))
           : [];
 
-        const customRec = recommended7DayPlan[dateStr] || null;
-        const recommendation = customRec || buildDefaultRecommendedWorkoutForDay(i, dateStr, ftp);
-
-        days.push({
-          offset: i,
-          dateStr,
-          dayName,
-          shortDate,
-          scheduledEvents,
-          completedToday,
-          recommendation
-        });
+        const recommendation = buildDefaultRecommendedWorkoutForDay(i, dateStr, ftp);
+        days.push({ offset: i, dateStr, dayName, shortDate, scheduledEvents, completedToday, recommendation });
       }
       return days;
     }
@@ -3913,7 +3675,7 @@ Cooldown
       const startLabel = days[0]?.shortDate || "";
       const endLabel = days[6]?.shortDate || "";
       if (subEl && startLabel && endLabel) {
-        subEl.textContent = `${startLabel} – ${endLabel} · Intervals.icu Sync`;
+        subEl.textContent = `${startLabel} – ${endLabel} · 12-Week Plan`;
       }
 
       let scheduledCount = 0;
@@ -3981,7 +3743,7 @@ Cooldown
         const recHtml = (!hasScheduled && !hasCompleted && rec) ? `
           <div style="background:#0f172a; border:1px dashed ${rec.isRest ? "var(--border)" : "rgba(245,158,11,0.55)"}; border-radius:8px; padding:9px 10px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:3px;">
-              <span style="font-size:11px; font-weight:800; color:${rec.isRest ? "var(--muted)" : "var(--amber)"}; text-transform:uppercase;">Recommended · ${escapeHtml(rec.source || "Intervals.icu")}</span>
+              <span style="font-size:11px; font-weight:800; color:${rec.isRest ? "var(--muted)" : "var(--amber)"}; text-transform:uppercase;">${escapeHtml(rec.source || "12-Week Plan")}</span>
               ${!rec.isRest ? `<span class="sub" style="color:var(--text); font-weight:700;">${rec.durationMins}m • ~${rec.tss} TSS</span>` : ""}
             </div>
             <div style="font-weight:800; font-size:14px; color:var(--text);">${escapeHtml(rec.name)}</div>
@@ -4021,53 +3783,87 @@ Cooldown
 
       if (!cachedWorkoutLibrary.length) {
         if (statusEl && getCreds().icuKey) {
-          statusEl.textContent = "No saved workouts found in your Intervals.icu library yet — built-in Mallorca & aerobic sessions are active above.";
+          statusEl.textContent = "12-Week Periodization workouts generate clean Karoo 2-ready Ride steps automatically.";
         }
         listEl.innerHTML = "";
         return;
       }
 
       if (statusEl) {
-        statusEl.textContent = `${cachedWorkoutLibrary.length} saved workout${cachedWorkoutLibrary.length === 1 ? "" : "s"} available from Intervals.icu`;
+        statusEl.textContent = `${cachedWorkoutLibrary.length} saved workout${cachedWorkoutLibrary.length === 1 ? "" : "s"} in Intervals.icu`;
       }
 
       const tomorrowStr = isoDate(1);
-      listEl.innerHTML = cachedWorkoutLibrary.slice(0, 20).map(w => `
+      listEl.innerHTML = cachedWorkoutLibrary.slice(0, 15).map(w => `
         <div class="climb-pill" style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
           <div style="min-width:0;">
             <div style="font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(w.name)}</div>
-            <div class="sub">${escapeHtml(w.folder)} • ${escapeHtml(w.type)}${w.moving_time ? " • " + fmtDur(w.moving_time) : ""}${w.icu_training_load ? " • " + Math.round(w.icu_training_load) + " TSS" : ""}</div>
+            <div class="sub">${escapeHtml(w.folder)} • Ride${w.moving_time ? " • " + fmtDur(w.moving_time) : ""}${w.icu_training_load ? " • " + Math.round(w.icu_training_load) + " TSS" : ""}</div>
           </div>
           <button type="button" class="secondary" style="padding:5px 9px; font-size:11px; flex-shrink:0; color:var(--accent); border-color:rgba(56,189,248,0.45);" onclick="scheduleLibraryWorkoutToIcu(${Number(w.id)}, '${tomorrowStr}')">+ Tomorrow</button>
         </div>
       `).join("");
     }
 
-    async function scheduleRecommendedDayToIcu(dateStr) {
+    async function scheduleRecommendedDayToIcu(dateStr, silent = false) {
       const dayItem = get7DayPlanItems().find(d => d.dateStr === dateStr);
       const rec = dayItem?.recommendation;
-      if (!rec || rec.isRest) return;
+      if (!rec || rec.isRest || !rec.description) return false;
 
-      setStatus(`Scheduling ${rec.name}...`);
-      showError("");
-      try {
-        const payload = {
+      if (!silent) {
+        setStatus(`Pushing ${rec.name}...`);
+        showError("");
+      }
+
+      await icuFetch("/events", {
+        method: "POST",
+        body: JSON.stringify({
           category: "WORKOUT",
           start_date_local: `${dateStr}T09:00:00`,
           name: rec.name,
-          type: rec.type || "Ride",
-          description: rec.description || rec.rationale || ""
-        };
-        if (rec.workoutId) payload.workout_id = rec.workoutId;
+          type: "Ride",
+          description: rec.description
+        })
+      });
 
-        await icuFetch("/events", {
-          method: "POST",
-          body: JSON.stringify(payload)
-        });
+      if (!silent) {
         await syncAll(false);
+      }
+      return true;
+    }
+
+    async function pushWeekToIcu() {
+      const btn = document.getElementById("pushWeekIcuBtn");
+      const openDays = get7DayPlanItems().filter(d => !d.scheduledEvents.length && !d.completedToday.length && d.recommendation && !d.recommendation.isRest);
+
+      if (!openDays.length) {
+        setStatus("No open ride days to push");
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Pushing...";
+      }
+      showError("");
+
+      try {
+        let pushed = 0;
+        for (const d of openDays) {
+          setStatus(`Pushing ${d.dayName} (${d.recommendation.name})...`);
+          await scheduleRecommendedDayToIcu(d.dateStr, true);
+          pushed++;
+        }
+        await syncAll(false);
+        setStatus(`Pushed ${pushed} workout${pushed === 1 ? "" : "s"} to Intervals.icu`);
       } catch (err) {
-        showError(`Could not push workout: ${err.message}`);
+        showError(`Week push error: ${err.message}`);
         setStatus("Push error");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Push Week to ICU";
+        }
       }
     }
 
@@ -4084,7 +3880,7 @@ Cooldown
             start_date_local: `${dateStr}T09:00:00`,
             workout_id: w.id,
             name: w.name,
-            type: w.type || "Ride",
+            type: "Ride",
             description: w.description || ""
           })
         });
@@ -4125,89 +3921,9 @@ Cooldown
       if (editor) editor.style.display = "block";
       if (dateEl) dateEl.value = dateStr;
       if (nameEl) nameEl.value = rec.name;
-      if (typeEl) typeEl.value = rec.type || "Ride";
+      if (typeEl) typeEl.value = "Ride";
       if (stepsEl) stepsEl.value = rec.description || "";
       if (goalEl) goalEl.value = rec.rationale || rec.name;
-    }
-
-    async function generate7DayRecommendations() {
-      const btn = document.getElementById("aiFillWeekBtn");
-      const { geminiKey } = getCreds();
-      const days = get7DayPlanItems();
-      const openDays = days.filter(d => !d.scheduledEvents.length && !d.completedToday.length);
-
-      if (!openDays.length) {
-        setStatus("All 7 days already scheduled");
-        return;
-      }
-
-      if (!geminiKey) {
-        // Refresh rule-based + Intervals.icu library matches
-        recommended7DayPlan = {};
-        localStorage.removeItem("icu_rec_7day_plan_v1");
-        render7DayCalendar();
-        setStatus("Updated 7-day plan");
-        return;
-      }
-
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Planning...";
-      }
-      showError("");
-
-      try {
-        const ftp = getEffectiveFtp();
-        const libSummary = cachedWorkoutLibrary.length
-          ? "\nSaved Intervals.icu Workout Library (prefer matching these exact names when suitable):\n" +
-            cachedWorkoutLibrary.slice(0, 25).map(w => `- [ID:${w.id}] ${w.name} (${w.type}, ${w.moving_time ? Math.round(w.moving_time / 60) + "m" : "n/a"}, ${Math.round(w.icu_training_load || 0)} TSS)`).join("\n")
-          : "";
-
-        const openDatesList = openDays.map(d => {
-          const ph = get12WeekPhaseForDate(d.dateStr);
-          return `${d.dateStr} (${d.dayName} — Wk ${ph.weekNum}/12: ${ph.phase})`;
-        }).join(", ");
-        const prompt = `${buildAthleteSnapshot()}${libSummary}
-
-Generate tailored cycling workout recommendations strictly aligned with my 12-Week Periodization Outline for these open calendar dates: ${openDatesList}.
-Respect recovery/deload weeks (Weeks 4, 8, 12), progress from Base/Sweet Spot (Weeks 1–7) into 4-Min VO2 Max Peak (Weeks 9–11), and separate hard days with Z2/rest days.
-
-Respond ONLY with valid JSON (no markdown fences) as an array of objects:
-[{"date":"YYYY-MM-DD","workoutId":null,"source":"Intervals.icu Library or Coach Ana","isRest":false,"name":"Workout Title","type":"Ride","durationMins":60,"tss":65,"rationale":"One short sentence why","description":"Warmup\n- 10m 55% ${ftp}w\n\nMain Set\n- 40m 70% ${ftp}w\n\nCooldown\n- 10m 50% ${ftp}w"}]`;
-
-        const raw = await callGemini(prompt);
-        const cleaned = raw.replace(/```json\s*/gi, "").replace(/```/g, "").trim();
-        const arr = JSON.parse(cleaned);
-        if (Array.isArray(arr)) {
-          const nextMap = { ...recommended7DayPlan };
-          arr.forEach(item => {
-            if (item && item.date && item.name) {
-              nextMap[item.date] = {
-                source: item.source || (item.workoutId ? "Intervals.icu Library" : "Coach Ana"),
-                workoutId: item.workoutId || null,
-                isRest: Boolean(item.isRest),
-                name: String(item.name),
-                type: item.type || "Ride",
-                durationMins: Number(item.durationMins) || 0,
-                tss: Number(item.tss) || 0,
-                rationale: String(item.rationale || ""),
-                description: String(item.description || "")
-              };
-            }
-          });
-          recommended7DayPlan = nextMap;
-          localStorage.setItem("icu_rec_7day_plan_v1", JSON.stringify(recommended7DayPlan));
-          render7DayCalendar();
-          setStatus("7-day plan updated");
-        }
-      } catch (err) {
-        showError(`7-day planner note: ${err.message}`);
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Auto-Fill Gaps";
-        }
-      }
     }
 
     // ============================================================
