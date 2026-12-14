@@ -1039,7 +1039,8 @@
                 <div class="kpi-label" style="color:var(--accent);">7-Day Training Calendar</div>
                 <div id="planWeekSubtitle" style="font-size:15px; font-weight:800; color:var(--text); margin-top:2px;">Next 7 Days · Synced with Intervals.icu</div>
               </div>
-              <div style="display:flex; gap:6px; flex-shrink:0;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; flex-shrink:0;">
+                <button type="button" id="resetCoachPlanBtn" class="secondary" style="display:none; padding:6px 10px; font-size:12px; color:var(--amber); border-color:rgba(245,158,11,0.45);" onclick="clearCoachPlanOverrides()">Reset Plan</button>
                 <button type="button" id="pushWeekIcuBtn" style="padding:6px 10px; font-size:12px;" onclick="pushWeekToIcu()">Push Week to ICU</button>
                 <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="refresh7DayPlan()">Refresh</button>
               </div>
@@ -1078,7 +1079,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=374" defer></script>
+  <script src="./app.js?v=375" defer></script>
 
 </body>
 </html>

@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=374").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=375").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -22,6 +22,7 @@ if ("serviceWorker" in navigator) {
     let cachedAllUpcomingEvents = [];
     let cachedWorkoutLibrary = [];
     let recommended7DayPlan = {};
+    let coachPlanOverrides = JSON.parse(localStorage.getItem("icu_coach_plan_overrides_v1") || "{}");
     let skippedPlanDates = JSON.parse(localStorage.getItem("icu_skipped_plan_dates_v1") || "{}");
     let powerCurve = null;
     let chartMode = "load";
@@ -1308,9 +1309,14 @@ Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's
 
 Athlete question: ${q}
 
-Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific with numbers, and actionable.`;
-        const reply = await callGemini(prompt);
-        coachChatHistory.push({ role: "Ana", text: reply });
+Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific with numbers, and actionable.
+IMPORTANT: Whenever your response includes an updated daily or 7-day training schedule/plan, append a valid JSON block at the very end wrapped in \`\`\`plan_json and \`\`\` using this exact schema (dates in YYYY-MM-DD starting ${isoDate(0)}):
+\`\`\`plan_json
+[{"date":"YYYY-MM-DD","name":"Session Title","isRest":false,"durationMins":60,"tss":55,"rationale":"Short focus note","steps":[{"t":"10m","p":"55%"},{"t":"40m","p":"68%"},{"t":"10m","p":"52%"}]}]
+\`\`\``;
+        const rawReply = await callGemini(prompt);
+        const { cleanText, planEntries } = extractAndApplyCoachPlan(rawReply);
+        coachChatHistory.push({ role: "Ana", text: cleanText, appliedCount: planEntries.length });
       } catch (err) {
         coachChatHistory.push({ role: "Error", text: err.message });
       } finally {
@@ -1426,10 +1432,13 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
       thread.innerHTML = coachChatHistory.map((m, idx) => `
         <div style="background:#0f172a; border:1px solid ${m.role === "Ana" ? "var(--accent)" : "var(--border)"}; border-radius:9px; padding:10px 12px; font-size:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
-            <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
+              ${m.appliedCount > 0 ? `<span style="font-size:10px; font-weight:800; color:var(--green); background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.4); border-radius:999px; padding:1px 7px; cursor:pointer;" onclick="goToPage(4)">✓ 7-Day Plan Updated (${m.appliedCount}d)</span>` : ""}
+            </div>
             ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
           </div>
-          <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
+          <div style="white-space:pre-wrap; line-height:1.5;">${formatCoachMarkdownHtml(m.text)}</div>
         </div>
       `).join("");
     }
@@ -3639,7 +3648,172 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       }
     }
 
+    function formatCoachMarkdownHtml(text) {
+      let safe = escapeHtml(String(text || ""));
+      // Render **bold** cleanly without leaving raw asterisks
+      safe = safe.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
+      // Convert leading markdown bullets (* or -) into clean bullet dots
+      safe = safe.replace(/^(\s*)[*-]\s+/gm, "$1• ");
+      return safe;
+    }
+
+    function parseCoachPlanFromText(text) {
+      const entries = [];
+      const src = String(text || "");
+
+      // 1. Try structured ```plan_json ... ``` block first
+      const jsonMatch = src.match(/```(?:plan_json|json)\s*([\s\S]*?)```/i);
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[1].trim());
+          const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.days) ? parsed.days : []);
+          for (const item of arr) {
+            if (!item || !item.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(item.date).trim())) continue;
+            const isRest = Boolean(item.isRest) || /\b(full\s*rest|rest\s*day|off\s*the\s*bike)\b/i.test(String(item.name || ""));
+            const steps = Array.isArray(item.steps)
+              ? item.steps.filter(s => s && s.t && s.p).map(s => ({ t: String(s.t).trim(), p: String(s.p).trim() }))
+              : [];
+            entries.push({
+              date: String(item.date).trim(),
+              name: String(item.name || (isRest ? "Full Rest Day" : "Coach Ana Session")).trim(),
+              isRest,
+              durationMins: isRest ? 0 : Math.max(0, Number(item.durationMins) || 60),
+              tss: isRest ? 0 : Math.max(0, Math.round(Number(item.tss) || 45)),
+              rationale: String(item.rationale || "").trim(),
+              steps
+            });
+          }
+          if (entries.length) return entries;
+        } catch {}
+      }
+
+      // 2. Fallback: parse natural language day blocks (e.g., "* **Tue, Dec 15 — Week 1 Kickoff...**")
+      const monthMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+      const now = new Date();
+      const lines = src.split(/\r?\n/);
+      let cur = null;
+
+      const flushCur = () => {
+        if (!cur) return;
+        const combined = `${cur.name} ${cur.rationale}`.toLowerCase();
+        if (/\bfull\s*rest|rest\s*day|0\s*tss|off\s*the\s*bike/.test(combined)) {
+          cur.isRest = true;
+          cur.durationMins = 0;
+          cur.tss = 0;
+        } else if (!cur.durationMins) {
+          cur.durationMins = 60;
+        }
+        entries.push(cur);
+        cur = null;
+      };
+
+      for (const rawLine of lines) {
+        const clean = rawLine.replace(/\*/g, "").trim();
+        const hdr = clean.match(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*|^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2})/i);
+        if (hdr) {
+          flushCur();
+          const dayNum = Number(hdr[1] || hdr[4]);
+          const monKey = String(hdr[2] || hdr[3]).slice(0, 3).toLowerCase();
+          const monIdx = monthMap[monKey];
+          if (Number.isFinite(dayNum) && monIdx != null) {
+            let yr = now.getFullYear();
+            if (now.getMonth() === 11 && monIdx === 0) yr += 1;
+            const dObj = new Date(yr, monIdx, dayNum, 12, 0, 0);
+            const dateStr = formatLocalDateIso(dObj);
+            const titlePart = clean.split(/[—–-]/).slice(1).join("—").trim() || "Coach Ana Session";
+            cur = { date: dateStr, name: titlePart, isRest: false, durationMins: 0, tss: 0, rationale: "", steps: [] };
+          }
+          continue;
+        }
+        if (!cur || !clean) continue;
+        const durM = clean.match(/Duration:\s*(?:(\d+)\s*h(?:ours?)?)?\s*(?:(\d+)\s*m(?:in)?)?/i);
+        if (durM && (durM[1] || durM[2])) {
+          cur.durationMins = (Number(durM[1] || 0) * 60) + Number(durM[2] || 0);
+          continue;
+        }
+        const loadM = clean.match(/(?:Target\s*Load|TSS):\s*~?(\d+)/i);
+        if (loadM) {
+          cur.tss = Number(loadM[1]) || 0;
+          continue;
+        }
+        const workM = clean.match(/^Work:\s*(.+)$/i);
+        if (workM) {
+          cur.rationale = workM[1].trim();
+          continue;
+        }
+        const focusM = clean.match(/^Focus:\s*(.+)$/i);
+        if (focusM) {
+          cur.rationale = focusM[1].trim();
+        }
+      }
+      flushCur();
+      return entries;
+    }
+
+    function extractAndApplyCoachPlan(rawReply) {
+      const src = String(rawReply || "");
+      const planEntries = parseCoachPlanFromText(src);
+      const cleanText = src.replace(/```(?:plan_json|json)[\s\S]*?```/gi, "").trim();
+
+      if (planEntries.length) {
+        const ftp = getEffectiveFtp();
+        for (const item of planEntries) {
+          delete skippedPlanDates[item.date];
+          const defaultSteps = item.isRest
+            ? ""
+            : (item.steps && item.steps.length
+                ? formatKarooSafeSteps(item.steps, ftp)
+                : formatKarooSafeSteps([{ t: "10m", p: "55%" }, { t: `${Math.max(15, (item.durationMins || 60) - 20)}m`, p: "70%" }, { t: "10m", p: "52%" }], ftp));
+
+          coachPlanOverrides[item.date] = {
+            source: "Coach Ana · Updated Plan",
+            isRest: Boolean(item.isRest),
+            name: item.name,
+            type: "Ride",
+            durationMins: item.isRest ? 0 : (item.durationMins || 60),
+            tss: item.isRest ? 0 : (item.tss || 45),
+            rationale: item.rationale || "Updated by Coach Ana.",
+            description: defaultSteps
+          };
+
+          if (item.date === isoDate(0)) {
+            restOverrideToday = Boolean(item.isRest);
+            localStorage.setItem("icu_rest_override_date", isoDate(0));
+            localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
+          }
+        }
+        localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates));
+        localStorage.setItem("icu_coach_plan_overrides_v1", JSON.stringify(coachPlanOverrides));
+        renderFeedbackWidget();
+        renderYourZonesCard();
+        render7DayCalendar();
+        setStatus(`7-Day Plan updated (${planEntries.length} day${planEntries.length === 1 ? "" : "s"})`);
+      }
+
+      return { cleanText, planEntries };
+    }
+
+    function clearCoachPlanOverrides() {
+      coachPlanOverrides = {};
+      localStorage.removeItem("icu_coach_plan_overrides_v1");
+      render7DayCalendar();
+      setStatus("Reset to 12-week baseline plan");
+    }
+
     function buildDefaultRecommendedWorkoutForDay(dayOffset, dateStr, ftp) {
+      const p12 = get12WeekPhaseForDate(dateStr);
+      const dow = new Date(dateStr + "T12:00:00").getDay();
+      const readiness = evaluateReadinessFlags();
+
+      // Check Coach Ana's updated schedule overrides first (unless explicitly skipped/removed by user)
+      if (!(skippedPlanDates && skippedPlanDates[dateStr]) && coachPlanOverrides && coachPlanOverrides[dateStr]) {
+        const ov = coachPlanOverrides[dateStr];
+        return {
+          ...ov,
+          isCoachOverride: true,
+          description: ov.isRest ? "" : (ov.description || formatKarooSafeSteps([{ t: "10m", p: "55%" }, { t: "40m", p: "68%" }, { t: "10m", p: "52%" }], ftp))
+        };
+      }
       const p12 = get12WeekPhaseForDate(dateStr);
       const dow = new Date(dateStr + "T12:00:00").getDay();
       const readiness = evaluateReadinessFlags();
@@ -3758,6 +3932,11 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const subEl = document.getElementById("planWeekSubtitle");
       if (!listEl) return;
 
+      const resetBtn = document.getElementById("resetCoachPlanBtn");
+      if (resetBtn) {
+        const hasOverrides = Object.keys(coachPlanOverrides || {}).some(k => k >= isoDate(0));
+        resetBtn.style.display = hasOverrides ? "inline-block" : "none";
+      }
       const days = get7DayPlanItems();
       const startLabel = days[0]?.shortDate || "";
       const endLabel = days[6]?.shortDate || "";
