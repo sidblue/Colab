@@ -667,36 +667,45 @@
       <div id="pagesTrack" class="pages-track">
         <!-- PAGE 0: OVERVIEW -->
         <section id="page0" class="page-section active">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">Form (TSB)</div>
-              <div id="tsbVal" class="kpi-val">--</div>
-              <div id="tsbTag" class="sub">--</div>
+          <div class="card" style="padding:11px 12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div class="kpi-label">Readiness &amp; Fitness</div>
+              <span class="sub" style="font-size:11px;">Intervals.icu Telemetry</span>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">42d eFTP</div>
-              <div id="ftpKpiVal" class="kpi-val" style="color:var(--accent);">--</div>
-              <div id="ftpWkgTag" class="sub">-- W/kg</div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; margin-bottom:8px;">
+              <div style="padding:8px 9px; border-right:1px solid rgba(51,65,85,0.55);">
+                <div class="sub" style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em;">Form (TSB)</div>
+                <div id="tsbVal" style="font-size:19px; font-weight:800; line-height:1.15; margin:2px 0;">--</div>
+                <div id="tsbTag" class="sub" style="font-size:11px;">--</div>
+              </div>
+              <div style="padding:8px 9px; border-right:1px solid rgba(51,65,85,0.55);">
+                <div class="sub" style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em;">42d eFTP</div>
+                <div id="ftpKpiVal" style="font-size:19px; font-weight:800; line-height:1.15; margin:2px 0; color:var(--accent);">--</div>
+                <div id="ftpWkgTag" class="sub" style="font-size:11px;">-- W/kg</div>
+              </div>
+              <div style="padding:8px 9px;">
+                <div class="sub" style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em;">Weight</div>
+                <div id="weightVal" style="font-size:19px; font-weight:800; line-height:1.15; margin:2px 0; color:var(--amber);">--</div>
+                <div id="weightTag" class="sub" style="font-size:11px;">Target 78.0 kg</div>
+              </div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Weight</div>
-              <div id="weightVal" class="kpi-val" style="color:var(--amber);">--</div>
-              <div id="weightTag" class="sub">Target 78.0 kg</div>
-            </div>
-          </div>
-
-          <div class="kpi-grid-2">
-            <div class="kpi-card">
-              <div class="kpi-label">Sleep</div>
-              <div id="sleepVal" class="kpi-val" style="color:#60a5fa;">--</div>
-              <div id="sleepTag" class="sub">last night</div>
-              <canvas id="spSleep" class="spark"></canvas>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">HRV</div>
-              <div id="hrvVal" class="kpi-val" style="color:var(--green);">--</div>
-              <div id="hrvTag" class="sub">ms</div>
-              <canvas id="spHrv" class="spark"></canvas>
+            <div style="display:grid; grid-template-columns:repeat(2,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
+              <div style="padding:8px 10px; border-right:1px solid rgba(51,65,85,0.55);">
+                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:6px;">
+                  <div class="sub" style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em;">Sleep</div>
+                  <div id="sleepTag" class="sub" style="font-size:10.5px;">last night</div>
+                </div>
+                <div id="sleepVal" style="font-size:18px; font-weight:800; color:#60a5fa; line-height:1.15; margin:2px 0 4px;">--</div>
+                <canvas id="spSleep" class="spark" style="height:24px;"></canvas>
+              </div>
+              <div style="padding:8px 10px;">
+                <div style="display:flex; justify-content:space-between; align-items:baseline; gap:6px;">
+                  <div class="sub" style="font-size:10.5px; text-transform:uppercase; letter-spacing:0.04em;">HRV</div>
+                  <div id="hrvTag" class="sub" style="font-size:10.5px;">ms</div>
+                </div>
+                <div id="hrvVal" style="font-size:18px; font-weight:800; color:var(--green); line-height:1.15; margin:2px 0 4px;">--</div>
+                <canvas id="spHrv" class="spark" style="height:24px;"></canvas>
+              </div>
             </div>
           </div>
 
@@ -1129,7 +1138,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=379" defer></script>
+  <script src="./app.js?v=380" defer></script>
 
 </body>
 </html>

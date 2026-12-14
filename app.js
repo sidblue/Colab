@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=379").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=380").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -692,34 +692,37 @@ if ("serviceWorker" in navigator) {
       const lastRide = cachedRides[0];
 
       host.innerHTML = `
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="card" style="padding:11px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
             <div class="kpi-label">Mallorca Climbing Target</div>
             <span class="sub" style="color:var(--accent); font-weight:700;">5.0 W/kg 4-Min Goal</span>
           </div>
-          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-              <div class="sub">4m @ ${wt.toFixed(1)}kg</div>
-              <div style="font-size:15px; font-weight:800; color:var(--green);">${target4mW} W</div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; text-align:center;">
+            <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
+              <div class="sub" style="font-size:11px;">4m @ ${wt.toFixed(1)}kg</div>
+              <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${target4mW} W</div>
             </div>
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-              <div class="sub">4m @ 78.0kg</div>
-              <div style="font-size:15px; font-weight:800; color:var(--accent);">390 W</div>
+            <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
+              <div class="sub" style="font-size:11px;">4m @ 78.0kg</div>
+              <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">390 W</div>
             </div>
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px;">
-              <div class="sub">VO2 Zone</div>
-              <div style="font-size:15px; font-weight:800;">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W</div>
+            <div style="padding:8px 6px;">
+              <div class="sub" style="font-size:11px;">VO2 Zone</div>
+              <div style="font-size:15px; font-weight:800; margin-top:2px;">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W</div>
             </div>
           </div>
         </div>
 
         ${lastRide ? `
-          <div class="card" style="cursor:pointer;" onclick="goToPage(3)">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <div class="card" style="padding:11px 12px; cursor:pointer;" onclick="goToPage(3)">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
               <div class="kpi-label">Latest Ride</div>
               <span class="sub">${escapeHtml((lastRide.start_date_local || "").slice(0, 10))}</span>
             </div>
-            <div style="font-size:15px; font-weight:800; margin-bottom:4px;">${escapeHtml(lastRide.name || "Ride")}</div>
+            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:3px;">
+              <div style="font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(lastRide.name || "Ride")}</div>
+              <span class="sub" style="color:var(--accent); font-weight:700; flex-shrink:0;">Debrief ›</span>
+            </div>
             <div class="sub" style="color:var(--text);">
               ${fmtDur(lastRide.moving_time)} • ${Math.round((lastRide.distance || 0) / 1000)} km •
               ${Math.round(lastRide.total_elevation_gain || 0)} m •
@@ -851,21 +854,22 @@ if ("serviceWorker" in navigator) {
         const cur = data.current || {};
         const daily = data.daily || {};
 
-        const daysHtml = (daily.time || []).map((d, i) => `
-          <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px; text-align:center;">
-            <div class="sub">${d.slice(5)}</div>
-            <div style="font-size:14px; font-weight:800;">${Math.round(daily.temperature_2m_max?.[i] ?? 0)}°C</div>
-            <div class="sub">Rain ${daily.precipitation_probability_max?.[i] ?? 0}% • ${Math.round(daily.wind_speed_10m_max?.[i] ?? 0)} km/h</div>
+        const daysArr = daily.time || [];
+        const daysHtml = daysArr.map((d, i) => `
+          <div style="padding:8px 6px; text-align:center; ${i < daysArr.length - 1 ? "border-right:1px solid rgba(51,65,85,0.55);" : ""}">
+            <div class="sub" style="font-size:11px;">${d.slice(5)}</div>
+            <div style="font-size:14px; font-weight:800; margin:2px 0;">${Math.round(daily.temperature_2m_max?.[i] ?? 0)}°C</div>
+            <div class="sub" style="font-size:10.5px;">Rain ${daily.precipitation_probability_max?.[i] ?? 0}% • ${Math.round(daily.wind_speed_10m_max?.[i] ?? 0)} km/h</div>
           </div>
         `).join("");
 
         host.innerHTML = `
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div class="card" style="padding:11px 12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
               <div class="kpi-label">Bristol Ride Weather</div>
               <span class="sub" style="color:var(--text); font-weight:600;">Now ${Math.round(cur.temperature_2m ?? 0)}°C • Wind ${Math.round(cur.wind_speed_10m ?? 0)} km/h</span>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
               ${daysHtml}
             </div>
           </div>
