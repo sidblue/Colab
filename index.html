@@ -20,7 +20,7 @@
       --green: #22c55e;
       --red: #ef4444;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--bg);
@@ -333,6 +333,7 @@
   </div>
 
   <script src="./app.js"></script>
+  <script src="./pdc.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

@@ -1,9 +1,8 @@
 /**
- * app.js — Coach Ana PWA Logic
- * Includes:
- *  1. Automatic daily reset of 1–10 Readiness Feel & Rest Day Override at local midnight / tab focus
- *  2. Full Rest Day (0m · 0 TSS) alignment between Coach Ana and 7-Day Plan
- *  3. Unified "Remove" button on any workout card (both Open Slot and On Calendar)
+ * app.js — Coach Ana PWA Logic (Targeted Patch)
+ * 1. Automatic daily reset of 1-10 Readiness Feel & Rest Day Override at local midnight / tab focus
+ * 2. Full Rest Day (0m · 0 TSS) alignment between Coach Ana and 7-Day Plan
+ * 3. Unified "Remove" button on any workout card (both Open Slot and On Calendar)
  */
 
 const READINESS_STORAGE_KEY = 'coach_ana_readiness_daily_v2';
@@ -44,10 +43,6 @@ function formatDayHeading(date, todayKey) {
   return `${weekday} ${short}`;
 }
 
-/**
- * Loads today's readiness state. Automatically clears score & restOverride
- * whenever the local calendar date changes so yesterday's score never persists.
- */
 function loadDailyReadiness() {
   const todayKey = getLocalDateKey();
   try {
@@ -94,9 +89,6 @@ function saveDailyReadiness(patch) {
   return next;
 }
 
-/**
- * Default 7-day rolling schedule anchored to today's local date.
- */
 function buildDefaultWeekDays() {
   const now = new Date();
   const todayKey = getLocalDateKey(now);
@@ -215,12 +207,6 @@ function saveWeekDays(days) {
   );
 }
 
-/**
- * Resolves each day's effective card:
- * - Never triggers a low-readiness guard when today's readiness is unlogged (null).
- * - When today's readiness <= 4 OR Rest day override is checked OR workout was removed,
- *   renders a true Full Rest Day (0m · 0 TSS) so Coach and 7-Day Plan match 100%.
- */
 function resolvePlanDays(days, readiness, telemetry = { tsb: -4, yesterdayLoad: 213 }) {
   const todayKey = getLocalDateKey();
 
@@ -315,7 +301,6 @@ function buildCoachBriefingHtml(readiness, todayResolvedDay, telemetry = { tsb: 
   `;
 }
 
-// App State
 let state = {
   readiness: loadDailyReadiness(),
   days: loadWeekDays(),
@@ -324,51 +309,60 @@ let state = {
 
 function renderAll() {
   const todayKey = getLocalDateKey();
-  document.getElementById('plan-updated-label').textContent = `12-week plan updated (${todayKey})`;
+  const updatedEl = document.getElementById('plan-updated-label');
+  if (updatedEl) updatedEl.textContent = `12-week plan updated (${todayKey})`;
 
-  // 1. Readiness UI
   const statusEl = document.getElementById('readiness-status-label');
-  if (state.readiness.score === null) {
-    statusEl.textContent = state.readiness.yesterdayScore
-      ? `Not set today (yesterday: ${state.readiness.yesterdayScore}/10)`
-      : 'Not set today';
-  } else {
-    statusEl.textContent = `${state.readiness.score} – ${READINESS_LABELS[state.readiness.score] || ''}`;
+  if (statusEl) {
+    if (state.readiness.score === null) {
+      statusEl.textContent = state.readiness.yesterdayScore
+        ? `Not set today (yesterday: ${state.readiness.yesterdayScore}/10)`
+        : 'Not set today';
+    } else {
+      statusEl.textContent = `${state.readiness.score} – ${READINESS_LABELS[state.readiness.score] || ''}`;
+    }
   }
 
   const gridEl = document.getElementById('readiness-buttons');
-  gridEl.innerHTML = '';
-  for (let i = 1; i <= 10; i++) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = String(i);
-    if (state.readiness.score === i) btn.classList.add('selected');
-    btn.addEventListener('click', () => {
-      state.readiness = saveDailyReadiness({ score: i });
-      renderAll();
-    });
-    gridEl.appendChild(btn);
+  if (gridEl) {
+    gridEl.innerHTML = '';
+    for (let i = 1; i <= 10; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = String(i);
+      if (state.readiness.score === i) btn.classList.add('selected');
+      btn.addEventListener('click', () => {
+        state.readiness = saveDailyReadiness({ score: i });
+        renderAll();
+      });
+      gridEl.appendChild(btn);
+    }
   }
 
   const overrideCheckbox = document.getElementById('rest-override-checkbox');
-  overrideCheckbox.checked = Boolean(state.readiness.restOverride);
+  if (overrideCheckbox) {
+    overrideCheckbox.checked = Boolean(state.readiness.restOverride);
+  }
 
-  // 2. Resolve 7-Day Plan
   const resolvedDays = resolvePlanDays(state.days, state.readiness, state.telemetry);
   const todayResolved = resolvedDays.find((d) => d.dateKey === todayKey) || resolvedDays[0];
 
-  // 3. Coach Briefing
-  document.getElementById('coach-briefing-text').innerHTML = buildCoachBriefingHtml(
-    state.readiness,
-    todayResolved,
-    state.telemetry
-  );
+  const briefingEl = document.getElementById('coach-briefing-text');
+  if (briefingEl) {
+    briefingEl.innerHTML = buildCoachBriefingHtml(
+      state.readiness,
+      todayResolved,
+      state.telemetry
+    );
+  }
 
-  // 4. 7-Day Plan Header & Summary
   const firstLabel = formatShortDate(new Date());
   const lastDate = new Date();
   lastDate.setDate(lastDate.getDate() + 6);
-  document.getElementById('week-range-title').textContent = `${firstLabel} – ${formatShortDate(lastDate)} · 12-Week Plan`;
+  const weekTitleEl = document.getElementById('week-range-title');
+  if (weekTitleEl) {
+    weekTitleEl.textContent = `${firstLabel} – ${formatShortDate(lastDate)} · 12-Week Plan`;
+  }
 
   let scheduledEvents = 0;
   let totalMinutes = 0;
@@ -383,12 +377,15 @@ function renderAll() {
     }
   });
 
-  document.getElementById('stat-events').textContent = `${scheduledEvents} events`;
-  document.getElementById('stat-hours').textContent = `${(totalMinutes / 60).toFixed(1)} hrs`;
-  document.getElementById('stat-tss').textContent = `${totalTss} TSS`;
+  const statEventsEl = document.getElementById('stat-events');
+  const statHoursEl = document.getElementById('stat-hours');
+  const statTssEl = document.getElementById('stat-tss');
+  if (statEventsEl) statEventsEl.textContent = `${scheduledEvents} events`;
+  if (statHoursEl) statHoursEl.textContent = `${(totalMinutes / 60).toFixed(1)} hrs`;
+  if (statTssEl) statTssEl.textContent = `${totalTss} TSS`;
 
-  // 5. Render 7-Day Plan Cards
   const cardsContainer = document.getElementById('seven-day-cards');
+  if (!cardsContainer) return;
   cardsContainer.innerHTML = '';
 
   resolvedDays.forEach((day, idx) => {
@@ -428,7 +425,6 @@ function renderAll() {
     cardsContainer.appendChild(wrapper);
   });
 
-  // Bind Remove buttons (works on both Open Slot & On Calendar workouts)
   cardsContainer.querySelectorAll('[data-remove-idx]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       const idx = Number(e.currentTarget.getAttribute('data-remove-idx'));
@@ -439,7 +435,6 @@ function renderAll() {
     });
   });
 
-  // Bind Push to Intervals.icu buttons
   cardsContainer.querySelectorAll('[data-push-idx]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       const idx = Number(e.currentTarget.getAttribute('data-push-idx'));
@@ -452,7 +447,6 @@ function renderAll() {
   });
 }
 
-// Event Listeners & Midnight Rollover Watcher
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.nav-tabs button').forEach((tabBtn) => {
     tabBtn.addEventListener('click', () => {
@@ -466,10 +460,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  document.getElementById('rest-override-checkbox').addEventListener('change', (e) => {
-    state.readiness = saveDailyReadiness({ restOverride: e.target.checked });
-    renderAll();
-  });
+  const overrideEl = document.getElementById('rest-override-checkbox');
+  if (overrideEl) {
+    overrideEl.addEventListener('change', (e) => {
+      state.readiness = saveDailyReadiness({ restOverride: e.target.checked });
+      renderAll();
+    });
+  }
 
   const handleRolloverAndRefresh = () => {
     state.readiness = loadDailyReadiness();
@@ -477,31 +474,39 @@ document.addEventListener('DOMContentLoaded', () => {
     renderAll();
   };
 
-  document.getElementById('btn-sync').addEventListener('click', handleRolloverAndRefresh);
-  document.getElementById('btn-refresh-coach').addEventListener('click', handleRolloverAndRefresh);
-  document.getElementById('btn-refresh-plan').addEventListener('click', handleRolloverAndRefresh);
-
-  document.getElementById('btn-push-week').addEventListener('click', () => {
-    state.days = state.days.map((d) => {
-      if (d.workout && d.workout.status === 'Open Slot') {
-        d.workout.status = 'On Calendar';
-      }
-      return d;
-    });
-    saveWeekDays(state.days);
-    renderAll();
+  ['btn-sync', 'btn-refresh-coach', 'btn-refresh-plan'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', handleRolloverAndRefresh);
   });
 
-  document.getElementById('btn-ask-ana').addEventListener('click', () => {
-    const input = document.getElementById('ask-ana-input');
-    const q = input.value.trim().toLowerCase();
-    if (!q) return;
-    if (q.includes('rest')) {
-      state.readiness = saveDailyReadiness({ restOverride: true });
+  const pushWeekEl = document.getElementById('btn-push-week');
+  if (pushWeekEl) {
+    pushWeekEl.addEventListener('click', () => {
+      state.days = state.days.map((d) => {
+        if (d.workout && d.workout.status === 'Open Slot') {
+          d.workout.status = 'On Calendar';
+        }
+        return d;
+      });
+      saveWeekDays(state.days);
       renderAll();
-    }
-    input.value = '';
-  });
+    });
+  }
+
+  const askBtn = document.getElementById('btn-ask-ana');
+  if (askBtn) {
+    askBtn.addEventListener('click', () => {
+      const input = document.getElementById('ask-ana-input');
+      if (!input) return;
+      const q = input.value.trim().toLowerCase();
+      if (!q) return;
+      if (q.includes('rest')) {
+        state.readiness = saveDailyReadiness({ restOverride: true });
+        renderAll();
+      }
+      input.value = '';
+    });
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

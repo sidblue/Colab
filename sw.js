@@ -1,14 +1,13 @@
-/**
- * sw.js — Service Worker for Coach Ana PWA
- * Bump CACHE_NAME whenever index.html or app.js is updated in Colab/GitHub.
- */
-
-const CACHE_NAME = 'coach-ana-pwa-v2026-12-14';
+const CACHE_NAME = 'coach-ana-pwa-v2026-12-14-patched';
 const ASSETS = [
   './',
   './index.html',
   './app.js',
+  './pdc.js',
+  './colab-theme.css',
   './manifest.json',
+  './icon.jpg',
+  './ana-avatar.gif',
 ];
 
 self.addEventListener('install', (event) => {
