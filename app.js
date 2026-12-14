@@ -1630,7 +1630,7 @@ Cooldown
       if (winTitle) winTitle.textContent = `${debriefWindowDays}-Day Block Volume`;
 
       const badge = document.getElementById("ridesSummaryBadge");
-      if (badge) badge.textContent = `${blockRides.length} ride${blockRides.length === 1 ? "" : "s"}`;
+      if (badge) badge.textContent = `(${blockRides.length} ride${blockRides.length === 1 ? "" : "s"})`;
 
       const totalSecs = blockRides.reduce((s, r) => s + (r.moving_time || 0), 0);
       const totalDist = blockRides.reduce((s, r) => s + (r.distance || 0), 0) / 1000;
@@ -1707,35 +1707,29 @@ Cooldown
 
         if (metricsEl) {
           metricsEl.innerHTML = `
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
-              <div class="sub">Moving Time</div>
-              <div style="font-size:15px; font-weight:800; color:var(--text);">${durStr}</div>
-              <div class="sub">${avgSpdKmh > 0 ? avgSpdKmh.toFixed(1) + " km/h" : "--"}</div>
+            <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); border-bottom:1px solid rgba(51,65,85,0.55); text-align:left;">
+              <div style="font-size:15px; font-weight:800; color:var(--text); line-height:1.2;">${durStr}</div>
+              <div class="sub" style="font-size:11px; margin-top:2px;">Time${avgSpdKmh > 0 ? " • " + avgSpdKmh.toFixed(1) + " km/h" : ""}</div>
             </div>
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
-              <div class="sub">Distance</div>
-              <div style="font-size:15px; font-weight:800; color:var(--text);">${distKm.toFixed(1)} km</div>
-              <div class="sub">${kjWork != null ? kjWork + " kJ" : "--"}</div>
+            <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); border-bottom:1px solid rgba(51,65,85,0.55); text-align:left;">
+              <div style="font-size:15px; font-weight:800; color:var(--text); line-height:1.2;">${distKm.toFixed(1)} km</div>
+              <div class="sub" style="font-size:11px; margin-top:2px;">Dist${kjWork != null ? " • " + kjWork + " kJ" : ""}</div>
             </div>
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
-              <div class="sub">Climbing</div>
-              <div style="font-size:15px; font-weight:800; color:var(--green);">${elevM} m</div>
-              <div class="sub">${distKm > 0.5 ? Math.round(elevM / distKm) + " m/km" : "--"}</div>
+            <div style="padding:8px 8px; border-bottom:1px solid rgba(51,65,85,0.55); text-align:left;">
+              <div style="font-size:15px; font-weight:800; color:var(--green); line-height:1.2;">${elevM} m</div>
+              <div class="sub" style="font-size:11px; margin-top:2px;">Climb${distKm > 0.5 ? " • " + Math.round(elevM / distKm) + " m/km" : ""}</div>
             </div>
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
-              <div class="sub">Norm / Avg Power</div>
-              <div style="font-size:15px; font-weight:800; color:var(--accent);">${npW > 0 ? npW + " W" : "--"}</div>
-              <div class="sub">${avgW > 0 ? "Avg " + avgW + "W" : "--"}${maxW > 0 ? " • Pk " + maxW + "W" : ""}</div>
+            <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); text-align:left;">
+              <div style="font-size:15px; font-weight:800; color:var(--accent); line-height:1.2;">${npW > 0 ? npW + " W" : "--"}</div>
+              <div class="sub" style="font-size:11px; margin-top:2px;">NP${avgW > 0 ? " • Avg " + avgW + "W" : ""}</div>
             </div>
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
-              <div class="sub">Specific Power</div>
-              <div style="font-size:15px; font-weight:800; color:var(--text);">${wkg} W/kg</div>
-              <div class="sub">${ifVal != null ? "IF " + ifVal.toFixed(2) : "IF --"}${viVal != null ? " • VI " + viVal.toFixed(2) : ""}</div>
+            <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); text-align:left;">
+              <div style="font-size:15px; font-weight:800; color:var(--text); line-height:1.2;">${wkg} W/kg</div>
+              <div class="sub" style="font-size:11px; margin-top:2px;">${ifVal != null ? "IF " + ifVal.toFixed(2) : "IF --"}${viVal != null ? " • VI " + viVal.toFixed(2) : ""}</div>
             </div>
-            <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 6px;">
-              <div class="sub">Load &amp; HR</div>
-              <div style="font-size:15px; font-weight:800; color:var(--amber);">${load} TSS</div>
-              <div class="sub">${avgHr > 0 ? avgHr + " bpm" : "--"}${maxHr > 0 ? " (max " + maxHr + ")" : ""}</div>
+            <div style="padding:8px 8px; text-align:left;">
+              <div style="font-size:15px; font-weight:800; color:var(--amber); line-height:1.2;">${load} TSS</div>
+              <div class="sub" style="font-size:11px; margin-top:2px;">Load${avgHr > 0 ? " • " + avgHr + " bpm" : ""}</div>
             </div>
           `;
         }
@@ -1780,24 +1774,28 @@ Cooldown
       list.innerHTML = cachedRides.slice(0, 14).map(r => {
         const isSelected = String(r.id) === activeIdStr;
         const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
+        const rowNp = Math.round(r.icu_weighted_avg_watts || r.average_watts || 0);
+        const rowTss = Math.round(r.icu_training_load || 0);
         return `
-          <div class="ride-row" style="${isSelected ? "background:rgba(56,189,248,0.09); margin:0 -8px; padding:10px 8px; border-radius:8px; border-bottom-color:transparent;" : ""}" onclick="selectDebriefRide('${escapeHtml(String(r.id))}')">
-            <div style="min-width:0;">
-              <div style="font-weight:700; color:${isSelected ? "var(--accent)" : "var(--text)"};">
-                ${isSelected ? "▶ " : ""}${escapeHtml(r.name || "Ride")}
+          <div class="ride-row" style="padding:8px 0; ${isSelected ? "background:rgba(56,189,248,0.09); margin:0 -8px; padding:8px 8px; border-radius:8px; border-bottom-color:transparent;" : ""}" onclick="selectDebriefRide('${escapeHtml(String(r.id))}')">
+            <div style="min-width:0; flex:1;">
+              <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
+                <div style="font-weight:700; font-size:13.5px; color:${isSelected ? "var(--accent)" : "var(--text)"}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${isSelected ? "▶ " : ""}${escapeHtml(r.name || "Ride")}
+                </div>
+                <div style="font-size:12.5px; font-weight:800; color:var(--accent); flex-shrink:0;">
+                  ${rowNp > 0 ? rowNp + "W" : "--"} <span style="color:var(--muted); font-weight:600;">•</span> <span style="color:var(--amber);">${rowTss} TSS</span>
+                </div>
               </div>
-              <div class="sub">
-                ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} •
-                ${((r.distance || 0) / 1000).toFixed(1)} km • ${Math.round(r.total_elevation_gain || 0)} m
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:2px;">
+                <div class="sub" style="font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} • ${((r.distance || 0) / 1000).toFixed(1)} km • ${Math.round(r.total_elevation_gain || 0)} m
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex-shrink:0;">
+                  ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="font-size:11px; color:var(--amber); font-weight:700; text-decoration:none;">Strava ↗</a>` : ""}
+                  <a href="#" onclick="event.preventDefault(); event.stopPropagation(); analyzeRideClimb('${escapeHtml(String(r.id))}')" class="sub" style="font-size:11px; color:var(--green); font-weight:700; text-decoration:none;">Climb →</a>
+                </div>
               </div>
-              <div style="display:flex; gap:10px; align-items:center; margin-top:2px;">
-                ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="color:var(--amber); font-weight:600;">Strava ↗</a>` : ""}
-                <a href="#" onclick="event.preventDefault(); event.stopPropagation(); analyzeRideClimb('${escapeHtml(String(r.id))}')" class="sub" style="color:var(--green); font-weight:600;">Climb Sim →</a>
-              </div>
-            </div>
-            <div style="text-align:right; flex-shrink:0;">
-              <div style="font-weight:800; color:var(--accent);">${Math.round(r.icu_weighted_avg_watts || r.average_watts || 0)}W</div>
-              <div class="sub">Load ${Math.round(r.icu_training_load || 0)}</div>
             </div>
           </div>
         `;
@@ -1822,7 +1820,7 @@ Cooldown
       const total = vals.reduce((a, b) => a + b, 0) || 1;
 
       if (summary) {
-        summary.textContent = vals.slice(0, 5).map((v, i) => `${labels[i]} ${Math.round((v / total) * 100)}%`).join(" • ");
+        summary.textContent = vals.slice(0, 4).map((v, i) => `${labels[i]} ${Math.round((v / total) * 100)}%`).join(" · ");
       }
 
       const dpr = window.devicePixelRatio || 1;
