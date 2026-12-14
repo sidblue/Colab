@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=386").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=392").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -263,7 +263,8 @@ if ("serviceWorker" in navigator) {
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function getEffectiveFtp() {
@@ -897,7 +898,8 @@ if ("serviceWorker" in navigator) {
 
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(260, rect.width || 340);
+      const parentW = canvas.parentElement?.getBoundingClientRect().width || 0;
+      const w = Math.max(260, rect.width || parentW || 340);
       const h = 220;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -1016,7 +1018,8 @@ if ("serviceWorker" in navigator) {
 
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(260, rect.width || 340);
+      const parentW = canvas.parentElement?.getBoundingClientRect().width || 0;
+      const w = Math.max(260, rect.width || parentW || 340);
       const h = 170;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -2176,7 +2179,8 @@ Cooldown
 
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(260, rect.width || 340);
+      const parentW = canvas.parentElement?.getBoundingClientRect().width || 0;
+      const w = Math.max(260, rect.width || parentW || 340);
       const h = 145;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -2442,7 +2446,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
 
       const distM = distKm * 1000;
       const slope = gradePct / 100;
-      const activePreset = Object.values(CLIMB_PRESETS).find(p => Math.abs(p.distKm - distKm) < 0.01 && Math.abs(p.gradePct - gradePct) < 0.05 && p.elevGainM);
+      const activePreset = Object.values(CLIMB_PRESETS).find(p => Math.abs(p.distKm - distKm) < 0.001 && Math.abs(p.gradePct - gradePct) < 0.005 && p.elevGainM);
       const elevGain = activePreset ? activePreset.elevGainM : Math.round(distM * slope);
       const angle = Math.atan(slope);
       const fGrav = totalMass * 9.80665 * Math.sin(angle);
@@ -3189,7 +3193,8 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
 
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(240, rect.width || 320);
+      const parentW = canvas.parentElement?.getBoundingClientRect().width || 0;
+      const w = Math.max(240, rect.width || parentW || 320);
       const h = 120;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
@@ -3749,7 +3754,8 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const data = cachedStravaArchive.yearly;
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(240, rect.width || 320);
+      const parentW = canvas.parentElement?.getBoundingClientRect().width || 0;
+      const w = Math.max(240, rect.width || parentW || 320);
       const h = 140;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
