@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=400").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=401").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -618,6 +618,7 @@ if ("serviceWorker" in navigator) {
         if (syncBtn) syncBtn.disabled = false;
       }
     }
+    window.syncAll = syncAll;
 
     function hydrateCachedData() {
       try {
@@ -4726,14 +4727,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         if (nameEl) nameEl.value = ev.name || "Scheduled Workout";
         if (typeEl) typeEl.value = ev.type || "Ride";
         if (goalEl) goalEl.value = ev.name || "";
-        if (stepsEl) stepsEl.value = String(ev.description || "").trim() || "Warmup
-- 15m 55%
-
-Main Set
-- 30m 68%
-
-Cooldown
-- 10m 50%";
+        if (stepsEl) stepsEl.value = String(ev.description || "").trim() || "Warmup\n- 15m 55%\n\nMain Set\n- 30m 68%\n\nCooldown\n- 10m 50%";
       }
     }
 

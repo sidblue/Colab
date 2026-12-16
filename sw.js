@@ -1,9 +1,9 @@
-const CACHE_NAME = "coach-ana-v400";
+const CACHE_NAME = "coach-ana-v401";
 const ASSETS = [
   "./",
   "./index.html",
   "./app.js",
-  "./app.js?v=400",
+  "./app.js?v=401",
   "./manifest.json",
   "./icon.jpg",
   "./colab-logo.png",
@@ -32,11 +32,9 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const isImmutableAsset =
-    url.searchParams.has("v") ||
-    /\.(png|jpg|jpeg|gif|webp|svg|woff2?)$/i.test(url.pathname);
+  const isStaticMedia = /\.(png|jpg|jpeg|gif|webp|svg|woff2?)$/i.test(url.pathname);
 
-  if (isImmutableAsset) {
+  if (isStaticMedia) {
     event.respondWith(
       caches.match(event.request).then(cached => {
         if (cached) return cached;
