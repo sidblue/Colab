@@ -1,9 +1,14 @@
-const CACHE_NAME = "coach-ana-v411";
+const CACHE_NAME = "coach-ana-v402";
 const ASSETS = [
   "./",
   "./index.html",
   "./app.js",
-  "./sw.js"
+  "./app.js?v=402",
+  "./manifest.json",
+  "./icon.jpg",
+  "./colab-logo.png",
+  "./ana-avatar.gif",
+  "./ana-avatar.gif?v=2"
 ];
 
 self.addEventListener("install", event => {
@@ -27,23 +32,33 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      if (cached) {
-        fetch(event.request).then(res => {
+  const isStaticMedia = /\.(png|jpg|jpeg|gif|webp|svg|woff2?)$/i.test(url.pathname);
+
+  if (isStaticMedia) {
+    event.respondWith(
+      caches.match(event.request).then(cached => {
+        if (cached) return cached;
+        return fetch(event.request).then(res => {
           if (res && res.ok) {
-            caches.open(CACHE_NAME).then(c => c.put(event.request, res.clone())).catch(() => {});
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
           }
-        }).catch(() => {});
-        return cached;
-      }
-      return fetch(event.request).then(res => {
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request)
+      .then(res => {
         if (res && res.ok) {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)).catch(() => {});
         }
         return res;
-      });
-    })
+      })
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });
