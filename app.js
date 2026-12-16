@@ -4,7 +4,7 @@
   function safeRegisterSw() {
     try {
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js?v=406").then(function (reg) {
+        navigator.serviceWorker.register("./sw.js?v=407").then(function (reg) {
           if (reg && typeof reg.update === "function") reg.update();
         }).catch(function () {});
       }
@@ -116,34 +116,82 @@
         splash.classList.add("hidden");
         splash.style.display = "none";
       }
-      var root = document.getElementById("app") || document.getElementById("pagesTrack") || document.body;
-      if (root && root.children.length === 0) {
-        var fallback = document.createElement("div");
-        fallback.id = "coachSafeFallback";
-        fallback.style.cssText = "padding:20px;font-family:system-ui,sans-serif;color:#111827;background:#ffffff;";
-        fallback.innerHTML =
-          "<h2 style='margin:0 0 8px;'>Coach Ana</h2>" +
-          "<p style='margin:0 0 12px;color:#4b5563;'>App shell loaded in safe mode. Check that <code>index.html</code> includes its page containers (<code>#pagesTrack</code>, <code>#page0</code>–<code>#page4</code>) or sync your data below.</p>" +
-          "<button id='safeSyncBtn' type='button' style='padding:10px 16px;border-radius:8px;border:0;background:#111827;color:#fff;cursor:pointer;'>Sync Intervals.icu</button>" +
-          "<div id='statusText' style='margin-top:10px;font-size:13px;color:#374151;'>Ready</div>" +
-          "<div id='errorBox' style='margin-top:8px;font-size:13px;color:#b91c1c;display:none;'></div>";
-        root.appendChild(fallback);
-        var btn = document.getElementById("safeSyncBtn");
-        if (btn) btn.addEventListener("click", function () { syncAll(false); });
+    } catch (_) {}
+  }
+
+  function clearErrorBanner() {
+    try {
+      var errBox = document.getElementById("errorBox");
+      if (errBox) {
+        errBox.textContent = "";
+        errBox.style.display = "none";
       }
     } catch (_) {}
   }
 
   window.addEventListener("error", function (event) {
     try {
+      var msg = (event && event.message) ? String(event.message) : "";
+      if (!msg) return;
       var errBox = document.getElementById("errorBox");
-      if (errBox && event && event.message) {
-        errBox.textContent = "Script notice: " + event.message;
+      if (errBox) {
+        errBox.textContent = "Error: " + msg;
         errBox.style.display = "block";
       }
       ensureVisibleContent();
     } catch (_) {}
   });
+
+  // ============================================================
+  // COACH TABS & UI HANDLERS (PREVENTS ReferenceError ON INLINE HANDLERS)
+  // ============================================================
+  function normalizeCoachTab(tabName) {
+    var t = String(tabName || "brief").toLowerCase().trim();
+    if (t === "coach" || t === "brief" || t === "daily" || t === "chat") return "brief";
+    if (t === "workout" || t === "workouts" || t === "builder") return "workout";
+    if (t === "climb" || t === "climbsim" || t === "climb sim" || t === "sim") return "climb";
+    return t;
+  }
+
+  function switchCoachTab(tabName) {
+    var normalized = normalizeCoachTab(tabName);
+    activeCoachTab = normalized;
+
+    var tabMap = {
+      brief: ["coachTabBrief", "coachPanelBrief", "briefPanel", "coachBriefSection"],
+      workout: ["coachTabWorkout", "coachPanelWorkout", "workoutPanel", "coachWorkoutSection"],
+      climb: ["coachTabClimb", "coachPanelClimb", "climbPanel", "coachClimbSection"]
+    };
+
+    var buttons = document.querySelectorAll("[data-coach-tab], .coach-tab, .sub-tab");
+    buttons.forEach(function (btn) {
+      var btnTab = normalizeCoachTab(btn.getAttribute("data-coach-tab") || btn.dataset.tab || btn.textContent);
+      var isMatch = btnTab === normalized;
+      if (btn.getAttribute("data-coach-tab") || btn.dataset.tab) {
+        btn.classList.toggle("active", isMatch);
+        btn.setAttribute("aria-selected", isMatch ? "true" : "false");
+      }
+    });
+
+    ["brief", "workout", "climb"].forEach(function (key) {
+      var ids = tabMap[key] || [];
+      var activeKey = key === normalized;
+      ids.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) {
+          el.classList.toggle("active", activeKey);
+          el.style.display = activeKey ? "" : "none";
+        }
+      });
+    });
+
+    if (typeof window.onCoachTabSwitched === "function") {
+      try { window.onCoachTabSwitched(normalized); } catch (_) {}
+    }
+    clearErrorBanner();
+  }
+  window.switchCoachTab = switchCoachTab;
+  window.setCoachTab = switchCoachTab;
 
   var PlanStore = {
     getOverrides: function () {
