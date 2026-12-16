@@ -3754,6 +3754,20 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       return m ? m[1] : null;
     }
 
+    function parseStravaDurationSeconds(raw) {
+      if (raw == null || raw === "") return 0;
+      if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? raw : 0;
+      const s = String(raw).trim();
+      if (s.includes(":")) {
+        const parts = s.split(":").map(Number);
+        if (parts.some(n => !Number.isFinite(n) || n < 0)) return 0;
+        if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        if (parts.length === 2) return parts[0] * 60 + parts[1];
+      }
+      const n = parseFloat(s.replace(/,/g, ""));
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
     function parseStravaActivitiesCsv(csvText) {
       const matrix = parseCsvMatrix(csvText);
       if (matrix.length < 2) throw new Error("CSV appears empty");
@@ -3781,7 +3795,6 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       const iMaxW = findCol("max watts");
       const iAvgW = findCol("average watts");
       const iNp = findCol("weighted average power", "normalized power");
-      const iMaxHr = findCol("max heart rate");
 
       if (iType === -1 && iDist === -1) {
         throw new Error("Missing Strava Activity Type / Distance columns");
@@ -3824,8 +3837,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         if (!Number.isFinite(rawDist) || rawDist < 0) rawDist = 0;
         const distKm = rawDist > 500 ? rawDist / 1000 : rawDist;
 
-        let movingSecs = iMoving !== -1 ? parseFloat(String(cols[iMoving]).replace(/,/g, "")) : 0;
-        if (!Number.isFinite(movingSecs) || movingSecs < 0) movingSecs = 0;
+        const movingSecs = iMoving !== -1 ? parseStravaDurationSeconds(cols[iMoving]) : 0;
 
         let elevM = iElev !== -1 ? parseFloat(String(cols[iElev]).replace(/,/g, "")) : 0;
         if (!Number.isFinite(elevM) || elevM < 0) elevM = 0;
@@ -3856,6 +3868,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           avgW: Number.isFinite(avgW) && avgW > 0 ? Math.round(avgW) : 0,
           npW: Number.isFinite(npW) && npW > 0 ? Math.round(npW) : 0
         });
+
         if (distKm > prs.longestDist.val) {
           prs.longestDist = { val: distKm, valStr: `${distKm.toFixed(1)} km`, name, date: shortDate };
         }
@@ -3903,6 +3916,11 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         const raw = localStorage.getItem("strava_archive_summary_v1");
         if (raw) {
           cachedStravaArchive = JSON.parse(raw);
+          if (cachedStravaArchive && (!Number.isFinite(Number(cachedStravaArchive.totalSecs)) || Number(cachedStravaArchive.totalSecs) <= 0)) {
+            const rides = Array.isArray(cachedStravaArchive.rides) ? cachedStravaArchive.rides : [];
+            const summedSecs = rides.reduce((acc, r) => acc + (Number.isFinite(Number(r.secs)) ? Number(r.secs) : 0), 0);
+            cachedStravaArchive.totalSecs = summedSecs;
+          }
         }
       } catch {
         cachedStravaArchive = null;
@@ -3931,7 +3949,12 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       }
 
       const a = cachedStravaArchive;
-      if (statusEl) statusEl.textContent = `${a.rideCount.toLocaleString()} rides synced (${a.dateRange}) • Imported ${a.importedAt}`;
+      const safeKm = Number.isFinite(Number(a.totalKm)) ? Number(a.totalKm) : 0;
+      const safeElev = Number.isFinite(Number(a.totalElevM)) ? Number(a.totalElevM) : 0;
+      const safeSecs = Number.isFinite(Number(a.totalSecs)) ? Number(a.totalSecs) : 0;
+      const saddleDisplay = safeSecs > 0 ? `${Math.round(safeSecs / 3600).toLocaleString()} hrs` : "—";
+
+      if (statusEl) statusEl.textContent = `${Number(a.rideCount || 0).toLocaleString()} rides synced (${a.dateRange || "All-Time"}) • Imported ${a.importedAt || ""}`;
       if (body) body.style.display = "block";
       if (clearBtn) clearBtn.style.display = "inline-block";
 
@@ -3939,22 +3962,22 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         careerGrid.innerHTML = `
           <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 4px;">
             <div class="sub">Total Distance</div>
-            <div style="font-size:15px; font-weight:800; color:var(--accent);">${Math.round(a.totalKm).toLocaleString()} km</div>
+            <div style="font-size:15px; font-weight:800; color:var(--accent);">${Math.round(safeKm).toLocaleString()} km</div>
           </div>
           <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 4px;">
             <div class="sub">Total Ascent</div>
-            <div style="font-size:15px; font-weight:800; color:var(--green);">${Math.round(a.totalElevM).toLocaleString()} m</div>
+            <div style="font-size:15px; font-weight:800; color:var(--green);">${Math.round(safeElev).toLocaleString()} m</div>
           </div>
           <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 4px;">
             <div class="sub">Saddle Time</div>
-            <div style="font-size:15px; font-weight:800; color:var(--amber);">${Math.round(a.totalSecs / 3600).toLocaleString()} hrs</div>
+            <div style="font-size:15px; font-weight:800; color:var(--amber);">${saddleDisplay}</div>
           </div>
         `;
       }
 
-      drawStravaYearlyChart();
+      requestAnimationFrame(() => drawStravaYearlyChart());
 
-      if (prList) {
+      if (prList && a.prs) {
         const prItems = [
           { label: "Longest Ride", item: a.prs.longestDist },
           { label: "Biggest Climb", item: a.prs.biggestClimb },
@@ -3962,7 +3985,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           { label: "Best Weighted Power (NP)", item: a.prs.bestNp },
           { label: "Best Average Power", item: a.prs.bestAvgW },
           { label: "Peak Max Power", item: a.prs.maxWatts }
-        ].filter(x => x.item && x.item.val > 0);
+        ].filter(x => x.item && Number(x.item.val) > 0);
 
         prList.innerHTML = prItems.map(x => `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:#0f172a; border:1px solid var(--border); border-radius:7px; margin-bottom:5px;">
@@ -4040,26 +4063,62 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       }).join("") + (filtered.length > 150 ? `<div class="sub" style="text-align:center; padding:4px;">Showing first 150 of ${filtered.length} matching rides — use search to narrow down.</div>` : "");
     }
 
+    let stravaYearlyResizeObserver = null;
+
     function drawStravaYearlyChart() {
       const canvas = document.getElementById("stravaYearlyCanvas");
       if (!canvas || !cachedStravaArchive) return;
 
+      if (!stravaYearlyResizeObserver && typeof ResizeObserver !== "undefined") {
+        stravaYearlyResizeObserver = new ResizeObserver(() => {
+          if (canvas.getBoundingClientRect().width > 0) {
+            drawStravaYearlyChart();
+          }
+        });
+        stravaYearlyResizeObserver.observe(canvas);
+      }
+
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
       const parentW = canvas.parentElement?.getBoundingClientRect().width || 0;
-      const w = Math.max(240, rect.width || parentW || 320);
+      const w = Math.max(260, Math.round(rect.width || parentW || 320));
       const h = 140;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       const ctx = canvas.getContext("2d");
-      ctx.scale(dpr, dpr);
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      const entries = Object.entries(cachedStravaArchive.yearlyKm || {}).sort((a, b) => a[0].localeCompare(b[0]));
-      if (!entries.length) return;
+      const yearlyMap = cachedStravaArchive.yearlyKm || {};
+      let entries = Object.entries(yearlyMap)
+        .filter(([yr, km]) => /^\d{4}$/.test(yr) && Number.isFinite(Number(km)) && Number(km) > 0)
+        .map(([yr, km]) => [yr, Number(km)])
+        .sort((a, b) => a[0].localeCompare(b[0]));
+
+      if (!entries.length && Array.isArray(cachedStravaArchive.rides)) {
+        const rebuilt = {};
+        for (const r of cachedStravaArchive.rides) {
+          const yr = extractYearFromStravaDate(r.date);
+          const km = Number(r.distKm);
+          if (yr && Number.isFinite(km) && km > 0) {
+            rebuilt[yr] = (rebuilt[yr] || 0) + km;
+          }
+        }
+        entries = Object.entries(rebuilt).sort((a, b) => a[0].localeCompare(b[0]));
+      }
+
+      if (!entries.length) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Re-import activities.csv to populate annual totals", w / 2, h / 2);
+        ctx.textAlign = "left";
+        return;
+      }
 
       const maxKm = Math.max(500, ...entries.map(e => e[1]));
-      const padL = 36, padR = 10, padT = 16, padB = 22;
+      const padL = 38, padR = 10, padT = 18, padB = 22;
       const plotW = w - padL - padR;
       const plotH = h - padT - padB;
       const barW = Math.min(34, (plotW / entries.length) * 0.65);
@@ -4077,18 +4136,21 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       });
 
       entries.forEach(([yr, km], idx) => {
-        const x = padL + (idx + 0.5) * (plotW / entries.length) - barW / 2;
+        const centerX = padL + (idx + 0.5) * (plotW / entries.length);
+        const x = centerX - barW / 2;
         const barH = (km / maxKm) * plotH;
         const y = padT + plotH - barH;
         ctx.fillStyle = idx === entries.length - 1 ? "#f59e0b" : "#38bdf8";
         ctx.fillRect(x, y, barW, Math.max(3, barH));
 
+        ctx.textAlign = "center";
         ctx.fillStyle = "#e2e8f0";
         ctx.font = "9px sans-serif";
-        ctx.fillText(`${Math.round(km)}`, x - 2, Math.max(11, y - 3));
+        ctx.fillText(`${Math.round(km)}`, centerX, Math.max(11, y - 3));
 
         ctx.fillStyle = "#94a3b8";
-        ctx.fillText(yr.slice(-2), x + barW / 2 - 6, h - 6);
+        ctx.fillText(yr.slice(-2), centerX, h - 6);
+        ctx.textAlign = "left";
       });
     }
 
