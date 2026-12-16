@@ -4,7 +4,7 @@
   function safeRegisterSw() {
     try {
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js?v=405").then(function (reg) {
+        navigator.serviceWorker.register("./sw.js?v=406").then(function (reg) {
           if (reg && typeof reg.update === "function") reg.update();
         }).catch(function () {});
       }
@@ -12,9 +12,6 @@
   }
   safeRegisterSw();
 
-  // ============================================================
-  // CONFIG & STATE
-  // ============================================================
   var DEFAULT_FTP = 280;
   var TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
   var TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
@@ -108,9 +105,6 @@
     localStorage.getItem("icu_rest_override_date") === isoDate(0) &&
     localStorage.getItem("icu_rest_override_val") === "1";
 
-  // ============================================================
-  // SAFETY GUARD: ENSURE APP NEVER STAYS BLANK
-  // ============================================================
   function ensureVisibleContent() {
     try {
       if (document.body) {
@@ -202,9 +196,6 @@
   };
   window.PlanStore = PlanStore;
 
-  // ============================================================
-  // NAVIGATION & SWIPE DECK
-  // ============================================================
   function enterCoachApp(targetPage) {
     if (typeof targetPage !== "number") targetPage = 0;
     window.__coachBootTargetPage = null;
@@ -366,9 +357,6 @@
     document.addEventListener("touchcancel", finishSwipe, { passive: true });
   })();
 
-  // ============================================================
-  // STORAGE & CREDENTIALS
-  // ============================================================
   function getCreds() {
     return {
       athleteId: (localStorage.getItem("icu_athlete_id") || "i304327").trim(),
@@ -533,9 +521,6 @@
   }
   window.getLatestWeight = getLatestWeight;
 
-  // ============================================================
-  // INTERVALS.ICU API FETCHING
-  // ============================================================
   async function icuFetch(path, options) {
     options = options || {};
     var creds = getCreds();
