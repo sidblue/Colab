@@ -754,6 +754,39 @@
       border-color: var(--accent);
     }
 
+
+    /* UI Polish v403: tabular numerals, modal scroll lock, safe-area & inline confirm */
+    .kpi-val,
+    .stat-num,
+    .metric-num {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1, "lnum" 1;
+    }
+
+    body {
+      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    header {
+      padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    #metricsHelpModal,
+    #workoutDetailModal {
+      overscroll-behavior: contain;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+
+    button.confirm-armed {
+      background: var(--red) !important;
+      color: #ffffff !important;
+      border-color: #f87171 !important;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.28);
+    }
   </style>
 </head>
 <body>
@@ -845,8 +878,10 @@
 
   <script>
     (function () {
+      window.__coachBootTargetPage = null;
       function dismissSplashFallback(targetPage) {
         var pageIdx = Number(targetPage) || 0;
+        window.__coachBootTargetPage = pageIdx;
         var splash = document.getElementById("anaSplash");
         if (splash) {
           splash.classList.add("hidden");
@@ -861,7 +896,14 @@
           var sec = document.getElementById("page" + i);
           if (sec) sec.classList.toggle("active", i === pageIdx);
           var nav = document.getElementById("navBtn" + i);
-          if (nav) nav.classList.toggle("active", i === pageIdx);
+          if (nav) {
+            nav.classList.toggle("active", i === pageIdx);
+            if (i === pageIdx) {
+              nav.setAttribute("aria-current", "page");
+            } else {
+              nav.removeAttribute("aria-current");
+            }
+          }
         }
       }
       window.__dismissSplashFallback = dismissSplashFallback;
@@ -896,7 +938,7 @@
   </header>
 
   <nav class="top-nav">
-    <button type="button" id="navBtn0" class="active" onclick="goToPage(0)">Overview</button>
+    <button type="button" id="navBtn0" class="active" aria-current="page" onclick="goToPage(0)">Overview</button>
     <button type="button" id="navBtn1" onclick="goToPage(1)">Trends</button>
     <button type="button" id="navBtn2" onclick="goToPage(2)">Coach</button>
     <button type="button" id="navBtn3" onclick="goToPage(3)">Debrief</button>
@@ -1489,7 +1531,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=402" defer></script>
+  <script src="./app.js?v=403" defer></script>
 
 </body>
 </html>

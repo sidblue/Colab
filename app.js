@@ -102,6 +102,7 @@ if ("serviceWorker" in navigator) {
     // NAVIGATION & SWIPE DECK
     // ============================================================
     function enterCoachApp(targetPage = 0) {
+      window.__coachBootTargetPage = null;
       if (typeof speakAnaWelcomeBack === "function") {
         speakAnaWelcomeBack(false);
       }
@@ -130,7 +131,15 @@ if ("serviceWorker" in navigator) {
 
       for (let i = 0; i <= MAX_PAGE_IDX; i++) {
         document.getElementById("page" + i)?.classList.toggle("active", i === clamped);
-        document.getElementById("navBtn" + i)?.classList.toggle("active", i === clamped);
+        const navBtn = document.getElementById("navBtn" + i);
+        if (navBtn) {
+          navBtn.classList.toggle("active", i === clamped);
+          if (i === clamped) {
+            navBtn.setAttribute("aria-current", "page");
+          } else {
+            navBtn.removeAttribute("aria-current");
+          }
+        }
       }
 
       if (changed) {
@@ -510,14 +519,15 @@ if ("serviceWorker" in navigator) {
 
       const strengths = ranked.filter(r => r.deltaPct >= 3).slice(0, 2);
       const weaknesses = ranked.filter(r => r.deltaPct <= -3).slice(-2).reverse();
+      const target4m = Number(TARGET_4M_WKG) > 0 ? Number(TARGET_4M_WKG) : 5.0;
       const gapTo5Wkg4m = peaks["4m"]
         ? {
             currentWkg: peaks["4m"].wkg,
             currentWatts: peaks["4m"].watts,
-            targetWkg: 5.0,
-            targetWattsAtCurrentWt: Math.round(5.0 * wt),
-            targetWattsAtGoalWt: Math.round(5.0 * TARGET_WEIGHT),
-            wkgGap: Number((5.0 - peaks["4m"].wkg).toFixed(2))
+            targetWkg: target4m,
+            targetWattsAtCurrentWt: Math.round(target4m * wt),
+            targetWattsAtGoalWt: Math.round(target4m * TARGET_WEIGHT),
+            wkgGap: Number((target4m - peaks["4m"].wkg).toFixed(2))
           }
         : null;
 
@@ -767,15 +777,15 @@ if ("serviceWorker" in navigator) {
         return `
           <div style="padding:7px 4px; text-align:center; ${borderRight}">
             <div class="sub" style="font-size:10.5px;">${escapeHtml(k)}</div>
-            <div style="font-size:14px; font-weight:800; ${highlight}">${p.watts}W</div>
-            <div class="sub" style="font-size:10.5px;">${p.wkg.toFixed(2)} W/kg</div>
+            <div class="metric-num" style="font-size:14px; font-weight:800; ${highlight}">${p.watts}W</div>
+            <div class="sub metric-num" style="font-size:10.5px;">${p.wkg.toFixed(2)} W/kg</div>
           </div>
         `;
       }).join("");
 
       const gap = prof.gapTo5Wkg4m;
       const gapBadge = gap
-        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : "+" + gap.wkgGap.toFixed(2) + " W/kg"}</span>`
+        ? `<span class="sub metric-num" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m ${gap.targetWkg.toFixed(1)} W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : "+" + gap.wkgGap.toFixed(2) + " W/kg"}</span>`
         : "";
 
       host.innerHTML = `
@@ -4913,15 +4923,41 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       await syncAll(false);
     }
 
-    async function deleteIcuCalendarEvent(eventId, eventName) {
+    async function deleteIcuCalendarEvent(eventId, eventName, btnEl = null) {
       if (!eventId) return;
-      if (!confirm(`Remove "${eventName}" from your Intervals.icu calendar?`)) return;
+      const triggerBtn = btnEl || (typeof window !== "undefined" && window.event && window.event.currentTarget) || null;
+      if (triggerBtn && triggerBtn.dataset && triggerBtn.dataset.confirmArmed !== "1") {
+        triggerBtn.dataset.confirmArmed = "1";
+        triggerBtn.dataset.origLabel = triggerBtn.textContent;
+        triggerBtn.textContent = "Confirm?";
+        triggerBtn.classList.add("confirm-armed");
+        clearTimeout(triggerBtn._armTimer);
+        triggerBtn._armTimer = setTimeout(() => {
+          if (!triggerBtn) return;
+          delete triggerBtn.dataset.confirmArmed;
+          triggerBtn.textContent = triggerBtn.dataset.origLabel || "Remove";
+          triggerBtn.classList.remove("confirm-armed");
+        }, 4000);
+        return;
+      }
+      if (triggerBtn && triggerBtn.dataset) {
+        clearTimeout(triggerBtn._armTimer);
+        delete triggerBtn.dataset.confirmArmed;
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = "Removing...";
+      }
       setStatus(`Removing ${eventName}...`);
       try {
         await icuFetch(`/events/${encodeURIComponent(eventId)}`, { method: "DELETE" });
+        closeWorkoutDetail();
         setStatus(`Removed "${eventName}"`);
         await syncAll(false);
       } catch (err) {
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = triggerBtn.dataset?.origLabel || "Remove";
+          triggerBtn.classList.remove("confirm-armed");
+        }
         showError(`Could not delete workout: ${err.message}`);
       }
     }
@@ -5037,10 +5073,11 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       }).join("");
     }
 
-    async function scheduleLibraryWorkout(idx) {
-      const w = cachedWorkoutLibrary[idx];
+    async function scheduleLibraryWorkout(idx, workoutId = "") {
+      const w = (workoutId ? (cachedWorkoutLibrary || []).find(item => String(item.id) === String(workoutId)) : null) || cachedWorkoutLibrary[idx];
       if (!w) return;
-      const sel = document.getElementById(`libDateSel_${idx}`);
+      const resolvedIdx = cachedWorkoutLibrary.indexOf(w);
+      const sel = document.getElementById(`libDateSel_${resolvedIdx >= 0 ? resolvedIdx : idx}`);
       const dateStr = sel?.value || isoDate(1);
 
       setStatus(`Scheduling "${w.name}" on ${dateStr}...`);
@@ -5185,6 +5222,8 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       const metaEl = document.getElementById("workoutDetailMeta");
       const bodyEl = document.getElementById("workoutDetailBody");
       if (!modal || !titleEl || !bodyEl) return;
+      window.__lastFocusedEl = document.activeElement;
+      document.body.classList.add("modal-open");
 
       const ftp = getEffectiveFtp();
       let item = null;
@@ -5203,7 +5242,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
             ${item.id ? `<button type="button" onclick="closeWorkoutDetail(); editScheduledEventInBuilder('${escapeHtml(String(item.id))}', '${escapeHtml(dStr)}')">Edit in Builder</button>` : ""}
             <button type="button" class="secondary" onclick="closeWorkoutDetail(); openWorkoutBuilderForDate('${escapeHtml(dStr)}')">New Session on ${escapeHtml(dStr.slice(5))}</button>
-            ${item.id ? `<button type="button" class="secondary" style="color:var(--red); border-color:rgba(239,68,68,0.45);" onclick="closeWorkoutDetail(); deleteIcuCalendarEvent('${escapeHtml(String(item.id))}', '${escapeHtml(item.name || "Workout")}')">Remove from ICU</button>` : ""}
+            ${item.id ? `<button type="button" class="secondary" style="color:var(--red); border-color:rgba(239,68,68,0.45);" onclick="deleteIcuCalendarEvent('${escapeHtml(String(item.id))}', '${escapeHtml(item.name || "Workout")}', this)">Remove from ICU</button>` : ""}
           </div>
         `;
       } else if (kind === "recommended") {
@@ -5231,7 +5270,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         badgeLabel = `Intervals.icu Library • ${item.folderName || "Saved"}`;
         actionHtml = `
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
-            <button type="button" onclick="closeWorkoutDetail(); scheduleLibraryWorkout(${idx})">Schedule to Calendar</button>
+            <button type="button" onclick="closeWorkoutDetail(); scheduleLibraryWorkout(${idx}, '${escapeHtml(String(item.id || ""))}')">Schedule to Calendar</button>
           </div>
         `;
       }
@@ -5299,6 +5338,14 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
     function closeWorkoutDetail() {
       const modal = document.getElementById("workoutDetailModal");
       if (modal) modal.style.display = "none";
+      const helpModal = document.getElementById("metricsHelpModal");
+      if (!helpModal || helpModal.style.display !== "flex") {
+        document.body.classList.remove("modal-open");
+      }
+      if (window.__lastFocusedEl && typeof window.__lastFocusedEl.focus === "function") {
+        window.__lastFocusedEl.focus();
+        window.__lastFocusedEl = null;
+      }
     }
 
     // ============================================================
@@ -5340,6 +5387,19 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         `).join("");
         body.dataset.populated = "1";
       }
+      if (open) {
+        window.__lastFocusedEl = document.activeElement;
+        document.body.classList.add("modal-open");
+      } else {
+        const wdModal = document.getElementById("workoutDetailModal");
+        if (!wdModal || wdModal.style.display !== "flex") {
+          document.body.classList.remove("modal-open");
+        }
+        if (window.__lastFocusedEl && typeof window.__lastFocusedEl.focus === "function") {
+          window.__lastFocusedEl.focus();
+          window.__lastFocusedEl = null;
+        }
+      }
       modal.style.display = open ? "flex" : "none";
     }
 
@@ -5367,6 +5427,12 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       renderYourZonesCard();
       syncClimbSimDefaults();
       fetchWeather();
+
+      if (window.__coachBootTargetPage !== null && window.__coachBootTargetPage !== undefined) {
+        const queuedPage = window.__coachBootTargetPage;
+        window.__coachBootTargetPage = null;
+        enterCoachApp(queuedPage);
+      }
 
       const splash = document.getElementById("anaSplash");
       if (splash && splash.style.display !== "none" && !splash.classList.contains("hidden")) {
