@@ -1127,6 +1127,10 @@
               <button type="button" onclick="generateWorkout()">Generate Workout</button>
 
               <div id="workoutEditor" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+                <div id="workoutEditBanner" style="display:none; align-items:center; justify-content:space-between; gap:8px; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.4); border-radius:8px; padding:6px 9px; margin-bottom:9px; font-size:11.5px; color:var(--accent); font-weight:700;">
+                  <span id="workoutEditBannerText">Editing Scheduled ICU Workout</span>
+                  <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="cancelWorkoutEdit()">Cancel Edit</button>
+                </div>
                 <div style="display:grid; grid-template-columns:2fr 1fr; gap:8px;">
                   <div class="field">
                     <label for="workoutName">Title</label>
@@ -1145,7 +1149,7 @@
                   <textarea id="workoutSteps" rows="6"></textarea>
                 </div>
                 <div id="pushStatus" class="sub" style="color:var(--green); margin-bottom:8px; display:none;"></div>
-                <button type="button" onclick="pushWorkoutToIcu()">Push to Intervals.icu</button>
+                <button type="button" id="pushWorkoutBtn" onclick="pushWorkoutToIcu()">Push to Intervals.icu</button>
               </div>
 
               <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
@@ -1430,7 +1434,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=398" defer></script>
+  <script src="./app.js?v=399" defer></script>
 
 </body>
 </html>

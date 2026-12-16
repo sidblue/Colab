@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=398").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=399").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2060,6 +2060,30 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
       }
     }
 
+    let editingScheduledEventId = null;
+
+    function setWorkoutEditMode(eventId, labelText = "") {
+      editingScheduledEventId = eventId ? String(eventId) : null;
+      const banner = document.getElementById("workoutEditBanner");
+      const bannerText = document.getElementById("workoutEditBannerText");
+      const pushBtn = document.getElementById("pushWorkoutBtn");
+      const statusEl = document.getElementById("pushStatus");
+      if (statusEl) statusEl.style.display = "none";
+
+      if (editingScheduledEventId) {
+        if (banner) banner.style.display = "flex";
+        if (bannerText) bannerText.textContent = labelText || "Editing Scheduled ICU Workout";
+        if (pushBtn) pushBtn.textContent = "Save Changes to Intervals.icu";
+      } else {
+        if (banner) banner.style.display = "none";
+        if (pushBtn) pushBtn.textContent = "Push to Intervals.icu";
+      }
+    }
+
+    function cancelWorkoutEdit() {
+      setWorkoutEditMode(null);
+    }
+
     function applyWorkoutPreset(goalText) {
       const goalInput = document.getElementById("workoutGoal");
       if (goalInput) goalInput.value = goalText;
@@ -2124,15 +2148,19 @@ Cooldown
 
       if (!rawDescription) return;
       const description = sanitizeIcuWorkoutForKaroo(rawDescription, getEffectiveFtp());
+      const isEditing = Boolean(editingScheduledEventId);
+      const targetPath = isEditing ? `/events/${encodeURIComponent(editingScheduledEventId)}` : "/events";
+      const method = isEditing ? "PUT" : "POST";
+
       if (statusEl) {
         statusEl.style.display = "block";
         statusEl.style.color = "var(--accent)";
-        statusEl.textContent = "Uploading to Intervals.icu...";
+        statusEl.textContent = isEditing ? "Updating workout on Intervals.icu..." : "Uploading to Intervals.icu...";
       }
 
       try {
-        await icuFetch("/events", {
-          method: "POST",
+        await icuFetch(targetPath, {
+          method,
           body: JSON.stringify({
             category: "WORKOUT",
             start_date_local: `${dateStr}T09:00:00`,
@@ -2143,8 +2171,11 @@ Cooldown
         });
         if (statusEl) {
           statusEl.style.color = "var(--green)";
-          statusEl.textContent = `Scheduled "${name}" on ${dateStr}.`;
+          statusEl.textContent = isEditing
+            ? `Updated "${name}" on ${dateStr}.`
+            : `Scheduled "${name}" on ${dateStr}.`;
         }
+        if (isEditing) setWorkoutEditMode(null);
         syncAll(false);
       } catch (err) {
         if (statusEl) {
@@ -4596,7 +4627,12 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
                     ${escapeHtml(ev.category || "WORKOUT")} • ${escapeHtml(ev.type || "Ride")}${durStr ? " • " + durStr : ""}${loadStr ? " • " + loadStr : ""}
                   </div>
                 </div>
-                ${evId ? `<button type="button" class="secondary" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="event.stopPropagation(); deleteIcuCalendarEvent('${escapeHtml(evId)}', '${escapeHtml(ev.name || "Workout")}')">Remove</button>` : ""}
+                ${evId ? `
+                  <div style="display:flex; gap:5px; flex-shrink:0;" onclick="event.stopPropagation();">
+                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px;" onclick="editScheduledEventInBuilder('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}')">Edit</button>
+                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="deleteIcuCalendarEvent('${escapeHtml(evId)}', '${escapeHtml(ev.name || "Workout")}')">Remove</button>
+                  </div>
+                ` : ""}
               </div>
               ${descPreview ? `<pre style="margin:7px 0 0; padding:7px 8px; background:#111827; border:1px solid var(--border); border-radius:7px; font-size:11.5px; color:#cbd5e1; white-space:pre-wrap; font-family:inherit; line-height:1.4;">${escapeHtml(descPreview)}</pre>` : ""}
             </div>
@@ -4656,11 +4692,43 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
     }
 
     function openWorkoutBuilderForDate(dateStr) {
+      setWorkoutEditMode(null);
       goToPage(2);
       switchCoachTab("workout");
       const dateInput = document.getElementById("workoutDate");
       if (dateInput && dateStr) dateInput.value = dateStr;
       renderWorkoutBuilderState();
+    }
+
+    function editScheduledEventInBuilder(eventId, dateStr) {
+      const ev = (cachedAllUpcomingEvents || []).find(e => String(e.id) === String(eventId));
+      const dStr = (ev?.start_date_local || dateStr || isoDate(1)).slice(0, 10);
+      goToPage(2);
+      switchCoachTab("workout");
+      const dateInput = document.getElementById("workoutDate");
+      if (dateInput && dStr) dateInput.value = dStr;
+      renderWorkoutBuilderState();
+
+      setWorkoutEditMode(eventId, `Editing ICU Workout • ${dStr}`);
+      const editor = document.getElementById("workoutEditor");
+      const nameEl = document.getElementById("workoutName");
+      const typeEl = document.getElementById("workoutType");
+      const stepsEl = document.getElementById("workoutSteps");
+      const goalEl = document.getElementById("workoutGoal");
+      if (editor) editor.style.display = "block";
+      if (ev) {
+        if (nameEl) nameEl.value = ev.name || "Scheduled Workout";
+        if (typeEl) typeEl.value = ev.type || "Ride";
+        if (goalEl) goalEl.value = ev.name || "";
+        if (stepsEl) stepsEl.value = String(ev.description || "").trim() || "Warmup
+- 15m 55%
+
+Main Set
+- 30m 68%
+
+Cooldown
+- 10m 50%";
+      }
     }
 
     function editRecommendedDayInBuilder(dateStr) {
@@ -5029,6 +5097,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         badgeLabel = `Scheduled in Intervals.icu • ${dStr}`;
         actionHtml = `
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+            ${item.id ? `<button type="button" onclick="closeWorkoutDetail(); editScheduledEventInBuilder('${escapeHtml(String(item.id))}', '${escapeHtml(dStr)}')">Edit in Builder</button>` : ""}
             <button type="button" class="secondary" onclick="closeWorkoutDetail(); openWorkoutBuilderForDate('${escapeHtml(dStr)}')">New Session on ${escapeHtml(dStr.slice(5))}</button>
             ${item.id ? `<button type="button" class="secondary" style="color:var(--red); border-color:rgba(239,68,68,0.45);" onclick="closeWorkoutDetail(); deleteIcuCalendarEvent('${escapeHtml(String(item.id))}', '${escapeHtml(item.name || "Workout")}')">Remove from ICU</button>` : ""}
           </div>
