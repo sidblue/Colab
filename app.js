@@ -1,10 +1,10 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=393").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=394").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
-      const box = document.getElementById("errorBox");
-      if (box) box.textContent = "Script error: " + (e.message || "unknown error");
+      const msg = e && e.message ? String(e.message) : "";
+      if (msg) showError("Script error: " + msg);
     });
 
     // ============================================================
@@ -25,7 +25,8 @@ if ("serviceWorker" in navigator) {
     function safeJsonParse(raw, fallback) {
       if (!raw || typeof raw !== "string") return fallback;
       try {
-        return safeJsonParse(raw);
+        const parsed = JSON.parse(raw);
+        return parsed === null && fallback !== undefined ? fallback : parsed;
       } catch (_) {
         return fallback;
       }
@@ -215,7 +216,10 @@ if ("serviceWorker" in navigator) {
 
     function showError(msg) {
       const box = document.getElementById("errorBox");
-      if (box) box.textContent = msg || "";
+      if (!box) return;
+      const text = msg ? String(msg).trim() : "";
+      box.textContent = text;
+      box.style.display = text ? "block" : "";
     }
 
     function toggleSettings(forceOpen) {
@@ -648,7 +652,7 @@ if ("serviceWorker" in navigator) {
 
       const lastW = [...cachedWellness].reverse().find(w => w.weight > 0);
       document.getElementById("weightVal").textContent = lastW ? `${Number(lastW.weight).toFixed(1)}` : "--";
-      document.getElementById("weightTag").textContent = lastW ? `${Math.max(0, lastW.weight - TARGET_WEIGHT).toFixed(1)} kg to ${TARGET_WEIGHT}` : `Target ${TARGET_WEIGHT} kg`;
+      document.getElementById("weightTag").textContent = lastW ? `${Math.max(0, lastW.weight - TARGET_WEIGHT).toFixed(1)} kg to ${TARGET_WEIGHT} kg` : `Target ${TARGET_WEIGHT} kg`;
 
       const lastSleep = [...cachedWellness].reverse().find(w => w.sleepSecs > 0);
       document.getElementById("sleepVal").textContent = lastSleep ? fmtSleep(lastSleep.sleepSecs) : "--";

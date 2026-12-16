@@ -254,10 +254,11 @@
     }
 
     #errorBox:empty {
-      display: none;
+      display: none !important;
     }
 
     #errorBox {
+      display: none;
       background: rgba(239, 68, 68, 0.14);
       border: 1px solid var(--red);
       color: #fecaca;
@@ -922,16 +923,18 @@
   <script>
     window.addEventListener("error", function (e) {
       var box = document.getElementById("errorBox");
-      if (box) {
+      var msg = e && e.message ? String(e.message) : "";
+      if (box && msg) {
+        box.textContent = "Error: " + msg + (e.lineno ? " (line " + e.lineno + ")" : "");
         box.style.display = "block";
-        box.textContent = "Error: " + (e.message || "Script error") + (e.lineno ? " (line " + e.lineno + ")" : "");
       }
     });
     window.addEventListener("unhandledrejection", function (e) {
       var box = document.getElementById("errorBox");
-      if (box) {
+      var msg = e && e.reason ? (e.reason.message ? String(e.reason.message) : String(e.reason)) : "";
+      if (box && msg) {
+        box.textContent = "Async error: " + msg;
         box.style.display = "block";
-        box.textContent = "Async error: " + (e.reason && e.reason.message ? e.reason.message : String(e.reason || "Promise rejected"));
       }
     });
   </script>
@@ -1412,7 +1415,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=393" defer></script>
+  <script src="./app.js?v=394" defer></script>
 
 </body>
 </html>
