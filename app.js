@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=399").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=400").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -4618,18 +4618,24 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           const descPreview = String(ev.description || "").trim();
           const loadStr = ev.icu_training_load ? `${Math.round(ev.icu_training_load)} TSS` : "";
           const durStr = ev.moving_time ? fmtDur(ev.moving_time) : "";
+          const isCoachPlanned = Boolean(
+            d.recommendation?.isCoachOverride ||
+            (d.recommendation?.name && ev.name && ev.name.trim().toLowerCase() === d.recommendation.name.trim().toLowerCase())
+          );
           return `
             <div onclick="openWorkoutDetail('scheduled', '${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', ${evIdx})" style="cursor:pointer; background:#0f172a; border:1px solid rgba(34,197,94,0.45); border-radius:9px; padding:9px 10px; margin-top:7px;">
               <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
                 <div style="min-width:0; flex:1;">
+                  ${isCoachPlanned ? `<div style="font-size:10px; font-weight:800; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px;">★ Coach Ana · Synced</div>` : ""}
                   <div style="font-size:13.5px; font-weight:800; color:var(--text);">${escapeHtml(ev.name || ev.category || "Workout")} <span style="font-size:11px; color:var(--accent); font-weight:700;">›</span></div>
                   <div class="sub" style="margin-top:2px;">
                     ${escapeHtml(ev.category || "WORKOUT")} • ${escapeHtml(ev.type || "Ride")}${durStr ? " • " + durStr : ""}${loadStr ? " • " + loadStr : ""}
                   </div>
                 </div>
                 ${evId ? `
-                  <div style="display:flex; gap:5px; flex-shrink:0;" onclick="event.stopPropagation();">
+                  <div style="display:flex; gap:5px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;" onclick="event.stopPropagation();">
                     <button type="button" class="secondary" style="padding:4px 8px; font-size:11px;" onclick="editScheduledEventInBuilder('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}')">Edit</button>
+                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="skipScheduledIcuEvent('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', '${escapeHtml(ev.name || "Workout")}')">Skip</button>
                     <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="deleteIcuCalendarEvent('${escapeHtml(evId)}', '${escapeHtml(ev.name || "Workout")}')">Remove</button>
                   </div>
                 ` : ""}
@@ -4839,6 +4845,26 @@ Cooldown
         await syncAll(false);
       } catch (err) {
         showError(`Could not delete workout: ${err.message}`);
+      }
+    }
+
+    async function skipScheduledIcuEvent(eventId, dateStr, eventName) {
+      if (!eventId) return;
+      setStatus(`Skipping "${eventName}" on ${dateStr}...`);
+      try {
+        await icuFetch(`/events/${encodeURIComponent(eventId)}`, { method: "DELETE" });
+        if (!skippedPlanDates || typeof skippedPlanDates !== "object") skippedPlanDates = {};
+        skippedPlanDates[dateStr] = true;
+        localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates));
+        if (dateStr === isoDate(0)) {
+          restOverrideToday = true;
+          localStorage.setItem("icu_rest_override_date", isoDate(0));
+          localStorage.setItem("icu_rest_override_val", "1");
+        }
+        await syncAll(false);
+        setStatus(`Skipped "${eventName}" (${dateStr}) — 7-day load updated`);
+      } catch (err) {
+        showError(`Could not skip workout: ${err.message}`);
       }
     }
 
