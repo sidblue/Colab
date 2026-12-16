@@ -913,6 +913,17 @@
         <label for="geminiKeyInput">Gemini API Key</label>
         <input id="geminiKeyInput" type="password" placeholder="Paste Google AI Studio key" />
       </div>
+      <div class="field">
+        <label for="anaVoiceSelect">Coach Ana Voice (Gemini TTS)</label>
+        <select id="anaVoiceSelect" onchange="setAnaVoice(this.value)">
+          <option value="Leda">Leda (Warm &amp; Natural)</option>
+          <option value="Kore">Kore (Clear &amp; Engaging)</option>
+          <option value="Zephyr">Zephyr (Bright &amp; Conversational)</option>
+          <option value="Aoede">Aoede (Expressive)</option>
+          <option value="Sulafat">Sulafat (Smooth)</option>
+          <option value="Vindemiatrix">Vindemiatrix (Calm)</option>
+        </select>
+      </div>
       <div style="display:flex; gap:8px;">
         <button type="button" onclick="saveKeys()">Save &amp; Sync</button>
         <button type="button" class="secondary" onclick="toggleSettings()">Close</button>
@@ -988,6 +999,7 @@
 
           <div id="weatherCard"></div>
           <div id="overviewSnapshotCards"></div>
+          <div id="powerProfileCard"></div>
           <div id="nutritionPlanCard"></div>
         </section>
 
@@ -1418,7 +1430,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=395" defer></script>
+  <script src="./app.js?v=396" defer></script>
 
 </body>
 </html>

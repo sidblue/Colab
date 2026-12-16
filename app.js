@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=394").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=396").then(reg => reg.update()).catch(() => {});
     }
 
     window.addEventListener("error", function (e) {
@@ -662,6 +662,7 @@ if ("serviceWorker" in navigator) {
     function renderAll() {
       renderOverviewKpis();
       renderOverviewSnapshots();
+      renderPowerProfileCard();
       renderYourZonesCard();
       renderNutritionCard();
       drawTrendChart();
@@ -672,6 +673,50 @@ if ("serviceWorker" in navigator) {
       renderUpcomingWorkouts();
       renderRidesTab();
       render7DayCalendar();
+    }
+
+
+    function renderPowerProfileCard() {
+      const host = document.getElementById("powerProfileCard");
+      if (!host) return;
+      const wt = getLatestWeight();
+      const prof = get42dPowerProfile(wt);
+      if (!prof || !prof.peaks || !Object.keys(prof.peaks).length) {
+        host.innerHTML = "";
+        return;
+      }
+
+      const order = ["5s", "1m", "4m", "8m", "20m"];
+      const validKeys = order.filter(k => prof.peaks[k]);
+      const cells = validKeys.map((k, idx) => {
+        const p = prof.peaks[k];
+        const highlight = k === "4m" ? "color:var(--green);" : "color:var(--text);";
+        const borderRight = idx < validKeys.length - 1 ? "border-right:1px solid rgba(51,65,85,0.55);" : "";
+        return `
+          <div style="padding:7px 4px; text-align:center; ${borderRight}">
+            <div class="sub" style="font-size:10.5px;">${escapeHtml(k)}</div>
+            <div style="font-size:14px; font-weight:800; ${highlight}">${p.watts}W</div>
+            <div class="sub" style="font-size:10.5px;">${p.wkg.toFixed(2)} W/kg</div>
+          </div>
+        `;
+      }).join("");
+
+      const gap = prof.gapTo5Wkg4m;
+      const gapBadge = gap
+        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : "+" + gap.wkgGap.toFixed(2) + " W/kg"}</span>`
+        : "";
+
+      host.innerHTML = `
+        <div class="card" style="padding:11px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
+            <div class="kpi-label">42-Day Power Curve</div>
+            ${gapBadge}
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(${validKeys.length}, 1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
+            ${cells}
+          </div>
+        </div>
+      `;
     }
 
     function renderOverviewKpis() {
@@ -2311,7 +2356,7 @@ Cooldown
                   ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} • ${((r.distance || 0) / 1000).toFixed(1)} km • ${Math.round(r.total_elevation_gain || 0)} m
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-shrink:0;">
-                  ${stravaId ? `<a href="https://www.strava.com/activities/${stravaId}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="font-size:11px; color:var(--amber); font-weight:700; text-decoration:none;">Strava ↗</a>` : ""}
+                  ${stravaId ? `<a href="https://www.strava.com/activities/${escapeHtml(String(stravaId))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="font-size:11px; color:var(--amber); font-weight:700; text-decoration:none;">Strava ↗</a>` : ""}
                   <a href="#" onclick="event.preventDefault(); event.stopPropagation(); analyzeRideClimb('${escapeHtml(String(r.id))}')" class="sub" style="font-size:11px; color:var(--green); font-weight:700; text-decoration:none;">Climb →</a>
                 </div>
               </div>
@@ -4283,9 +4328,7 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         const scheduledEvents = (cachedAllUpcomingEvents.length ? cachedAllUpcomingEvents : cachedUpcoming)
           .filter(e => String(e.start_date_local || "").startsWith(dateStr));
 
-        const completedToday = i === 0
-          ? cachedRides.filter(r => String(r.start_date_local || "").startsWith(dateStr))
-          : [];
+        const completedToday = cachedRides.filter(r => String(r.start_date_local || "").startsWith(dateStr));
 
         const recommendation = buildDefaultRecommendedWorkoutForDay(i, dateStr, ftp);
         days.push({ offset: i, dateStr, dayName, shortDate, scheduledEvents, completedToday, recommendation });
