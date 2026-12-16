@@ -5,55 +5,404 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Coach Ana</title>
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; }
-    header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #1e293b; border-bottom: 1px solid #334155; }
-    button { cursor: pointer; border: none; border-radius: 8px; padding: 8px 12px; background: #3b82f6; color: #fff; font-weight: 600; }
-    button.secondary { background: #334155; }
-    #pagesTrack { display: flex; transition: transform 0.25s ease; }
-    #pagesTrack.dragging { transition: none; }
-    .page { min-width: 100%; box-sizing: border-box; padding: 16px; }
-    nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #1e293b; border-top: 1px solid #334155; }
-    nav button { flex: 1; border-radius: 0; background: transparent; color: #94a3b8; padding: 12px 6px; }
-    nav button.active { color: #fff; background: #0f172a; }
-    #settingsPanel { display: none; padding: 16px; background: #1e293b; border-bottom: 1px solid #334155; }
+    :root {
+      --bg: #070d19;
+      --surface: #101a2e;
+      --surface-2: #17243f;
+      --border: #253657;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-2: #38bdf8;
+      --danger-bg: #3b0d14;
+      --danger-border: #991b1b;
+      --danger-text: #fecaca;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 76px;
+      min-height: 100%;
+    }
+    body.easy-read {
+      font-size: 18px;
+      line-height: 1.55;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      background: rgba(16, 26, 46, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-title { font-size: 17px; font-weight: 700; line-height: 1.2; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    button {
+      cursor: pointer;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    button.secondary {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    button.active {
+      background: var(--accent);
+      border-color: var(--accent-2);
+      color: #fff;
+    }
+    #settingsPanel {
+      display: none;
+      padding: 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
     #settingsPanel.open { display: block; }
+    .field-row { margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+    .field-row input {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    #errorBox {
+      display: none;
+      margin: 10px 14px 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+      font-size: 13px;
+    }
+    #app { overflow: hidden; width: 100%; }
+    #pagesTrack {
+      display: flex;
+      width: 100%;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    #pagesTrack.dragging { transition: none; }
+    .page {
+      min-width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      padding: 14px;
+    }
+    .top-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 10px 14px 4px;
+    }
+    .top-pill {
+      flex: 1;
+      min-width: fit-content;
+      padding: 8px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .top-pill.active {
+      background: var(--surface-2);
+      border-color: var(--accent-2);
+      color: #fff;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-2);
+      margin-bottom: 6px;
+    }
+    .sub-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .sub-tab {
+      flex: 1;
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .sub-tab.active {
+      background: var(--accent);
+      border-color: var(--accent-2);
+      color: #fff;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .stat-lbl { font-size: 11px; color: var(--muted); }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      font-family: inherit;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text);
+    }
+    canvas { width: 100%; max-width: 100%; border-radius: 10px; background: var(--surface-2); }
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 9999;
+      display: flex;
+      background: rgba(16, 26, 46, 0.98);
+      border-top: 1px solid var(--border);
+    }
+    nav button {
+      flex: 1;
+      border-radius: 0;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 12px 4px;
+      font-size: 12px;
+    }
+    nav button.active {
+      color: var(--accent-2);
+      background: rgba(37, 99, 235, 0.14);
+    }
+    #helpModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(2, 6, 23, 0.8);
+      padding: 20px;
+      overflow-y: auto;
+    }
+    #helpModal.open { display: block; }
   </style>
 </head>
 <body>
   <header>
-    <div><strong>Coach Ana</strong> <span id="statusText">Ready</span></div>
     <div>
-      <button id="syncBtn" type="button" onclick="syncAll(false)">Sync</button>
+      <div class="brand-title">Coach Ana</div>
+      <div id="statusText" class="brand-sub">Ready</div>
+    </div>
+    <div class="header-actions">
+      <button id="easyReadBtn" class="secondary" type="button" onclick="toggleEasyReadMode()">Aa+</button>
+      <button id="helpBtn" class="secondary" type="button" onclick="toggleHelpModal(true)">?</button>
       <button id="settingsGearBtn" class="secondary" type="button" onclick="toggleSettings()">Settings</button>
+      <button id="syncBtn" type="button" onclick="syncAll(false)">Sync</button>
     </div>
   </header>
 
-  <div id="settingsPanel">
-    <label>Athlete ID: <input id="athleteIdInput" type="text" /></label><br /><br />
-    <label>Intervals.icu Key: <input id="icuKeyInput" type="password" /></label><br /><br />
-    <label>Gemini Key: <input id="geminiKeyInput" type="password" /></label><br /><br />
-    <button type="button" onclick="saveKeys()">Save</button>
-    <button class="secondary" type="button" onclick="clearAppCacheAndReload()">Clear Cache</button>
+  <div class="top-pills">
+    <button id="pill0" class="top-pill active" type="button" onclick="goToPage(0)">Overview</button>
+    <button id="pill1" class="top-pill" type="button" onclick="goToPage(1)">Trends</button>
+    <button id="pill2" class="top-pill" type="button" onclick="goToPage(2)">Coach</button>
+    <button id="pill3" class="top-pill" type="button" onclick="goToPage(3)">Debrief</button>
+    <button id="pill4" class="top-pill" type="button" onclick="goToPage(4)">7-Day Plan</button>
   </div>
 
-  <div id="errorBox" style="display:none;color:#fca5a5;padding:8px 16px;background:#7f1d1d;"></div>
+  <div id="settingsPanel">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-label">Athlete &amp; API Settings</div>
+      <div class="field-row">
+        <label for="athleteIdInput">Intervals.icu Athlete ID</label>
+        <input id="athleteIdInput" type="text" placeholder="i304327" />
+      </div>
+      <div class="field-row">
+        <label for="icuKeyInput">Intervals.icu API Key</label>
+        <input id="icuKeyInput" type="password" placeholder="Enter API key" />
+      </div>
+      <div class="field-row">
+        <label for="geminiKeyInput">Gemini API Key (optional)</label>
+        <input id="geminiKeyInput" type="password" placeholder="Enter Gemini key" />
+      </div>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div class="field-row" style="margin-bottom:0;">
+          <label for="settingsFtpInput">FTP (W)</label>
+          <input id="settingsFtpInput" type="number" placeholder="280" />
+        </div>
+        <div class="field-row" style="margin-bottom:0;">
+          <label for="settingsTargetWeightInput">Target Weight (kg)</label>
+          <input id="settingsTargetWeightInput" type="number" step="0.1" placeholder="78.0" />
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" onclick="saveKeys()">Save &amp; Sync</button>
+        <button id="settingsEasyReadBtn" class="secondary" type="button" onclick="toggleEasyReadMode()">Off</button>
+        <button class="secondary" type="button" onclick="clearAppCacheAndReload()">Clear Cache</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="errorBox"></div>
 
   <main id="app">
     <div id="pagesTrack">
-      <section id="page0" class="page active"><h2>Overview</h2><pre id="coachOutput"></pre></section>
-      <section id="page1" class="page"><h2>Trends</h2><canvas id="trendChart" width="320" height="160"></canvas></section>
-      <section id="page2" class="page"><h2>Power</h2></section>
-      <section id="page3" class="page"><h2>Debrief</h2></section>
-      <section id="page4" class="page"><h2>Plan</h2><input id="plan12wStartInput" type="date" /></section>
+      <!-- Page 0: Overview -->
+      <section id="page0" class="page active">
+        <div class="card">
+          <div class="card-label">Readiness &amp; Key Metrics</div>
+          <div class="grid-2">
+            <div class="stat-box">
+              <div class="stat-lbl">Effective FTP</div>
+              <div id="kpiFtp" class="stat-val">-- W</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">Latest Weight</div>
+              <div id="kpiWeight" class="stat-val">-- kg</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">Fitness (CTL)</div>
+              <div id="kpiCtl" class="stat-val">--</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-lbl">Fatigue (ATL)</div>
+              <div id="kpiAtl" class="stat-val">--</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Daily Brief</div>
+          <pre id="coachOutput">Tap Sync to pull your latest Intervals.icu metrics and generate today's brief.</pre>
+        </div>
+      </section>
+
+      <!-- Page 1: Trends -->
+      <section id="page1" class="page">
+        <div class="card">
+          <div class="card-label">14-Day Progression</div>
+          <div class="sub-tabs">
+            <button id="trendBtnLoad" class="sub-tab active" type="button" onclick="setTrendMode('load')">Fitness &amp; Fatigue</button>
+            <button id="trendBtnWeight" class="sub-tab" type="button" onclick="setTrendMode('weight')">Weight Cut</button>
+            <button id="trendBtnHrv" class="sub-tab" type="button" onclick="setTrendMode('hrv')">HRV</button>
+          </div>
+          <canvas id="trendChart" width="360" height="180"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-label">Daily Training Load (14D)</div>
+          <canvas id="dailyLoadChart" width="360" height="140"></canvas>
+        </div>
+      </section>
+
+      <!-- Page 2: Coach Workspace -->
+      <section id="page2" class="page">
+        <div class="card">
+          <div class="card-label">Coach Ana Workspace</div>
+          <div class="sub-tabs">
+            <button id="coachTabBtnBrief" class="sub-tab active" data-coach-tab="brief" type="button" onclick="switchCoachTab('brief')">Coach</button>
+            <button id="coachTabBtnWorkout" class="sub-tab" data-coach-tab="workout" type="button" onclick="switchCoachTab('workout')">Workout</button>
+            <button id="coachTabBtnClimb" class="sub-tab" data-coach-tab="climb" type="button" onclick="switchCoachTab('climb')">Climb Sim</button>
+          </div>
+          <div id="coachPanelBrief">
+            <pre id="coachWorkspaceBrief">Ask Coach Ana or tap Sync for session guidance.</pre>
+            <div style="display:flex;gap:8px;margin-top:10px;">
+              <input id="coachAskInput" type="text" placeholder="e.g. Review my last ride or Easy spin today" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);" />
+              <button type="button" onclick="askCoachAna()">Ask</button>
+            </div>
+          </div>
+          <div id="coachPanelWorkout" style="display:none;">
+            <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">Generate a quick FTP-scaled interval block or inspect saved Intervals.icu workouts.</p>
+            <button type="button" onclick="buildQuickWorkout()">Generate Climbing / Threshold Session</button>
+            <pre id="workoutBuilderOutput" style="margin-top:10px;"></pre>
+          </div>
+          <div id="coachPanelClimb" style="display:none;">
+            <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">Simulate climb pacing (e.g. 1.41 km @ 7.4% gradient).</p>
+            <div class="grid-2" style="margin-bottom:8px;">
+              <div class="field-row" style="margin-bottom:0;">
+                <label for="climbDistKm">Distance (km)</label>
+                <input id="climbDistKm" type="number" step="0.01" value="1.41" />
+              </div>
+              <div class="field-row" style="margin-bottom:0;">
+                <label for="climbGradePct">Average Grade (%)</label>
+                <input id="climbGradePct" type="number" step="0.1" value="7.4" />
+              </div>
+            </div>
+            <button type="button" onclick="runClimbSimulation()">Simulate Climb</button>
+            <pre id="climbSimOutput" style="margin-top:10px;"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page 3: Debrief -->
+      <section id="page3" class="page">
+        <div class="card">
+          <div class="card-label">Ride Debrief</div>
+          <div id="debriefSummary">No ride synced yet. Tap Sync to load recent rides.</div>
+          <div id="lastRideZones" style="margin-top:8px;font-size:13px;color:var(--muted);"></div>
+        </div>
+        <div class="card">
+          <div class="card-label">Recent Rides</div>
+          <div id="recentRidesList" style="font-size:13px;">No rides available.</div>
+        </div>
+      </section>
+
+      <!-- Page 4: 7-Day Plan -->
+      <section id="page4" class="page">
+        <div class="card">
+          <div class="card-label">12-Week Block Start Date</div>
+          <div class="field-row" style="margin-bottom:0;">
+            <label for="plan12wStartInput">Week 1 Start Date</label>
+            <input id="plan12wStartInput" type="date" />
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">7-Day Training Calendar</div>
+          <div id="sevenDayPlanList">Tap Sync to build or refresh your 7-day plan.</div>
+        </div>
+      </section>
     </div>
   </main>
 
+  <div id="helpModal" onclick="if(event.target===this)toggleHelpModal(false)">
+    <div class="card" style="max-width:520px;margin:24px auto;">
+      <div class="card-label">Coach Ana Quick Help</div>
+      <p style="font-size:13px;line-height:1.5;color:var(--text);">
+        • Tap <strong>Sync</strong> to fetch wellness, rides, and workouts from Intervals.icu.<br />
+        • Use the bottom bar or top pills to switch between <strong>Overview</strong>, <strong>Trends</strong>, <strong>Coach</strong>, <strong>Debrief</strong>, and <strong>7-Day Plan</strong>.<br />
+        • Use <strong>Aa+</strong> to toggle larger text, or <strong>Clear Cache</strong> in Settings if a new version needs refreshing.
+      </p>
+      <button type="button" onclick="toggleHelpModal(false)">Close</button>
+    </div>
+  </div>
+
   <nav>
-    <button id="navBtn0" class="active" type="button" onclick="goToPage(0)">Home</button>
+    <button id="navBtn0" class="active" type="button" onclick="goToPage(0)">Overview</button>
     <button id="navBtn1" type="button" onclick="goToPage(1)">Trends</button>
-    <button id="navBtn2" type="button" onclick="goToPage(2)">Power</button>
+    <button id="navBtn2" type="button" onclick="goToPage(2)">Coach</button>
     <button id="navBtn3" type="button" onclick="goToPage(3)">Debrief</button>
-    <button id="navBtn4" type="button" onclick="goToPage(4)">Plan</button>
+    <button id="navBtn4" type="button" onclick="goToPage(4)">7-Day Plan</button>
   </nav>
 
   <script src="./app.js"></script>

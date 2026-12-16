@@ -4,7 +4,7 @@
   function safeRegisterSw() {
     try {
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js?v=407").then(function (reg) {
+        navigator.serviceWorker.register("./sw.js?v=411").then(function (reg) {
           if (reg && typeof reg.update === "function") reg.update();
         }).catch(function () {});
       }
@@ -25,6 +25,12 @@
   var cachedWorkoutLibrary = [];
   var recommended7DayPlan = {};
   var PLAN_STORE_KEY = "icu_rec_7day_plan_v1";
+  var PLAN_12W_START_KEY = "icu_12w_plan_start_v1";
+  var EASY_READ_KEY = "coach_ana_easy_read_v1";
+
+  var chartMode = "load";
+  var activeCoachTab = "brief";
+  var selectedDebriefRideId = null;
 
   function safeJsonParse(raw, fallback) {
     if (!raw || typeof raw !== "string") return fallback;
@@ -56,13 +62,6 @@
     return h > 0 ? h + "h " + m + "m" : m + "m";
   }
 
-  function fmtSleep(secs) {
-    if (!secs || secs <= 0) return "--";
-    var h = Math.floor(secs / 3600);
-    var m = Math.round((secs % 3600) / 60);
-    return h + "h " + String(m).padStart(2, "0") + "m";
-  }
-
   function escapeHtml(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -72,38 +71,18 @@
       .replace(/'/g, "&#39;");
   }
 
-  function parseDurationSeconds(val) {
-    if (val == null) return 0;
-    var s = String(val).trim().replace(/,/g, "");
-    if (!s) return 0;
-    if (s.indexOf(":") !== -1) {
-      var parts = s.split(":").map(function (p) { return Number(p.trim()); }).filter(function (n) { return Number.isFinite(n); });
-      if (parts.length === 3) return (parts[0] * 3600) + (parts[1] * 60) + parts[2];
-      if (parts.length === 2) return (parts[0] * 60) + parts[1];
-    }
-    var num = Number(s);
-    return Number.isFinite(num) && num >= 0 ? num : 0;
+  function showError(msg) {
+    var box = document.getElementById("errorBox");
+    if (!box) return;
+    var text = msg ? String(msg).trim() : "";
+    box.textContent = text;
+    box.style.display = text ? "block" : "none";
   }
+  window.showError = showError;
 
-  var skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
-  var powerCurve = null;
-  var chartMode = "load";
-  var activeCoachTab = "brief";
-  var selectedClimbRideId = null;
-  var selectedDebriefRideId = null;
-  var debriefWindowDays = 7;
-  var lastDebriefAnalysisText = "";
-  var coachChatHistory = [];
-  var lastParsedGpx = null;
-  var cachedStravaArchive = null;
-
-  var selectedFeelScore =
-    localStorage.getItem("icu_manual_feel_date") === isoDate(0)
-      ? (Number(localStorage.getItem("icu_manual_feel_10") || 0) || null)
-      : null;
-  var restOverrideToday =
-    localStorage.getItem("icu_rest_override_date") === isoDate(0) &&
-    localStorage.getItem("icu_rest_override_val") === "1";
+  function clearErrorBanner() {
+    showError("");
+  }
 
   function ensureVisibleContent() {
     try {
@@ -112,19 +91,9 @@
         document.body.style.visibility = "visible";
       }
       var splash = document.getElementById("anaSplash");
-      if (splash && !document.getElementById("pagesTrack")) {
+      if (splash) {
         splash.classList.add("hidden");
         splash.style.display = "none";
-      }
-    } catch (_) {}
-  }
-
-  function clearErrorBanner() {
-    try {
-      var errBox = document.getElementById("errorBox");
-      if (errBox) {
-        errBox.textContent = "";
-        errBox.style.display = "none";
       }
     } catch (_) {}
   }
@@ -133,18 +102,50 @@
     try {
       var msg = (event && event.message) ? String(event.message) : "";
       if (!msg) return;
-      var errBox = document.getElementById("errorBox");
-      if (errBox) {
-        errBox.textContent = "Error: " + msg;
-        errBox.style.display = "block";
-      }
+      showError("Error: " + msg);
       ensureVisibleContent();
     } catch (_) {}
   });
 
-  // ============================================================
-  // COACH TABS & UI HANDLERS (PREVENTS ReferenceError ON INLINE HANDLERS)
-  // ============================================================
+  function applyEasyReadState(enabled) {
+    var isOn = Boolean(enabled);
+    if (document.body) {
+      document.body.classList.toggle("easy-read", isOn);
+    }
+    try {
+      localStorage.setItem(EASY_READ_KEY, isOn ? "1" : "0");
+    } catch (_) {}
+    var settingsBtn = document.getElementById("settingsEasyReadBtn");
+    if (settingsBtn) {
+      settingsBtn.textContent = isOn ? "Easy Read: On" : "Easy Read: Off";
+      settingsBtn.classList.toggle("active", isOn);
+    }
+    var headerBtn = document.getElementById("easyReadBtn");
+    if (headerBtn) {
+      headerBtn.classList.toggle("active", isOn);
+      headerBtn.setAttribute("aria-pressed", isOn ? "true" : "false");
+    }
+  }
+
+  function toggleEasyReadMode(forceState) {
+    var currentOn = document.body ? document.body.classList.contains("easy-read") : false;
+    var nextOn = typeof forceState === "boolean" ? forceState : !currentOn;
+    applyEasyReadState(nextOn);
+    clearErrorBanner();
+    return nextOn;
+  }
+  window.toggleEasyReadMode = toggleEasyReadMode;
+
+  function toggleHelpModal(forceOpen) {
+    var modal = document.getElementById("helpModal");
+    if (!modal) return;
+    var willOpen = typeof forceOpen === "boolean" ? forceOpen : !modal.classList.contains("open");
+    modal.classList.toggle("open", willOpen);
+    modal.style.display = willOpen ? "block" : "none";
+  }
+  window.toggleHelpModal = toggleHelpModal;
+  window.openHelpModal = function () { toggleHelpModal(true); };
+
   function normalizeCoachTab(tabName) {
     var t = String(tabName || "brief").toLowerCase().trim();
     if (t === "coach" || t === "brief" || t === "daily" || t === "chat") return "brief";
@@ -165,29 +166,24 @@
 
     var buttons = document.querySelectorAll("[data-coach-tab], .coach-tab, .sub-tab");
     buttons.forEach(function (btn) {
-      var btnTab = normalizeCoachTab(btn.getAttribute("data-coach-tab") || btn.dataset.tab || btn.textContent);
+      if (!btn.hasAttribute("data-coach-tab") && !btn.dataset.tab) return;
+      var btnTab = normalizeCoachTab(btn.getAttribute("data-coach-tab") || btn.dataset.tab);
       var isMatch = btnTab === normalized;
-      if (btn.getAttribute("data-coach-tab") || btn.dataset.tab) {
-        btn.classList.toggle("active", isMatch);
-        btn.setAttribute("aria-selected", isMatch ? "true" : "false");
-      }
+      btn.classList.toggle("active", isMatch);
+      btn.setAttribute("aria-selected", isMatch ? "true" : "false");
     });
 
     ["brief", "workout", "climb"].forEach(function (key) {
-      var ids = tabMap[key] || [];
       var activeKey = key === normalized;
-      ids.forEach(function (id) {
+      (tabMap[key] || []).forEach(function (id) {
         var el = document.getElementById(id);
         if (el) {
           el.classList.toggle("active", activeKey);
-          el.style.display = activeKey ? "" : "none";
+          el.style.display = activeKey ? "block" : "none";
         }
       });
     });
 
-    if (typeof window.onCoachTabSwitched === "function") {
-      try { window.onCoachTabSwitched(normalized); } catch (_) {}
-    }
     clearErrorBanner();
   }
   window.switchCoachTab = switchCoachTab;
@@ -200,68 +196,28 @@
     },
     saveDays: function (daysArray) {
       if (!Array.isArray(daysArray) || !daysArray.length) return {};
-      var ftp = getEffectiveFtp();
       var current = this.getOverrides();
       daysArray.forEach(function (item) {
         if (!item || !item.date) return;
         var dateStr = String(item.date).slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
         var isRest = Boolean(item.isRest) || String(item.type || "").toLowerCase() === "rest" || Number(item.durationMins) === 0;
-        var desc = String(item.description || "").trim();
-        if (!isRest && !desc && Array.isArray(item.steps) && typeof window.formatKarooSafeSteps === "function") {
-          desc = window.formatKarooSafeSteps(item.steps, ftp);
-        }
-        if (!isRest && desc && typeof window.sanitizeIcuWorkoutForKaroo === "function") {
-          desc = window.sanitizeIcuWorkoutForKaroo(desc, ftp);
-        }
         current[dateStr] = {
-          source: "Coach Ana · AI Plan",
-          isCoachOverride: true,
+          source: "Coach Ana · Plan",
           isRest: isRest,
           name: String(item.title || item.name || (isRest ? "Rest & Recovery Day" : "Coach Session")).trim(),
-          type: "Ride",
           durationMins: isRest ? 0 : Math.max(15, Math.round(Number(item.durationMins) || 60)),
           tss: isRest ? 0 : Math.max(0, Math.round(Number(item.targetTSS ?? item.tss) || 50)),
-          rationale: String(item.rationale || "Recommended by Coach Ana based on your current readiness & 7-day calendar.").trim(),
-          description: isRest ? "" : desc,
-          updatedAt: new Date().toISOString()
+          rationale: String(item.rationale || "Scheduled for readiness & progression.").trim()
         };
-        if (skippedPlanDates && skippedPlanDates[dateStr]) {
-          delete skippedPlanDates[dateStr];
-        }
       });
-      localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates || {}));
       recommended7DayPlan = current;
       localStorage.setItem(PLAN_STORE_KEY, JSON.stringify(current));
-      window.dispatchEvent(new CustomEvent("coachPlanUpdated", { detail: current }));
+      render7DayCalendar();
       return current;
-    },
-    clearAll: function () {
-      recommended7DayPlan = {};
-      localStorage.removeItem(PLAN_STORE_KEY);
-      window.dispatchEvent(new CustomEvent("coachPlanUpdated", { detail: {} }));
     }
   };
   window.PlanStore = PlanStore;
-
-  function enterCoachApp(targetPage) {
-    if (typeof targetPage !== "number") targetPage = 0;
-    window.__coachBootTargetPage = null;
-    if (typeof window.__clearWelcomeUnlockListeners === "function") {
-      window.__clearWelcomeUnlockListeners();
-    }
-    if (typeof window.speakAnaWelcomeBack === "function") {
-      window.speakAnaWelcomeBack(false);
-    }
-    var splash = document.getElementById("anaSplash");
-    if (splash) {
-      splash.classList.add("hidden");
-      splash.style.display = "none";
-    }
-    goToPage(targetPage);
-    ensureVisibleContent();
-  }
-  window.enterCoachApp = enterCoachApp;
 
   function goToPage(idx, instant) {
     var clamped = Math.max(0, Math.min(MAX_PAGE_IDX, Number(idx) || 0));
@@ -282,14 +238,9 @@
       var pageEl = document.getElementById("page" + i);
       if (pageEl) pageEl.classList.toggle("active", i === clamped);
       var navBtn = document.getElementById("navBtn" + i);
-      if (navBtn) {
-        navBtn.classList.toggle("active", i === clamped);
-        if (i === clamped) {
-          navBtn.setAttribute("aria-current", "page");
-        } else {
-          navBtn.removeAttribute("aria-current");
-        }
-      }
+      if (navBtn) navBtn.classList.toggle("active", i === clamped);
+      var pillBtn = document.getElementById("pill" + i);
+      if (pillBtn) pillBtn.classList.toggle("active", i === clamped);
     }
 
     if (changed) {
@@ -297,24 +248,18 @@
     }
     if (clamped === 1) {
       requestAnimationFrame(function () {
-        if (typeof window.drawTrendChart === "function") window.drawTrendChart();
-        if (typeof window.drawDailyLoadChart === "function") window.drawDailyLoadChart();
-        if (typeof window.drawStravaYearlyChart === "function") window.drawStravaYearlyChart();
+        drawTrendChart();
+        drawDailyLoadChart();
       });
     }
     if (clamped === 3) {
       requestAnimationFrame(function () {
-        var activeRide = typeof window.getSelectedDebriefRide === "function" ? window.getSelectedDebriefRide() : null;
-        if (activeRide && typeof window.renderLastRidePowerZones === "function") window.renderLastRidePowerZones(activeRide);
-        if (typeof window.drawStravaYearlyChart === "function") window.drawStravaYearlyChart();
+        renderDebrief();
       });
     }
     if (clamped === 4) {
       requestAnimationFrame(function () {
-        if (typeof window.render7DayCalendar === "function") window.render7DayCalendar();
-        if (!cachedWorkoutLibrary.length && getCreds().icuKey && typeof window.loadIcuWorkoutLibrary === "function") {
-          window.loadIcuWorkoutLibrary(false);
-        }
+        render7DayCalendar();
       });
     }
   }
@@ -326,7 +271,6 @@
 
     var startX = 0;
     var startY = 0;
-    var startTime = 0;
     var deltaX = 0;
     var lockAxis = null;
     var active = false;
@@ -335,19 +279,16 @@
       if (!e.touches || e.touches.length !== 1) return;
       var x = e.touches[0].clientX;
       var vw = window.innerWidth || document.documentElement.clientWidth;
-
-      if (x < 28 || x > vw - 28) {
+      if (x < 24 || x > vw - 24) {
         active = false;
         return;
       }
-      if (e.target && e.target.closest && e.target.closest("canvas, input, textarea, select, table, .tab-bar, #coachChatThread")) {
+      if (e.target && e.target.closest && e.target.closest("canvas, input, textarea, select, table")) {
         active = false;
         return;
       }
-
       startX = x;
       startY = e.touches[0].clientY;
-      startTime = Date.now();
       deltaX = 0;
       lockAxis = null;
       active = true;
@@ -357,23 +298,16 @@
       if (!active || !e.touches || e.touches.length !== 1) return;
       var dx = e.touches[0].clientX - startX;
       var dy = e.touches[0].clientY - startY;
-
       if (!lockAxis) {
-        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        lockAxis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
-        if (lockAxis === "x") {
-          track.classList.add("dragging");
-        } else {
-          active = false;
-          return;
-        }
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        lockAxis = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
+        if (lockAxis === "x") track.classList.add("dragging");
+        else { active = false; return; }
       }
-
       if (lockAxis === "x") {
         var atStart = currentPageIdx === 0 && dx > 0;
         var atEnd = currentPageIdx === MAX_PAGE_IDX && dx < 0;
-        deltaX = (atStart || atEnd) ? dx * 0.28 : dx;
-
+        deltaX = (atStart || atEnd) ? dx * 0.25 : dx;
         var vw = (track.parentElement && track.parentElement.clientWidth) || window.innerWidth || 1;
         var pct = -currentPageIdx * 100 + (deltaX / vw) * 100;
         track.style.transform = "translate3d(" + pct + "%, 0, 0)";
@@ -384,18 +318,12 @@
       if (!active) return;
       active = false;
       track.classList.remove("dragging");
-
       if (lockAxis !== "x") return;
-
       var vw = (track.parentElement && track.parentElement.clientWidth) || window.innerWidth || 360;
-      var elapsed = Math.max(1, Date.now() - startTime);
-      var velocity = Math.abs(deltaX) / elapsed;
-      var shouldAdvance = Math.abs(deltaX) > vw * 0.22 || (velocity > 0.45 && Math.abs(deltaX) > 30);
-
-      if (shouldAdvance && deltaX < 0 && currentPageIdx < MAX_PAGE_IDX) {
-        goToPage(currentPageIdx + 1);
-      } else if (shouldAdvance && deltaX > 0 && currentPageIdx > 0) {
-        goToPage(currentPageIdx - 1);
+      if (Math.abs(deltaX) > vw * 0.22) {
+        if (deltaX < 0 && currentPageIdx < MAX_PAGE_IDX) goToPage(currentPageIdx + 1);
+        else if (deltaX > 0 && currentPageIdx > 0) goToPage(currentPageIdx - 1);
+        else goToPage(currentPageIdx);
       } else {
         goToPage(currentPageIdx);
       }
@@ -420,38 +348,34 @@
   }
   window.setStatus = setStatus;
 
-  function showError(msg) {
-    var box = document.getElementById("errorBox");
-    if (!box) return;
-    var text = msg ? String(msg).trim() : "";
-    box.textContent = text;
-    box.style.display = text ? "block" : "";
+  function getEffectiveFtp() {
+    var manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
+    if (manualFtp >= 100 && manualFtp <= 600) return Math.round(manualFtp);
+    var latestWithFtp = cachedWellness.slice().reverse().find(function (w) { return w && w.ftp && w.ftp > 0; });
+    return latestWithFtp ? Math.round(latestWithFtp.ftp) : DEFAULT_FTP;
   }
-  window.showError = showError;
+  window.getEffectiveFtp = getEffectiveFtp;
+
+  function getLatestWeight() {
+    var latestWithW = cachedWellness.slice().reverse().find(function (w) { return w && w.weight && w.weight > 0; });
+    return latestWithW ? Number(latestWithW.weight) : 83.0;
+  }
+  window.getLatestWeight = getLatestWeight;
 
   function syncSettingsDrawerFields() {
     var creds = getCreds();
     var idEl = document.getElementById("athleteIdInput");
     var icuEl = document.getElementById("icuKeyInput");
     var gemEl = document.getElementById("geminiKeyInput");
-    var voiceEl = document.getElementById("anaVoiceSelect");
     var ftpEl = document.getElementById("settingsFtpInput");
     var wtEl = document.getElementById("settingsTargetWeightInput");
-    var wkgEl = document.getElementById("settingsTargetWkgInput");
-    var easyBtn = document.getElementById("settingsEasyReadBtn");
 
     if (idEl) idEl.value = creds.athleteId;
     if (icuEl) icuEl.value = creds.icuKey;
     if (gemEl) gemEl.value = creds.geminiKey;
-    if (voiceEl && typeof window.ANA_GEMINI_VOICE !== "undefined") voiceEl.value = window.ANA_GEMINI_VOICE;
     if (ftpEl) ftpEl.value = localStorage.getItem("icu_manual_ftp_w") || "";
     if (wtEl) wtEl.value = TARGET_WEIGHT.toFixed(1);
-    if (wkgEl) wkgEl.value = TARGET_4M_WKG.toFixed(1);
-    if (easyBtn) {
-      var isEasy = document.body.classList.contains("easy-read");
-      easyBtn.textContent = isEasy ? "On" : "Off";
-      easyBtn.classList.toggle("active", isEasy);
-    }
+    applyEasyReadState(document.body && document.body.classList.contains("easy-read"));
   }
   window.syncSettingsDrawerFields = syncSettingsDrawerFields;
 
@@ -466,38 +390,22 @@
   }
   window.toggleSettings = toggleSettings;
 
-  function toggleKeyVisibility(inputId, btn) {
-    var inp = document.getElementById(inputId);
-    if (!inp) return;
-    var showing = inp.type === "text";
-    inp.type = showing ? "password" : "text";
-    if (btn) btn.textContent = showing ? "Show" : "Hide";
-  }
-  window.toggleKeyVisibility = toggleKeyVisibility;
-
-  function testAnaVoice() {
-    if (typeof window.speakAnaPhrase === "function") {
-      window.speakAnaPhrase("Hi, I am Coach Ana. Your voice settings are ready.");
-    }
-  }
-  window.testAnaVoice = testAnaVoice;
-
   function clearAppCacheAndReload() {
     setStatus("Clearing cache...");
-    var cleanup = [];
+    var tasks = [];
     try {
       if ("caches" in window) {
-        cleanup.push(caches.keys().then(function (keys) {
+        tasks.push(caches.keys().then(function (keys) {
           return Promise.all(keys.map(function (k) { return caches.delete(k); }));
         }));
       }
       if ("serviceWorker" in navigator) {
-        cleanup.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+        tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
           return Promise.all(regs.map(function (r) { return r.unregister(); }));
         }));
       }
     } catch (_) {}
-    Promise.all(cleanup).catch(function () {}).then(function () {
+    Promise.all(tasks).catch(function () {}).then(function () {
       window.location.reload();
     });
   }
@@ -525,54 +433,299 @@
       localStorage.setItem("icu_target_weight_kg", String(TARGET_WEIGHT));
     }
 
-    var wkgVal = Number((document.getElementById("settingsTargetWkgInput") && document.getElementById("settingsTargetWkgInput").value) || 0);
-    if (wkgVal >= 2.5 && wkgVal <= 7.5) {
-      TARGET_4M_WKG = Number(wkgVal.toFixed(1));
-      localStorage.setItem("icu_target_4m_wkg", String(TARGET_4M_WKG));
-    }
-
     toggleSettings(false);
-    if (typeof window.renderAll === "function") window.renderAll();
-    if (icuKey) {
-      syncAll(true);
-    } else {
-      setStatus("Settings saved");
-    }
+    renderAll();
+    if (icuKey) syncAll(true);
+    else setStatus("Settings saved");
   }
   window.saveKeys = saveKeys;
 
-  function get42dEstimatedFtp() {
-    var fromCurve = powerCurve && powerCurve.eftp;
-    if (Number.isFinite(Number(fromCurve)) && Number(fromCurve) > 50) return Math.round(Number(fromCurve));
-    try {
-      var cached = safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
-      if (cached && Number.isFinite(Number(cached.eftp)) && Number(cached.eftp) > 50) {
-        return Math.round(Number(cached.eftp));
+  function setTrendMode(mode) {
+    chartMode = mode || "load";
+    var map = { load: "trendBtnLoad", weight: "trendBtnWeight", hrv: "trendBtnHrv" };
+    Object.keys(map).forEach(function (k) {
+      var btn = document.getElementById(map[k]);
+      if (btn) btn.classList.toggle("active", k === chartMode);
+    });
+    drawTrendChart();
+    drawDailyLoadChart();
+    clearErrorBanner();
+  }
+  window.setTrendMode = setTrendMode;
+  window.switchTrendMode = setTrendMode;
+
+  function drawTrendChart() {
+    var canvas = document.getElementById("trendChart");
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width || 360;
+    var h = canvas.height || 180;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#17243f";
+    ctx.fillRect(0, 0, w, h);
+
+    var pts = cachedWellness.filter(function (d) {
+      if (!d) return false;
+      if (chartMode === "weight") return typeof d.weight === "number" && d.weight > 0;
+      if (chartMode === "hrv") return typeof d.hrv === "number" && d.hrv > 0;
+      return typeof d.ctl === "number" || typeof d.atl === "number";
+    });
+
+    if (!pts.length) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText("Sync Intervals.icu to plot " + chartMode + " data.", 14, 28);
+      return;
+    }
+
+    var values = pts.map(function (p) {
+      if (chartMode === "weight") return Number(p.weight);
+      if (chartMode === "hrv") return Number(p.hrv);
+      return Number(p.ctl || 0);
+    });
+    var minV = Math.min.apply(null, values);
+    var maxV = Math.max.apply(null, values);
+    if (maxV === minV) { maxV += 10; minV = Math.max(0, minV - 10); }
+
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    values.forEach(function (val, idx) {
+      var x = values.length === 1 ? w / 2 : 18 + (idx / (values.length - 1)) * (w - 36);
+      var y = h - 22 - (((val - minV) / (maxV - minV)) * (h - 42));
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillText("Latest: " + values[values.length - 1].toFixed(1), 14, 16);
+  }
+  window.drawTrendChart = drawTrendChart;
+
+  function drawDailyLoadChart() {
+    var canvas = document.getElementById("dailyLoadChart");
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width || 360;
+    var h = canvas.height || 140;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#17243f";
+    ctx.fillRect(0, 0, w, h);
+
+    var byDay = {};
+    cachedRides.forEach(function (r) {
+      var d = String(r.start_date_local || "").slice(0, 10);
+      if (!d) return;
+      byDay[d] = (byDay[d] || 0) + Number(r.icu_training_load || 0);
+    });
+
+    var days = [];
+    for (var i = -13; i <= 0; i++) {
+      var key = isoDate(i);
+      days.push({ date: key, load: byDay[key] || 0 });
+    }
+    var maxLoad = Math.max(80, Math.max.apply(null, days.map(function (x) { return x.load; })));
+    var barW = Math.max(8, Math.floor((w - 36) / days.length) - 4);
+
+    days.forEach(function (item, i) {
+      var x = 18 + i * ((w - 36) / days.length);
+      var bh = Math.round((item.load / maxLoad) * (h - 34));
+      var y = h - 18 - bh;
+      ctx.fillStyle = item.load >= 120 ? "#ec4899" : (item.load >= 75 ? "#f59e0b" : "#38bdf8");
+      ctx.fillRect(x, y, barW, Math.max(2, bh));
+    });
+  }
+  window.drawDailyLoadChart = drawDailyLoadChart;
+
+  function getSelectedDebriefRide() {
+    if (!Array.isArray(cachedRides) || !cachedRides.length) return null;
+    if (selectedDebriefRideId) {
+      var match = cachedRides.find(function (r) { return String(r.id) === String(selectedDebriefRideId); });
+      if (match) return match;
+    }
+    return cachedRides[0];
+  }
+  window.getSelectedDebriefRide = getSelectedDebriefRide;
+
+  function selectDebriefRide(id) {
+    selectedDebriefRideId = id;
+    renderDebrief();
+  }
+  window.selectDebriefRide = selectDebriefRide;
+
+  function renderDebrief() {
+    var summaryEl = document.getElementById("debriefSummary");
+    var zonesEl = document.getElementById("lastRideZones");
+    var listEl = document.getElementById("recentRidesList");
+    var ride = getSelectedDebriefRide();
+
+    if (!ride) {
+      if (summaryEl) summaryEl.textContent = "No ride synced yet. Tap Sync to load recent rides.";
+      if (zonesEl) zonesEl.textContent = "";
+      if (listEl) listEl.textContent = "No rides available.";
+      return;
+    }
+
+    var ftp = getEffectiveFtp();
+    var avgW = ride.average_watts ? Math.round(ride.average_watts) + "W" : "--";
+    var npW = ride.icu_weighted_avg_watts ? Math.round(ride.icu_weighted_avg_watts) + "W" : "--";
+    var load = ride.icu_training_load ? Math.round(ride.icu_training_load) : "--";
+    var ifRatio = ride.icu_weighted_avg_watts && ftp ? (ride.icu_weighted_avg_watts / ftp).toFixed(2) : "--";
+
+    if (summaryEl) {
+      summaryEl.innerHTML =
+        "<strong>" + escapeHtml(ride.name || "Ride") + "</strong> · " +
+        escapeHtml(String(ride.start_date_local || "").slice(0, 10)) + " · " +
+        escapeHtml(fmtDur(ride.moving_time));
+    }
+    if (zonesEl) {
+      zonesEl.textContent =
+        "Avg Power: " + avgW + " · NP: " + npW + " · IF: " + ifRatio + " · Load: " + load + " (FTP ref: " + ftp + "W)";
+    }
+    if (listEl) {
+      listEl.innerHTML = cachedRides.slice(0, 8).map(function (r) {
+        var isSel = String(r.id) === String(ride.id);
+        return (
+          "<div style='padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;'>" +
+            "<div><strong>" + escapeHtml(r.name || "Ride") + "</strong><br/><span style='color:var(--muted);font-size:12px;'>" +
+              escapeHtml(String(r.start_date_local || "").slice(0, 10)) + " · " + escapeHtml(fmtDur(r.moving_time)) +
+              (r.icu_training_load ? " · Load " + Math.round(r.icu_training_load) : "") +
+            "</span></div>" +
+            "<button class='" + (isSel ? "active" : "secondary") + "' type='button' onclick='selectDebriefRide(\"" + escapeHtml(r.id) + "\")'>" +
+              (isSel ? "Selected" : "View") +
+            "</button>" +
+          "</div>"
+        );
+      }).join("");
+    }
+  }
+  window.renderDebrief = renderDebrief;
+
+  function render7DayCalendar() {
+    var el = document.getElementById("sevenDayPlanList");
+    if (!el) return;
+    var overrides = PlanStore.getOverrides();
+    var rows = [];
+    for (var i = 0; i < 7; i++) {
+      var dStr = isoDate(i);
+      var item = overrides[dStr];
+      if (item) {
+        rows.push(
+          "<div style='padding:8px 0;border-bottom:1px solid var(--border);'>" +
+            "<strong>" + escapeHtml(dStr) + ":</strong> " + escapeHtml(item.name) +
+            (item.isRest ? " · <em>Rest</em>" : " · " + item.durationMins + "m · Load ~" + item.tss) +
+          "</div>"
+        );
+      } else {
+        rows.push(
+          "<div style='padding:8px 0;border-bottom:1px solid var(--border);color:var(--muted);'>" +
+            "<strong>" + escapeHtml(dStr) + ":</strong> Open day (ready for Coach Ana plan)" +
+          "</div>"
+        );
       }
-    } catch (_) {}
-    return null;
+    }
+    el.innerHTML = rows.join("");
   }
+  window.render7DayCalendar = render7DayCalendar;
 
-  function getEffectiveFtp() {
-    var manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
-    if (manualFtp >= 100 && manualFtp <= 600) return Math.round(manualFtp);
-    var est42d = get42dEstimatedFtp();
-    if (est42d) return est42d;
-    var latestWithFtp = cachedWellness.slice().reverse().find(function (w) { return w && w.ftp && w.ftp > 0; });
-    return latestWithFtp ? Math.round(latestWithFtp.ftp) : DEFAULT_FTP;
+  function askCoachAna() {
+    var inp = document.getElementById("coachAskInput");
+    var out = document.getElementById("coachWorkspaceBrief");
+    var q = inp ? inp.value.trim() : "";
+    var ftp = getEffectiveFtp();
+    var wt = getLatestWeight();
+    var wkg4m = (ftp * 1.15 / wt).toFixed(2);
+    var reply =
+      (q ? "Question: \"" + q + "\"\n\n" : "") +
+      "At " + wt.toFixed(1) + " kg (target " + TARGET_WEIGHT.toFixed(1) + " kg) and FTP " + ftp + "W (~" + wkg4m + " W/kg est. 4m climbing index):\n" +
+      "• Keep easy/endurance days strictly controlled (Z2) and protect 1–2 targeted climbing/VO2 or threshold efforts per week.\n" +
+      "• Log sleep and readiness before heavy gradient or 4-minute efforts.";
+    if (out) out.textContent = reply;
   }
-  window.getEffectiveFtp = getEffectiveFtp;
+  window.askCoachAna = askCoachAna;
 
-  function getLatestWeight() {
-    var latestWithW = cachedWellness.slice().reverse().find(function (w) { return w && w.weight && w.weight > 0; });
-    return latestWithW ? Number(latestWithW.weight) : 83.0;
+  function buildQuickWorkout() {
+    var out = document.getElementById("workoutBuilderOutput");
+    var ftp = getEffectiveFtp();
+    var z2Low = Math.round(ftp * 0.60);
+    var z2High = Math.round(ftp * 0.72);
+    var climbTarget = Math.round(ftp * 1.12);
+    var text =
+      "Climbing Repeats (FTP " + ftp + "W)\n" +
+      "• Warmup: 12m ramp " + Math.round(ftp * 0.5) + "W -> " + z2High + "W + 3x30s cadence spin-ups\n" +
+      "• Main Set: 4x 4m @ " + climbTarget + "W (seated/standing climb cadence ~70-80 rpm), 3m easy @ " + z2Low + "W between\n" +
+      "• Cooldown: 10m @ " + z2Low + "W";
+    if (out) out.textContent = text;
   }
-  window.getLatestWeight = getLatestWeight;
+  window.buildQuickWorkout = buildQuickWorkout;
+
+  function runClimbSimulation() {
+    var distKm = Number((document.getElementById("climbDistKm") && document.getElementById("climbDistKm").value) || 1.41);
+    var gradePct = Number((document.getElementById("climbGradePct") && document.getElementById("climbGradePct").value) || 7.4);
+    var out = document.getElementById("climbSimOutput");
+    var wt = getLatestWeight() + 8.5; // rider + bike/kit
+    var elevM = distKm * 1000 * (gradePct / 100);
+    var targetW = Math.round(wt * 9.81 * (gradePct / 100) * 4.5); // rough climbing power estimate
+    var mins = Math.max(1, (elevM / Math.max(0.2, (targetW / (wt * 9.81)))) / 60);
+    var text =
+      "Climb: " + distKm.toFixed(2) + " km @ " + gradePct.toFixed(1) + "% (~" + Math.round(elevM) + " m gain)\n" +
+      "• Estimated steady climbing power: ~" + targetW + "W (" + (targetW / getLatestWeight()).toFixed(2) + " W/kg at " + getLatestWeight().toFixed(1) + " kg)\n" +
+      "• Approx. effort duration: ~" + mins.toFixed(1) + " min";
+    if (out) out.textContent = text;
+  }
+  window.runClimbSimulation = runClimbSimulation;
+
+  function generateDailyBrief(forceAi) {
+    var out = document.getElementById("coachOutput");
+    var wsOut = document.getElementById("coachWorkspaceBrief");
+    var latestW = cachedWellness.length ? cachedWellness[cachedWellness.length - 1] : null;
+    var ftp = getEffectiveFtp();
+    var wt = getLatestWeight();
+    var ctl = latestW && typeof latestW.ctl === "number" ? latestW.ctl.toFixed(1) : "--";
+    var atl = latestW && typeof latestW.atl === "number" ? latestW.atl.toFixed(1) : "--";
+    var brief =
+      "Date: " + isoDate(0) + (forceAi ? " (Fresh Sync)" : "") + "\n" +
+      "• FTP: " + ftp + "W · Weight: " + wt.toFixed(1) + " kg (Target: " + TARGET_WEIGHT.toFixed(1) + " kg)\n" +
+      "• Fitness (CTL): " + ctl + " · Fatigue (ATL): " + atl + "\n" +
+      "• Rides synced (14d): " + cachedRides.length;
+    localStorage.setItem("icu_cached_brief", brief);
+    if (out) out.textContent = brief;
+    if (wsOut) wsOut.textContent = brief;
+    return brief;
+  }
+  window.generateDailyBrief = generateDailyBrief;
+
+  function renderAll() {
+    var latestW = cachedWellness.length ? cachedWellness[cachedWellness.length - 1] : null;
+    var ftpEl = document.getElementById("kpiFtp");
+    var wtEl = document.getElementById("kpiWeight");
+    var ctlEl = document.getElementById("kpiCtl");
+    var atlEl = document.getElementById("kpiAtl");
+
+    if (ftpEl) ftpEl.textContent = getEffectiveFtp() + " W";
+    if (wtEl) wtEl.textContent = getLatestWeight().toFixed(1) + " kg";
+    if (ctlEl) ctlEl.textContent = latestW && typeof latestW.ctl === "number" ? latestW.ctl.toFixed(1) : "--";
+    if (atlEl) atlEl.textContent = latestW && typeof latestW.atl === "number" ? latestW.atl.toFixed(1) : "--";
+
+    var startInput = document.getElementById("plan12wStartInput");
+    var savedStart = localStorage.getItem(PLAN_12W_START_KEY);
+    if (startInput && savedStart && !startInput.value) {
+      startInput.value = savedStart;
+    }
+
+    drawTrendChart();
+    drawDailyLoadChart();
+    renderDebrief();
+    render7DayCalendar();
+  }
+  window.renderAll = renderAll;
 
   async function icuFetch(path, options) {
     options = options || {};
     var creds = getCreds();
-    if (!creds.icuKey) throw new Error("Missing Intervals.icu API key. Tap the settings gear to configure.");
+    if (!creds.icuKey) throw new Error("Missing Intervals.icu API key. Tap Settings to add your key.");
 
     var url = "https://intervals.icu/api/v1/athlete/" + encodeURIComponent(creds.athleteId) + path;
     var headers = Object.assign(
@@ -599,7 +752,7 @@
     var creds = getCreds();
     if (!creds.icuKey) {
       toggleSettings(true);
-      setStatus("Add API keys");
+      setStatus("Add API key");
       return;
     }
 
@@ -619,16 +772,12 @@
         icuFetch("/events?oldest=" + newest + "&newest=" + future).catch(function () { return []; })
       ]);
 
-      var wellness = results[0];
-      var activities = results[1];
-      var events = results[2];
-
-      cachedWellness = Array.isArray(wellness) ? wellness : [];
-      cachedRides = (Array.isArray(activities) ? activities : [])
+      cachedWellness = Array.isArray(results[0]) ? results[0] : [];
+      cachedRides = (Array.isArray(results[1]) ? results[1] : [])
         .filter(function (a) { return /Ride|VirtualRide|GravelRide|MountainBikeRide/i.test(a.type || ""); })
         .sort(function (a, b) { return String(b.start_date_local || "").localeCompare(String(a.start_date_local || "")); });
 
-      cachedAllUpcomingEvents = (Array.isArray(events) ? events : [])
+      cachedAllUpcomingEvents = (Array.isArray(results[2]) ? results[2] : [])
         .sort(function (a, b) { return String(a.start_date_local || "").localeCompare(String(b.start_date_local || "")); });
       cachedUpcoming = cachedAllUpcomingEvents.filter(function (e) { return e.category === "WORKOUT"; });
 
@@ -637,15 +786,10 @@
       localStorage.setItem("icu_cache_upcoming", JSON.stringify(cachedUpcoming));
       localStorage.setItem("icu_cache_all_events", JSON.stringify(cachedAllUpcomingEvents));
 
-      restOverrideToday =
-        localStorage.getItem("icu_rest_override_date") === isoDate(0) &&
-        localStorage.getItem("icu_rest_override_val") === "1";
-      if (typeof window.renderAll === "function") window.renderAll();
-      if (typeof window.fetchWeather === "function") window.fetchWeather();
-
+      renderAll();
       var nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       setStatus("Synced " + nowStr);
-      if (typeof window.generateDailyBrief === "function") window.generateDailyBrief(forceAi);
+      generateDailyBrief(forceAi);
     } catch (err) {
       showError((err && err.message) || "Sync failed");
       setStatus("Sync error");
@@ -657,19 +801,12 @@
   window.syncAll = syncAll;
 
   function hydrateCachedData() {
-    try {
-      cachedWellness = safeJsonParse(localStorage.getItem("icu_cache_wellness") || "[]", []);
-      cachedRides = safeJsonParse(localStorage.getItem("icu_cache_rides") || "[]", []);
-      cachedUpcoming = safeJsonParse(localStorage.getItem("icu_cache_upcoming") || "[]", []);
-      cachedAllUpcomingEvents = safeJsonParse(localStorage.getItem("icu_cache_all_events") || "[]", []);
-      if (!cachedAllUpcomingEvents.length && cachedUpcoming.length) cachedAllUpcomingEvents = cachedUpcoming.slice();
-      cachedWorkoutLibrary = safeJsonParse(localStorage.getItem("icu_cache_workout_library") || "[]", []);
-      recommended7DayPlan = safeJsonParse(localStorage.getItem(PLAN_STORE_KEY) || "{}", {});
-    } catch (_) {
-      cachedWellness = [];
-      cachedRides = [];
-      cachedUpcoming = [];
-    }
+    cachedWellness = safeJsonParse(localStorage.getItem("icu_cache_wellness") || "[]", []);
+    cachedRides = safeJsonParse(localStorage.getItem("icu_cache_rides") || "[]", []);
+    cachedUpcoming = safeJsonParse(localStorage.getItem("icu_cache_upcoming") || "[]", []);
+    cachedAllUpcomingEvents = safeJsonParse(localStorage.getItem("icu_cache_all_events") || "[]", []);
+    cachedWorkoutLibrary = safeJsonParse(localStorage.getItem("icu_cache_workout_library") || "[]", []);
+    recommended7DayPlan = safeJsonParse(localStorage.getItem(PLAN_STORE_KEY) || "{}", {});
 
     var savedBrief = localStorage.getItem("icu_cached_brief");
     if (savedBrief) {
@@ -677,19 +814,26 @@
       if (out) out.textContent = savedBrief;
     }
 
-    if (typeof window.renderAll === "function") window.renderAll();
+    renderAll();
     ensureVisibleContent();
   }
   window.hydrateCachedData = hydrateCachedData;
 
   function initApp() {
     ensureVisibleContent();
+    if (localStorage.getItem(EASY_READ_KEY) === "1") {
+      applyEasyReadState(true);
+    }
+    hydrateCachedData();
+    switchCoachTab(activeCoachTab);
+
     var startInput = document.getElementById("plan12wStartInput");
     if (startInput && !startInput.dataset.boundChange) {
       startInput.dataset.boundChange = "1";
       startInput.addEventListener("change", function () {
-        if (typeof window.set12WeekStartDate === "function" && startInput.value) {
-          window.set12WeekStartDate(startInput.value);
+        if (startInput.value) {
+          localStorage.setItem(PLAN_12W_START_KEY, String(startInput.value).slice(0, 10));
+          render7DayCalendar();
         }
       });
     }
