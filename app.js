@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=397").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=398").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -38,13 +38,7 @@ if ("serviceWorker" in navigator) {
             desc = formatKarooSafeSteps(item.steps, ftp);
           }
           if (!isRest && desc) {
-            // Ensure Karoo-safe explicit wattage suffix on percentage lines if missing
-            desc = desc.split("\n").map(line => {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith("-")) return trimmed;
-              if (/\d+w\b/i.test(trimmed)) return trimmed;
-              return `${trimmed} ${ftp}w`;
-            }).join("\n");
+            desc = sanitizeIcuWorkoutForKaroo(desc, ftp);
           }
           current[dateStr] = {
             source: "Coach Ana · AI Plan",
@@ -1836,7 +1830,8 @@ Rules:
 2. First write a brief 3-4 bullet coaching overview explaining the focus of this 7-day block.
 3. Then output a valid JSON array of all 7 days wrapped strictly in <PLAN_JSON>...</PLAN_JSON> tags.
 Each day object must follow this exact schema:
-{"date":"YYYY-MM-DD","title":"Workout Title","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"Why this session fits today","description":"- 15m 60% ${ftp}w\n- 4x4m 110% ${ftp}w\n- 3m 50% ${ftp}w\n- 10m 55% ${ftp}w"}
+{"date":"YYYY-MM-DD","title":"Workout Title","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"Why this session fits today","description":"Warmup\n- 15m 60% ${Math.round(ftp * 0.60)}w\n\nMain Set 4x\n- 4m 110% ${Math.round(ftp * 1.10)}w\n- 3m 50% ${Math.round(ftp * 0.50)}w\n\nCooldown\n- 10m 55% ${Math.round(ftp * 0.55)}w"}
+4. CRITICAL Karoo/Intervals.icu formatting rule: NEVER write inline repeats like "2x20m ... (5m ...)" or parenthesized watts like "(224w)". Always put "Main Set Nx" on its own header line with work and recovery steps on separate "-" lines below it, and ensure the step durations sum to "durationMins".
 For Rest days set "isRest":true, "durationMins":0, "targetTSS":0, "description":"".`;
 
         const rawReply = await callGemini(prompt);
@@ -2103,9 +2098,10 @@ Cooldown
 
       try {
         const phaseCtx = targetPhase ? ` Active 12-Week Plan: Week ${targetPhase.weekNum}/12 (${targetPhase.phase} — ${targetPhase.focus}).` : "";
-        const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W.${phaseCtx} Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % or W grouped under Warmup, Main Set, Cooldown. No markdown code fences.`;
+        const prompt = `Create an Intervals.icu text workout for a cyclist with FTP ${ftp}W.${phaseCtx} Goal: ${goal}. Target duration: ~${mins} minutes. Output ONLY valid Intervals.icu workout builder lines using % and W grouped under Warmup, Main Set (or Main Set Nx on its own header line), Cooldown. Never use inline parentheses or duplicate watts. No markdown code fences.`;
         const steps = await callGemini(prompt);
-        stepsEl.value = steps.replace(/```[a-z]*\n?/gi, "").trim();
+        const rawClean = steps.replace(/```[a-z]*\n?/gi, "").trim();
+        stepsEl.value = sanitizeIcuWorkoutForKaroo(rawClean, ftp);
       } catch {
         stepsEl.value = `Warmup
 - 12m ramp 50%-70%
@@ -2123,10 +2119,11 @@ Cooldown
       const dateStr = document.getElementById("workoutDate")?.value || isoDate(1);
       const name = document.getElementById("workoutName")?.value.trim() || "Ana Adaptive Session";
       const type = document.getElementById("workoutType")?.value || "Ride";
-      const description = document.getElementById("workoutSteps")?.value.trim();
+      const rawDescription = document.getElementById("workoutSteps")?.value.trim();
       const statusEl = document.getElementById("pushStatus");
 
-      if (!description) return;
+      if (!rawDescription) return;
+      const description = sanitizeIcuWorkoutForKaroo(rawDescription, getEffectiveFtp());
       if (statusEl) {
         statusEl.style.display = "block";
         statusEl.style.color = "var(--accent)";
@@ -3997,6 +3994,85 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       }).join("\n").trim();
     }
 
+    function sanitizeIcuWorkoutForKaroo(rawDesc, ftp) {
+      const f = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      const pctToW = p => Math.round((p / 100) * f);
+      const lines = String(rawDesc || "").split(/\r?\n/);
+      const out = [];
+
+      const cleanStepLine = (stepText) => {
+        let s = String(stepText || "").replace(/^[-*•]\s*/, "").trim();
+        if (!s) return "";
+
+        // Remove duplicate parenthesized watts like "80% (224w) 224w" -> "80% 224w"
+        s = s.replace(/(\d+%)\s*\(\d+w\)\s*(\d+w)/gi, "$1 $2");
+        s = s.replace(/\((\d+w)\)/gi, "$1");
+
+        // Normalize ramps: "12m ramp 50%-70%" -> "12m ramp 50%-70% 140w-196w"
+        const rampMatch = s.match(/\b((?:\d+h)?(?:\d+m)?(?:\d+s)?)\s*(?:ramp\s*)?(\d+)%\s*-\s*(\d+)%/i);
+        if (rampMatch && rampMatch[1]) {
+          const p1 = Number(rampMatch[2]);
+          const p2 = Number(rampMatch[3]);
+          return `- ${rampMatch[1]} ramp ${p1}%-${p2}% ${pctToW(p1)}w-${pctToW(p2)}w`;
+        }
+
+        // Normalize single percentage step: "20m 80% ..." -> "20m 80% 224w"
+        const pctMatch = s.match(/\b((?:\d+h)?(?:\d+m)?(?:\d+s)?)\s*(?:@\s*)?(\d+)%/i);
+        if (pctMatch && pctMatch[1]) {
+          const pct = Number(pctMatch[2]);
+          return `- ${pctMatch[1]} ${pct}% ${pctToW(pct)}w`;
+        }
+
+        // Normalize wattage-only step: "20m 224w" -> "20m 80% 224w"
+        const wattMatch = s.match(/\b((?:\d+h)?(?:\d+m)?(?:\d+s)?)\s*(?:@\s*)?(\d+)w\b/i);
+        if (wattMatch && wattMatch[1]) {
+          const w = Number(wattMatch[2]);
+          const pct = Math.round((w / f) * 100);
+          return `- ${wattMatch[1]} ${pct}% ${w}w`;
+        }
+
+        return `- ${s}`;
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        // Expand inline repeat syntax like "- 2x20m 80% (224w) (5m 55% (154w))" or "- 4x4m 110% (3m 50%)"
+        const inlineRep = line.match(/^[-*•]?\s*(\d+)\s*x\s*(.+)$/i);
+        if (inlineRep && /\d+[hms]/i.test(inlineRep[2])) {
+          const reps = Math.max(1, Number(inlineRep[1]));
+          const rest = inlineRep[2].trim();
+          const parenRecovery = rest.match(/\(([^()]*\d+[hms][^()]*)\)\s*$/i);
+          const workPart = parenRecovery ? rest.slice(0, parenRecovery.index).trim() : rest;
+          const recPart = parenRecovery ? parenRecovery[1].trim() : "";
+
+          if (out.length && out[out.length - 1] !== "") out.push("");
+          out.push(`Main Set ${reps}x`);
+          const wLine = cleanStepLine(workPart);
+          if (wLine) out.push(wLine);
+          if (recPart) {
+            const rLine = cleanStepLine(recPart);
+            if (rLine) out.push(rLine);
+          }
+          out.push("");
+          continue;
+        }
+
+        // Section headers (no leading dash)
+        if (!line.startsWith("-") && !line.startsWith("*") && !line.startsWith("•")) {
+          if (out.length && out[out.length - 1] !== "") out.push("");
+          out.push(line.replace(/:$/, ""));
+          continue;
+        }
+
+        const cleaned = cleanStepLine(line);
+        if (cleaned) out.push(cleaned);
+      }
+
+      return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+
     // ============================================================
     // 12-WEEK PERIODIZATION ENGINE (WEEK 1-12)
     // ============================================================
@@ -4642,7 +4718,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
             start_date_local: `${dateStr}T09:00:00`,
             name: rec.name,
             type: rec.type || "Ride",
-            description: rec.description || "Warmup\n- 15m 55%\n\nMain Set\n- 30m 68%\n\nCooldown\n- 10m 50%"
+            description: sanitizeIcuWorkoutForKaroo(rec.description || "Warmup\n- 15m 55%\n\nMain Set\n- 30m 68%\n\nCooldown\n- 10m 50%", getEffectiveFtp())
           })
         });
         if (!silent) {
