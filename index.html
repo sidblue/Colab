@@ -919,6 +919,23 @@
     </div>
 
     <div id="errorBox"></div>
+  <script>
+    window.addEventListener("error", function (e) {
+      var box = document.getElementById("errorBox");
+      if (box) {
+        box.style.display = "block";
+        box.textContent = "Error: " + (e.message || "Script error") + (e.lineno ? " (line " + e.lineno + ")" : "");
+      }
+    });
+    window.addEventListener("unhandledrejection", function (e) {
+      var box = document.getElementById("errorBox");
+      if (box) {
+        box.style.display = "block";
+        box.textContent = "Async error: " + (e.reason && e.reason.message ? e.reason.message : String(e.reason || "Promise rejected"));
+      }
+    });
+  </script>
+
 
     <div class="pages-viewport">
       <div id="pagesTrack" class="pages-track">
@@ -1395,7 +1412,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=392" defer></script>
+  <script src="./app.js?v=393" defer></script>
 
 </body>
 </html>
