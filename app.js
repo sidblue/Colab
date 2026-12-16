@@ -3169,9 +3169,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     }
 
     function speakAnaWelcomeBack(force = false) {
-      if (!force && anaWelcomeSpokenThisLoad) return;
       anaWelcomeSpokenThisLoad = true;
-      speakAnaPhrase("Welcome back, I am Coach Ana.");
     }
 
     function toggleSpeakCoach() {
@@ -5429,28 +5427,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       syncClimbSimDefaults();
       fetchWeather();
 
-      setTimeout(() => {
-        speakAnaWelcomeBack(false);
-      }, 150);
 
-      const unlockWelcomeSpeech = () => {
-        if (!anaWelcomeSpokenThisLoad) {
-          speakAnaWelcomeBack(false);
-        } else if (
-          (!anaAudioPlayer || anaAudioPlayer.paused) &&
-          typeof window !== "undefined" &&
-          "speechSynthesis" in window &&
-          !window.speechSynthesis.speaking
-        ) {
-          speakAnaPhrase("Welcome back, I am Coach Ana.");
-        }
-        ["pointerdown", "touchstart", "keydown"].forEach(evt =>
-          document.removeEventListener(evt, unlockWelcomeSpeech, true)
-        );
-      };
-      ["pointerdown", "touchstart", "keydown"].forEach(evt =>
-        document.addEventListener(evt, unlockWelcomeSpeech, { once: true, capture: true })
-      );
 
       if (icuKey) {
         syncAll(false);
