@@ -747,7 +747,8 @@
       padding: 12px 10px !important;
     }
 
-    #easyReadToggleBtn.active {
+    #easyReadToggleBtn.active,
+    #settingsGearBtn.active {
       background: rgba(56, 189, 248, 0.2);
       color: var(--accent);
       border-color: var(--accent);
@@ -884,7 +885,12 @@
     <div style="display:flex; gap:6px; align-items:center;">
       <button type="button" id="easyReadToggleBtn" class="secondary" aria-label="Toggle larger easy-read text" title="Toggle larger text without glasses" onclick="toggleEasyReadMode()" style="padding:8px 10px; font-weight:800;">Aa+</button>
       <button type="button" id="metricsHelpBtn" class="secondary" aria-label="Explain key metrics" title="Key metrics guide" onclick="toggleMetricsHelp(true)" style="padding:8px 10px; font-weight:800;">?</button>
-      <button type="button" class="secondary" onclick="toggleSettings()">Keys</button>
+      <button type="button" id="settingsGearBtn" class="secondary" aria-label="Settings and API Keys" title="Settings &amp; API Keys" onclick="toggleSettings()" style="padding:8px 10px; display:inline-flex; align-items:center; justify-content:center;">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
       <button type="button" id="syncBtn" onclick="syncAll(false)">Sync</button>
     </div>
   </header>
@@ -898,35 +904,84 @@
   </nav>
 
   <div class="container">
-    <!-- API Keys Drawer -->
-    <div id="settingsPanel" class="card">
-      <div class="kpi-label" style="margin-bottom:8px;">API Credentials</div>
+    <!-- Settings & API Keys Drawer -->
+    <div id="settingsPanel" class="card" style="border-color:rgba(56,189,248,0.45);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid var(--border);">
+        <div>
+          <div class="kpi-label" style="color:var(--accent);">Settings &amp; API Keys</div>
+          <div class="sub" style="font-size:11.5px;">Credentials, rider targets, voice &amp; app cache</div>
+        </div>
+        <button type="button" class="secondary" onclick="toggleSettings(false)" aria-label="Close settings" style="padding:5px 10px; font-weight:800;">✕</button>
+      </div>
+
+      <div class="kpi-label" style="font-size:10.5px; margin-bottom:6px; color:var(--text);">API Credentials</div>
       <div class="field">
         <label for="athleteIdInput">Intervals.icu Athlete ID</label>
         <input id="athleteIdInput" type="text" placeholder="i304327" />
       </div>
       <div class="field">
         <label for="icuKeyInput">Intervals.icu API Key</label>
-        <input id="icuKeyInput" type="password" placeholder="Paste Intervals.icu API key" />
+        <div style="display:flex; gap:6px;">
+          <input id="icuKeyInput" type="password" placeholder="Paste Intervals.icu API key" style="flex:1;" />
+          <button type="button" class="secondary" onclick="toggleKeyVisibility('icuKeyInput', this)" style="padding:0 10px; font-size:12px; flex-shrink:0;">Show</button>
+        </div>
       </div>
       <div class="field">
         <label for="geminiKeyInput">Gemini API Key</label>
-        <input id="geminiKeyInput" type="password" placeholder="Paste Google AI Studio key" />
+        <div style="display:flex; gap:6px;">
+          <input id="geminiKeyInput" type="password" placeholder="Paste Google AI Studio key" style="flex:1;" />
+          <button type="button" class="secondary" onclick="toggleKeyVisibility('geminiKeyInput', this)" style="padding:0 10px; font-size:12px; flex-shrink:0;">Show</button>
+        </div>
       </div>
+
+      <div class="kpi-label" style="font-size:10.5px; margin:12px 0 6px; padding-top:10px; border-top:1px solid var(--border); color:var(--text);">Rider Profile &amp; Targets</div>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;">
+        <div>
+          <label for="settingsFtpInput">FTP Override (W)</label>
+          <input id="settingsFtpInput" type="number" min="100" max="600" step="1" placeholder="Auto (42d)" />
+        </div>
+        <div>
+          <label for="settingsTargetWeightInput">Target Wt (kg)</label>
+          <input id="settingsTargetWeightInput" type="number" min="45" max="130" step="0.5" value="78.0" />
+        </div>
+        <div>
+          <label for="settingsTargetWkgInput">4m Goal W/kg</label>
+          <input id="settingsTargetWkgInput" type="number" min="2.5" max="7.5" step="0.1" value="5.0" />
+        </div>
+      </div>
+
+      <div class="kpi-label" style="font-size:10.5px; margin:12px 0 6px; padding-top:10px; border-top:1px solid var(--border); color:var(--text);">Coach Ana Voice &amp; Display</div>
       <div class="field">
         <label for="anaVoiceSelect">Coach Ana Voice (Gemini TTS)</label>
-        <select id="anaVoiceSelect" onchange="setAnaVoice(this.value)">
-          <option value="Leda">Leda (Warm &amp; Natural)</option>
-          <option value="Kore">Kore (Clear &amp; Engaging)</option>
-          <option value="Zephyr">Zephyr (Bright &amp; Conversational)</option>
-          <option value="Aoede">Aoede (Expressive)</option>
-          <option value="Sulafat">Sulafat (Smooth)</option>
-          <option value="Vindemiatrix">Vindemiatrix (Calm)</option>
-        </select>
+        <div style="display:flex; gap:6px;">
+          <select id="anaVoiceSelect" onchange="setAnaVoice(this.value)" style="flex:1;">
+            <option value="Leda">Leda (Warm &amp; Natural)</option>
+            <option value="Kore">Kore (Clear &amp; Engaging)</option>
+            <option value="Zephyr">Zephyr (Bright &amp; Conversational)</option>
+            <option value="Aoede">Aoede (Expressive)</option>
+            <option value="Sulafat">Sulafat (Smooth)</option>
+            <option value="Vindemiatrix">Vindemiatrix (Calm)</option>
+          </select>
+          <button type="button" class="secondary" onclick="testAnaVoice()" style="padding:0 11px; font-size:12px; flex-shrink:0;">Test</button>
+        </div>
       </div>
-      <div style="display:flex; gap:8px;">
-        <button type="button" onclick="saveKeys()">Save &amp; Sync</button>
-        <button type="button" class="secondary" onclick="toggleSettings()">Close</button>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:12px;">
+        <div>
+          <div style="font-size:13px; font-weight:700;">Easy-Read Large Text (Aa+)</div>
+          <div class="sub" style="font-size:11px;">Boost font sizes across all cards &amp; charts</div>
+        </div>
+        <button type="button" id="settingsEasyReadBtn" class="secondary" onclick="toggleEasyReadMode(); syncSettingsDrawerFields();" style="padding:6px 11px; font-size:12px;">Off</button>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <button type="button" onclick="saveKeys()" style="flex:1; min-width:130px;">Save &amp; Sync</button>
+        <button type="button" class="secondary" onclick="toggleSettings(false)">Close</button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
+        <span class="sub" style="font-size:11px;">Coach Ana v402 • PWA Cache</span>
+        <button type="button" class="secondary" onclick="clearAppCacheAndReload()" style="padding:5px 10px; font-size:11.5px; color:var(--amber); border-color:rgba(245,158,11,0.45);">Reset Cache &amp; Reload</button>
       </div>
     </div>
 
@@ -1434,7 +1489,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=401" defer></script>
+  <script src="./app.js?v=402" defer></script>
 
 </body>
 </html>

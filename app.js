@@ -1,13 +1,13 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=401").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=402").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
     // CONFIG & STATE
     // ============================================================
     const DEFAULT_FTP = 280;
-    const TARGET_WEIGHT = 78.0;
-    const TARGET_4M_WKG = 5.0;
+    let TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
+    let TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
     const MAX_PAGE_IDX = 4;
 
     let currentPageIdx = 0;
@@ -268,10 +268,68 @@ if ("serviceWorker" in navigator) {
       box.style.display = text ? "block" : "";
     }
 
+    function syncSettingsDrawerFields() {
+      const { athleteId, icuKey, geminiKey } = getCreds();
+      const idEl = document.getElementById("athleteIdInput");
+      const icuEl = document.getElementById("icuKeyInput");
+      const gemEl = document.getElementById("geminiKeyInput");
+      const voiceEl = document.getElementById("anaVoiceSelect");
+      const ftpEl = document.getElementById("settingsFtpInput");
+      const wtEl = document.getElementById("settingsTargetWeightInput");
+      const wkgEl = document.getElementById("settingsTargetWkgInput");
+      const easyBtn = document.getElementById("settingsEasyReadBtn");
+
+      if (idEl) idEl.value = athleteId;
+      if (icuEl) icuEl.value = icuKey;
+      if (gemEl) gemEl.value = geminiKey;
+      if (voiceEl) voiceEl.value = ANA_GEMINI_VOICE;
+      if (ftpEl) ftpEl.value = localStorage.getItem("icu_manual_ftp_w") || "";
+      if (wtEl) wtEl.value = TARGET_WEIGHT.toFixed(1);
+      if (wkgEl) wkgEl.value = TARGET_4M_WKG.toFixed(1);
+      if (easyBtn) {
+        const isEasy = document.body.classList.contains("easy-read");
+        easyBtn.textContent = isEasy ? "On" : "Off";
+        easyBtn.classList.toggle("active", isEasy);
+      }
+    }
+
     function toggleSettings(forceOpen) {
       const panel = document.getElementById("settingsPanel");
+      const gearBtn = document.getElementById("settingsGearBtn");
       if (!panel) return;
-      panel.classList.toggle("open", typeof forceOpen === "boolean" ? forceOpen : !panel.classList.contains("open"));
+      const willOpen = typeof forceOpen === "boolean" ? forceOpen : !panel.classList.contains("open");
+      if (willOpen) syncSettingsDrawerFields();
+      panel.classList.toggle("open", willOpen);
+      if (gearBtn) gearBtn.classList.toggle("active", willOpen);
+    }
+
+    function toggleKeyVisibility(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const showing = inp.type === "text";
+      inp.type = showing ? "password" : "text";
+      if (btn) btn.textContent = showing ? "Show" : "Hide";
+    }
+
+    function testAnaVoice() {
+      if (typeof speakAnaPhrase === "function") {
+        speakAnaPhrase("Hi, I am Coach Ana. Your voice settings are ready.");
+      }
+    }
+
+    async function clearAppCacheAndReload() {
+      setStatus("Clearing cache...");
+      try {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+      } catch {}
+      window.location.reload(true);
     }
 
     function saveKeys() {
@@ -283,8 +341,32 @@ if ("serviceWorker" in navigator) {
       localStorage.setItem("icu_key", icuKey);
       localStorage.setItem("gemini_key", geminiKey);
 
+      const ftpVal = Number(document.getElementById("settingsFtpInput")?.value || 0);
+      if (ftpVal >= 100 && ftpVal <= 600) {
+        localStorage.setItem("icu_manual_ftp_w", String(Math.round(ftpVal)));
+      } else {
+        localStorage.removeItem("icu_manual_ftp_w");
+      }
+
+      const wtVal = Number(document.getElementById("settingsTargetWeightInput")?.value || 0);
+      if (wtVal >= 45 && wtVal <= 130) {
+        TARGET_WEIGHT = Number(wtVal.toFixed(1));
+        localStorage.setItem("icu_target_weight_kg", String(TARGET_WEIGHT));
+      }
+
+      const wkgVal = Number(document.getElementById("settingsTargetWkgInput")?.value || 0);
+      if (wkgVal >= 2.5 && wkgVal <= 7.5) {
+        TARGET_4M_WKG = Number(wkgVal.toFixed(1));
+        localStorage.setItem("icu_target_4m_wkg", String(TARGET_4M_WKG));
+      }
+
       toggleSettings(false);
-      syncAll(true);
+      renderAll();
+      if (icuKey) {
+        syncAll(true);
+      } else {
+        setStatus("Settings saved");
+      }
     }
 
     // ============================================================
@@ -327,6 +409,8 @@ if ("serviceWorker" in navigator) {
     }
 
     function getEffectiveFtp() {
+      const manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
+      if (manualFtp >= 100 && manualFtp <= 600) return Math.round(manualFtp);
       const est42d = get42dEstimatedFtp();
       if (est42d) return est42d;
       const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
@@ -522,7 +606,7 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     async function icuFetch(path, options = {}) {
       const { athleteId, icuKey } = getCreds();
-      if (!icuKey) throw new Error("Missing Intervals.icu API key. Tap Keys to configure.");
+      if (!icuKey) throw new Error("Missing Intervals.icu API key. Tap the settings gear to configure.");
 
       const url = `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`;
       const res = await fetch(url, {
@@ -799,7 +883,7 @@ if ("serviceWorker" in navigator) {
         <div class="card" style="padding:11px 12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
             <div class="kpi-label">Mallorca Climbing Target</div>
-            <span class="sub" style="color:var(--accent); font-weight:700;">5.0 W/kg 4-Min Goal</span>
+            <span class="sub" style="color:var(--accent); font-weight:700;">${TARGET_4M_WKG.toFixed(1)} W/kg 4-Min Goal</span>
           </div>
           <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; text-align:center;">
             <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
@@ -807,8 +891,8 @@ if ("serviceWorker" in navigator) {
               <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${target4mW} W</div>
             </div>
             <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
-              <div class="sub" style="font-size:11px;">4m @ 78.0kg</div>
-              <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">390 W</div>
+              <div class="sub" style="font-size:11px;">4m @ ${TARGET_WEIGHT.toFixed(1)}kg</div>
+              <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">${Math.round(TARGET_WEIGHT * TARGET_4M_WKG)} W</div>
             </div>
             <div style="padding:8px 6px;">
               <div class="sub" style="font-size:11px;">VO2 Zone</div>
@@ -924,7 +1008,7 @@ if ("serviceWorker" in navigator) {
       nCard.innerHTML = `
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <div class="kpi-label">78 kg Cut &amp; Fueling Guardrails</div>
+            <div class="kpi-label">${TARGET_WEIGHT.toFixed(0)} kg Cut &amp; Fueling Guardrails</div>
             <span class="sub" style="color:var(--amber); font-weight:700;">${kgToGo.toFixed(1)} kg to go</span>
           </div>
           <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">
@@ -1550,7 +1634,7 @@ ${trkptsXml}
 
     async function callGemini(promptText) {
       const { geminiKey } = getCreds();
-      if (!geminiKey) throw new Error("Missing Gemini API key. Tap Keys to configure.");
+      if (!geminiKey) throw new Error("Missing Gemini API key. Tap the settings gear to configure.");
 
       let lastErr = null;
       for (const model of GEMINI_MODELS) {
@@ -4870,7 +4954,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       const listEl = document.getElementById("icuLibraryList");
       const { icuKey } = getCreds();
       if (!icuKey) {
-        if (statusEl) statusEl.textContent = "Add your Intervals.icu API key in Keys to view your library.";
+        if (statusEl) statusEl.textContent = "Add your Intervals.icu API key in Settings to view your library.";
         return;
       }
       if (manual && statusEl) statusEl.textContent = "Loading Intervals.icu workout library...";
@@ -5274,15 +5358,8 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         toggleEasyReadMode(true);
       }
 
-      const { athleteId, icuKey, geminiKey } = getCreds();
-      const idEl = document.getElementById("athleteIdInput");
-      const icuEl = document.getElementById("icuKeyInput");
-      const gemEl = document.getElementById("geminiKeyInput");
-      const voiceEl = document.getElementById("anaVoiceSelect");
-      if (idEl) idEl.value = athleteId;
-      if (icuEl) icuEl.value = icuKey;
-      if (gemEl) gemEl.value = geminiKey;
-      if (voiceEl) voiceEl.value = ANA_GEMINI_VOICE;
+      syncSettingsDrawerFields();
+      const { icuKey } = getCreds();
 
       hydrateStravaArchive();
       hydrateCachedData();
@@ -5307,6 +5384,6 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       if (icuKey) {
         syncAll(false);
       } else {
-        setStatus("Tap Keys to add API keys");
+        setStatus("Tap the gear icon for API keys");
       }
     })();
