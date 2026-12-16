@@ -745,6 +745,7 @@ if ("serviceWorker" in navigator) {
     // MAIN RENDER PIPELINE
     // ============================================================
     function renderAll() {
+      syncClimbSimDefaults();
       renderOverviewKpis();
       renderOverviewSnapshots();
       renderPowerProfileCard();
@@ -1592,10 +1593,13 @@ ${trkptsXml}
       }
     }
 
-    function exportAllMallorcaRoutesGpx() {
-      MALLORCA_CAMP_ROUTES.forEach((r, idx) => {
-        setTimeout(() => exportMallorcaRouteGpx(r.id), idx * 280);
-      });
+    async function exportAllMallorcaRoutesGpx() {
+      for (let idx = 0; idx < MALLORCA_CAMP_ROUTES.length; idx++) {
+        await exportMallorcaRouteGpx(MALLORCA_CAMP_ROUTES[idx].id);
+        if (idx < MALLORCA_CAMP_ROUTES.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
+      }
     }
 
     function simulateMallorcaRoute(routeId) {
@@ -1898,6 +1902,11 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
 
       const cleanText = rawText.replace(/<PLAN_JSON>[\s\S]*?<\/PLAN_JSON>/gi, "").trim();
       let jsonStr = match[1].trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+      const firstBracket = jsonStr.indexOf("[");
+      const lastBracket = jsonStr.lastIndexOf("]");
+      if (firstBracket !== -1 && lastBracket !== -1 && lastBracket > firstBracket) {
+        jsonStr = jsonStr.slice(firstBracket, lastBracket + 1);
+      }
       const parsed = safeJsonParse(jsonStr, null);
       if (Array.isArray(parsed) && parsed.length) {
         PlanStore.saveDays(parsed);
@@ -2541,7 +2550,10 @@ Cooldown
         if (pct > 0) {
           ctx.fillStyle = "#e2e8f0";
           ctx.font = "10px sans-serif";
-          ctx.fillText(`${pct}%`, x + 1, Math.max(11, y - 4));
+          const pctText = `${pct}%`;
+          const textW = ctx.measureText(pctText).width;
+          const labelX = Math.min(Math.max(2, x + barW / 2 - textW / 2), w - textW - 2);
+          ctx.fillText(pctText, labelX, Math.max(11, y - 4));
         }
 
         ctx.fillStyle = "#94a3b8";
