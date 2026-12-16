@@ -2986,13 +2986,12 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-        const prompt = `Read the following cycling coaching message aloud in a warm, natural, conversational British female voice:\n\n${phrase}`;
         const res = await fetch(url, {
           method: "POST",
           signal: controller.signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
+            contents: [{ parts: [{ text: phrase }] }],
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: {
@@ -5430,18 +5429,28 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       syncClimbSimDefaults();
       fetchWeather();
 
-      const splash = document.getElementById("anaSplash");
-      if (splash && splash.style.display !== "none" && !splash.classList.contains("hidden")) {
-        const unlockWelcomeSpeech = () => {
+      setTimeout(() => {
+        speakAnaWelcomeBack(false);
+      }, 150);
+
+      const unlockWelcomeSpeech = () => {
+        if (!anaWelcomeSpokenThisLoad) {
           speakAnaWelcomeBack(false);
-          ["pointerdown", "touchstart", "keydown"].forEach(evt =>
-            document.removeEventListener(evt, unlockWelcomeSpeech, true)
-          );
-        };
+        } else if (
+          (!anaAudioPlayer || anaAudioPlayer.paused) &&
+          typeof window !== "undefined" &&
+          "speechSynthesis" in window &&
+          !window.speechSynthesis.speaking
+        ) {
+          speakAnaPhrase("Welcome back, I am Coach Ana.");
+        }
         ["pointerdown", "touchstart", "keydown"].forEach(evt =>
-          document.addEventListener(evt, unlockWelcomeSpeech, { once: true, capture: true })
+          document.removeEventListener(evt, unlockWelcomeSpeech, true)
         );
-      }
+      };
+      ["pointerdown", "touchstart", "keydown"].forEach(evt =>
+        document.addEventListener(evt, unlockWelcomeSpeech, { once: true, capture: true })
+      );
 
       if (icuKey) {
         syncAll(false);
