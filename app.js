@@ -22,6 +22,63 @@ if ("serviceWorker" in navigator) {
     let cachedAllUpcomingEvents = [];
     let cachedWorkoutLibrary = [];
     let recommended7DayPlan = {};
+    const PLAN_STORE_KEY = "icu_rec_7day_plan_v1";
+
+    const PlanStore = {
+      getOverrides() {
+        const raw = safeJsonParse(localStorage.getItem(PLAN_STORE_KEY), {});
+        return (raw && typeof raw === "object" && !Array.isArray(raw)) ? raw : {};
+      },
+      saveDays(daysArray) {
+        if (!Array.isArray(daysArray) || !daysArray.length) return {};
+        const ftp = getEffectiveFtp();
+        const current = this.getOverrides();
+        daysArray.forEach(item => {
+          if (!item || !item.date) return;
+          const dateStr = String(item.date).slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return;
+          const isRest = Boolean(item.isRest) || String(item.type || "").toLowerCase() === "rest" || Number(item.durationMins) === 0;
+          let desc = String(item.description || "").trim();
+          if (!isRest && !desc && Array.isArray(item.steps)) {
+            desc = formatKarooSafeSteps(item.steps, ftp);
+          }
+          if (!isRest && desc) {
+            // Ensure Karoo-safe explicit wattage suffix on percentage lines if missing
+            desc = desc.split("\n").map(line => {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith("-")) return trimmed;
+              if (/\d+w\b/i.test(trimmed)) return trimmed;
+              return `${trimmed} ${ftp}w`;
+            }).join("\n");
+          }
+          current[dateStr] = {
+            source: "Coach Ana · AI Plan",
+            isCoachOverride: true,
+            isRest,
+            name: String(item.title || item.name || (isRest ? "Rest & Recovery Day" : "Coach Session")).trim(),
+            type: "Ride",
+            durationMins: isRest ? 0 : Math.max(15, Math.round(Number(item.durationMins) || 60)),
+            tss: isRest ? 0 : Math.max(0, Math.round(Number(item.targetTSS ?? item.tss) || 50)),
+            rationale: String(item.rationale || "Recommended by Coach Ana based on your current readiness & 7-day calendar.").trim(),
+            description: isRest ? "" : desc,
+            updatedAt: new Date().toISOString()
+          };
+          if (skippedPlanDates && skippedPlanDates[dateStr]) {
+            delete skippedPlanDates[dateStr];
+          }
+        });
+        localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates || {}));
+        recommended7DayPlan = current;
+        localStorage.setItem(PLAN_STORE_KEY, JSON.stringify(current));
+        window.dispatchEvent(new CustomEvent("coachPlanUpdated", { detail: current }));
+        return current;
+      },
+      clearAll() {
+        recommended7DayPlan = {};
+        localStorage.removeItem(PLAN_STORE_KEY);
+        window.dispatchEvent(new CustomEvent("coachPlanUpdated", { detail: {} }));
+      }
+    };
     function safeJsonParse(raw, fallback) {
       if (!raw || typeof raw !== "string") return fallback;
       try {
@@ -33,7 +90,6 @@ if ("serviceWorker" in navigator) {
     }
 
     let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
-    let recommended7DayPlan = safeJsonParse(localStorage.getItem("icu_rec_7day_plan_v1"), {});
     let powerCurve = null;
     let chartMode = "load";
     let activeCoachTab = "brief";
@@ -1531,9 +1587,21 @@ ${trkptsXml}
         ? `\n- Active 12-Week Periodization Plan (Start ${getDefaultMondayStart()}): Week ${p12.weekNum}/12 — ${p12.phase}. Mesocycle Focus: ${p12.focus}. Key Session: ${p12.keySession}.`
         : "";
 
-      const upcomingLine = Array.isArray(cachedUpcoming) && cachedUpcoming.length
-        ? `\n- Scheduled Upcoming Events: ${cachedUpcoming.slice(0, 5).map(e => `${(e.start_date_local || "").slice(0, 10)} — ${e.name || e.category}`).join("; ")}.`
-        : "";
+      const calendar7d = typeof get7DayPlanItems === "function" ? get7DayPlanItems() : [];
+      const upcomingLine = calendar7d.length
+        ? `\n- Current 7-Day Training Calendar (Shared State):\n${calendar7d.map(d => {
+            if (d.completedToday.length) {
+              return `  * ${d.dateStr} (${d.dayName}): [COMPLETED] ${d.completedToday.map(r => r.name).join(", ")}`;
+            }
+            if (d.scheduledEvents.length) {
+              return `  * ${d.dateStr} (${d.dayName}): [SCHEDULED IN ICU] ${d.scheduledEvents.map(e => `${e.name} (${e.icu_training_load ? Math.round(e.icu_training_load) + " TSS" : "planned"})`).join(", ")}`;
+            }
+            const rec = d.recommendation;
+            return `  * ${d.dateStr} (${d.dayName}): [PLANNED - ${rec?.isCoachOverride ? "COACH ANA" : "12W BASE"}] ${rec?.name || "Rest"} (${rec?.isRest ? "Rest, 0m, 0 TSS" : `${rec?.durationMins}m, ~${rec?.tss} TSS`})`;
+          }).join("\n")}`
+        : (Array.isArray(cachedUpcoming) && cachedUpcoming.length
+          ? `\n- Scheduled Upcoming Events: ${cachedUpcoming.slice(0, 5).map(e => `${(e.start_date_local || "").slice(0, 10)} — ${e.name || e.category}`).join("; ")}.`
+          : "");
 
       return `Athlete Profile & Telemetry:
 - Today's Local Date: ${todayStr} (always check ride dates against ${todayStr}—never call a ride from ${todayStr} "yesterday's ride").
@@ -1624,131 +1692,6 @@ Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's
       }
     }
 
-    function saveRecommended7DayPlan() {
-      try {
-        localStorage.setItem("icu_rec_7day_plan_v1", JSON.stringify(recommended7DayPlan || {}));
-      } catch {}
-    }
-
-    function normalizePlanDayObj(rawDay, dateStr, ftp) {
-      const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
-      if (!rawDay || rawDay.isRest) {
-        return {
-          source: "Coach Ana · 7-Day Plan",
-          isRest: true,
-          name: rawDay?.name || "Rest Day",
-          type: "Ride",
-          durationMins: 0,
-          tss: 0,
-          rationale: rawDay?.rationale || "Recovery day to absorb load.",
-          description: ""
-        };
-      }
-
-      const rawSteps = Array.isArray(rawDay.steps) ? rawDay.steps : [];
-      const parsedDesc = rawSteps.length
-        ? formatKarooSafeSteps(rawSteps, safeFtp)
-        : String(rawDay.description || "").trim();
-      const parsedStats = parseIntervalsWorkoutSteps(parsedDesc, safeFtp);
-      const durationMins = Number(rawDay.durationMins) || Math.max(20, Math.round((parsedStats.totalSecs || 3600) / 60));
-      const tss = Number(rawDay.tss) || parsedStats.estTss || Math.round(durationMins * 0.9);
-
-      return {
-        source: "Coach Ana · 7-Day Plan",
-        isRest: false,
-        name: String(rawDay.name || "Structured Ride").slice(0, 60),
-        type: "Ride",
-        durationMins,
-        tss,
-        rationale: String(rawDay.rationale || "Tailored 7-day block session."),
-        description: parsedDesc
-      };
-    }
-
-    async function generateCoach7DayPlan() {
-      const out = document.getElementById("coachOutput");
-      const btn = document.getElementById("gen7DayPlanBtn");
-      const ftp = getEffectiveFtp();
-      const dates = Array.from({ length: 7 }, (_, i) => isoDate(i));
-      const fallbackPlan = {};
-      dates.forEach((dStr, idx) => {
-        fallbackPlan[dStr] = buildDefaultRecommendedWorkoutForDay(idx, dStr, ftp);
-      });
-
-      if (btn) btn.disabled = true;
-      if (out) out.textContent = "Ana is building your 7-day training plan for the calendar...";
-      setStatus("Building 7-day plan...");
-
-      const { geminiKey } = getCreds();
-      if (!geminiKey) {
-        recommended7DayPlan = fallbackPlan;
-        saveRecommended7DayPlan();
-        render7DayCalendar();
-        goToPage(4);
-        if (out) out.textContent = "Loaded your 12-week periodization workouts into the 7-Day Plan calendar. Tap 'Push Week to ICU' when ready.";
-        setStatus("7-day plan ready");
-        if (btn) btn.disabled = false;
-        return;
-      }
-
-      try {
-        const prompt = `${buildAthleteSnapshot()}
-
-Generate a 7-day cycling training plan for these exact dates: ${dates.join(", ")}.
-Use Karoo 2-safe flat steps with explicit % FTP (no ramp steps, e.g. {"t":"4m","p":"115%"}).
-Respect today's readiness/rest override and build toward 5.0 W/kg 4-min climbing and 78 kg.
-
-Return ONLY valid JSON (no markdown fences) in this exact shape:
-{
-  "summary": "Short 2-sentence overview for Ana",
-  "days": {
-    "${dates[0]}": {
-      "isRest": false,
-      "name": "Session Name",
-      "durationMins": 60,
-      "tss": 65,
-      "rationale": "Why today",
-      "steps": [{ "t": "10m", "p": "55%" }, { "t": "40m", "p": "70%" }, { "t": "10m", "p": "52%" }]
-    }
-  }
-}`;
-        const rawReply = await callGemini(prompt);
-        const jsonMatch = rawReply.match(/\{[\s\S]*\}/);
-        const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
-        const aiDays = parsed?.days && typeof parsed.days === "object" ? parsed.days : {};
-
-        const nextPlan = {};
-        dates.forEach((dStr, idx) => {
-          if (aiDays[dStr]) {
-            nextPlan[dStr] = normalizePlanDayObj(aiDays[dStr], dStr, ftp);
-          } else {
-            nextPlan[dStr] = fallbackPlan[dStr];
-          }
-        });
-
-        recommended7DayPlan = nextPlan;
-        saveRecommended7DayPlan();
-        render7DayCalendar();
-
-        const briefText = parsed?.summary
-          ? `${parsed.summary}\n\n7-day plan loaded onto the 7-Day Plan tab—review and tap 'Push Week to ICU' to sync to Intervals.icu.`
-          : "7-day plan loaded onto the 7-Day Plan tab. Tap 'Push Week to ICU' to export/sync to Intervals.icu.";
-        if (out) out.textContent = briefText;
-        localStorage.setItem("icu_cached_brief", briefText);
-        setStatus("7-day plan ready");
-        goToPage(4);
-      } catch (err) {
-        recommended7DayPlan = fallbackPlan;
-        saveRecommended7DayPlan();
-        render7DayCalendar();
-        if (out) out.textContent = `AI plan fallback used (${err.message}). 12-week plan loaded onto the 7-Day Plan tab.`;
-        setStatus("7-day plan ready");
-        goToPage(4);
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    }
-
     async function runGemini(overridePrompt = null) {
       const input = document.getElementById("customQuestion");
       const btn = document.getElementById("askCoachBtn");
@@ -1783,13 +1726,22 @@ Return ONLY valid JSON (no markdown fences) in this exact shape:
           ? "\nCOACHING FOCUS: Break down my 42-day Power-Duration Curve (5s, 15s, 1m, 4m, 8m, 20m, 60m in W and W/kg), pinpoint my top physiological strength vs. biggest limiter relative to my Mallorca 4-min 5.0 W/kg goal, and give 2 concrete session prescriptions to close the gap."
           : "\nCOACHING RULE: Use my 42-day Power-Duration Curve (PDC) strengths/limiters and readiness metrics when giving pacing, interval, or training advice. Be specific with watts and W/kg.";
 
-        const prompt = `${buildAthleteSnapshot()}${modeNote}${pdcInstruction}
+        const wantsScheduleUpdate = /7[-\s]?day|week\s*plan|plan\s*(my|the)\s*week|update\s*(my|the)?\s*(calendar|plan|schedule)|move\s*(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|swap\s*(days|workouts)|reschedule|adjust\s*(my|the)?\s*(week|plan|calendar)|recommend\s*a\s*7/i.test(q);
+        const scheduleJsonInstruction = wantsScheduleUpdate
+          ? `\nCALENDAR SYNC RULE: Because the athlete is asking about their 7-day plan or schedule changes, AFTER your concise coaching response, append a valid JSON array wrapped in <PLAN_JSON>...</PLAN_JSON> tags containing all 7 days starting ${isoDate(0)}. Each object must have: {"date":"YYYY-MM-DD","title":"Session Name","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"Short reason","description":"- 15m 60% ${getEffectiveFtp()}w\n- 3x4m 112% ${getEffectiveFtp()}w\n- 10m 55% ${getEffectiveFtp()}w"}. For rest days set "isRest":true, "durationMins":0, "targetTSS":0, "description":"".`
+          : "";
+
+        const prompt = `${buildAthleteSnapshot()}${modeNote}${pdcInstruction}${scheduleJsonInstruction}
 
 Athlete question: ${q}
 
 Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific with numbers, and actionable.`;
-        const reply = await callGemini(prompt);
-        coachChatHistory.push({ role: "Ana", text: reply });
+        const rawReply = await callGemini(prompt);
+        const parsedReply = extractAndApplyCoachPlanJson(rawReply);
+        coachChatHistory.push({ role: "Ana", text: parsedReply.cleanText });
+        if (parsedReply.updatedCount > 0) {
+          setStatus(`Coach Ana updated ${parsedReply.updatedCount} day${parsedReply.updatedCount === 1 ? "" : "s"} on your 7-Day Calendar`);
+        }
       } catch (err) {
         coachChatHistory.push({ role: "Error", text: err.message });
       } finally {
@@ -1797,6 +1749,80 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
         renderCoachChat();
       }
     }
+
+    function extractAndApplyCoachPlanJson(rawText) {
+      if (!rawText || typeof rawText !== "string") return { cleanText: "", updatedCount: 0 };
+      const match = rawText.match(/<PLAN_JSON>([\s\S]*?)<\/PLAN_JSON>/i);
+      if (!match) return { cleanText: rawText.trim(), updatedCount: 0 };
+
+      const cleanText = rawText.replace(/<PLAN_JSON>[\s\S]*?<\/PLAN_JSON>/gi, "").trim();
+      let jsonStr = match[1].trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+      const parsed = safeJsonParse(jsonStr, null);
+      if (Array.isArray(parsed) && parsed.length) {
+        PlanStore.saveDays(parsed);
+        return {
+          cleanText: `${cleanText}\n\n✓ 7-Day Calendar updated (${parsed.length} days synced).`,
+          updatedCount: parsed.length
+        };
+      }
+      return { cleanText, updatedCount: 0 };
+    }
+
+    async function generateCoach7DayPlan(fromCalendarTab = false) {
+      const btnCoach = document.getElementById("gen7DayCoachBtn");
+      const btnCal = document.getElementById("calAskCoachPlanBtn");
+      if (btnCoach) { btnCoach.disabled = true; btnCoach.textContent = "Planning..."; }
+      if (btnCal) { btnCal.disabled = true; btnCal.textContent = "Planning..."; }
+      setStatus("Coach Ana is building your 7-day plan...");
+      showError("");
+
+      try {
+        const ftp = getEffectiveFtp();
+        const startStr = isoDate(0);
+        const prompt = `${buildAthleteSnapshot()}
+
+Task: Build a tailored 7-day cycling training plan starting ${startStr} through ${isoDate(6)}.
+Rules:
+1. Respect any [COMPLETED] rides or [SCHEDULED IN ICU] workouts already on the calendar unless adjustment is clearly needed, and fill/optimize the remaining days around my current CTL/ATL/TSB, readiness, and 4-min Mallorca climbing goal.
+2. First write a brief 3-4 bullet coaching overview explaining the focus of this 7-day block.
+3. Then output a valid JSON array of all 7 days wrapped strictly in <PLAN_JSON>...</PLAN_JSON> tags.
+Each day object must follow this exact schema:
+{"date":"YYYY-MM-DD","title":"Workout Title","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"Why this session fits today","description":"- 15m 60% ${ftp}w\n- 4x4m 110% ${ftp}w\n- 3m 50% ${ftp}w\n- 10m 55% ${ftp}w"}
+For Rest days set "isRest":true, "durationMins":0, "targetTSS":0, "description":"".`;
+
+        const rawReply = await callGemini(prompt);
+        const parsedReply = extractAndApplyCoachPlanJson(rawReply);
+
+        coachChatHistory.push({ role: "You", text: "Build my recommended 7-day training plan." });
+        coachChatHistory.push({ role: "Ana", text: parsedReply.cleanText });
+        renderCoachChat();
+
+        if (parsedReply.updatedCount > 0) {
+          setStatus(`Coach Ana updated your 7-Day Calendar (${parsedReply.updatedCount} days)`);
+          if (fromCalendarTab) {
+            render7DayCalendar();
+          }
+        } else {
+          setStatus("Coach replied (no structured plan block returned)");
+        }
+      } catch (err) {
+        showError(`Coach 7-Day Plan error: ${err.message}`);
+        setStatus("Plan error");
+      } finally {
+        if (btnCoach) { btnCoach.disabled = false; btnCoach.textContent = "Plan 7 Days"; }
+        if (btnCal) { btnCal.disabled = false; btnCal.textContent = "Coach 7d Plan"; }
+      }
+    }
+
+    function clearCoach7DayOverrides() {
+      PlanStore.clearAll();
+      setStatus("Reset 7-Day Calendar back to 12-Week Periodization defaults");
+    }
+
+    window.addEventListener("coachPlanUpdated", () => {
+      if (typeof render7DayCalendar === "function") render7DayCalendar();
+      if (typeof generateDailyBrief === "function") generateDailyBrief(false);
+    });
 
     function getSelectedDebriefRide() {
       if (!Array.isArray(cachedRides) || !cachedRides.length) return null;
@@ -4171,6 +4197,21 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
         };
       }
 
+      const coachOverride = recommended7DayPlan && recommended7DayPlan[dateStr];
+      if (coachOverride && !(skippedPlanDates && skippedPlanDates[dateStr])) {
+        return {
+          source: coachOverride.source || "Coach Ana · AI Plan",
+          isCoachOverride: true,
+          isRest: Boolean(coachOverride.isRest),
+          name: coachOverride.name || "Coach Session",
+          type: coachOverride.type || "Ride",
+          durationMins: Number(coachOverride.durationMins) || 0,
+          tss: Number(coachOverride.tss) || 0,
+          rationale: coachOverride.rationale || "Recommended by Coach Ana.",
+          description: coachOverride.isRest ? "" : (coachOverride.description || "")
+        };
+      }
+
       if (dayOffset === 1 && restOverrideToday && !(skippedPlanDates && skippedPlanDates[dateStr])) {
         const todayStr = isoDate(0);
         const todayP12 = get12WeekPhaseForDate(todayStr);
@@ -4202,10 +4243,6 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
           rationale: "Workout removed from plan for this day — tap Restore to bring it back.",
           description: ""
         };
-      }
-
-      if (recommended7DayPlan && recommended7DayPlan[dateStr]) {
-        return recommended7DayPlan[dateStr];
       }
 
       const daySpec = p12.days?.[dow] || p12.days?.[2];
@@ -4266,8 +4303,13 @@ As Ana, give a concise, practical training analysis of this GPX route (under 110
       const days = get7DayPlanItems();
       const startLabel = days[0]?.shortDate || "";
       const endLabel = days[6]?.shortDate || "";
+      const hasCoachOverrides = days.some(d => d.recommendation && d.recommendation.isCoachOverride);
+      const resetCoachBtn = document.getElementById("resetCoachPlanBtn");
+      if (resetCoachBtn) {
+        resetCoachBtn.style.display = hasCoachOverrides ? "inline-block" : "none";
+      }
       if (subEl && startLabel && endLabel) {
-        subEl.textContent = `${startLabel} – ${endLabel} · 12-Week Plan`;
+        subEl.textContent = `${startLabel} – ${endLabel} · ${hasCoachOverrides ? "Coach Ana + 12-Week Plan" : "12-Week Plan"}`;
       }
 
       let scheduledCount = 0;

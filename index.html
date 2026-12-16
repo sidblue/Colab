@@ -1051,8 +1051,8 @@
                 <textarea id="customQuestion" rows="2" placeholder="Ask Ana (e.g. 'Review my last ride' or 'Easy spin home today')"></textarea>
                 <div style="display:flex; flex-direction:column; gap:6px;">
                   <button type="button" id="askCoachBtn" onclick="runGemini()">Ask</button>
+                  <button type="button" id="gen7DayCoachBtn" class="secondary" onclick="generateCoach7DayPlan()" style="padding:6px 10px; font-size:11.5px; color:var(--accent); border-color:rgba(56,189,248,0.45); white-space:nowrap;">Plan 7 Days</button>
                   <button type="button" id="clearChatBtn" class="secondary" onclick="clearCoachChat()" style="display:none; padding:6px 10px; font-size:12px;">Clear</button>
-                  <button type="button" id="gen7DayPlanBtn" class="secondary" onclick="generateCoach7DayPlan()" style="padding:6px 10px; font-size:12px; color:var(--amber); border-color:rgba(245,158,11,0.45);">7-Day Plan</button>
                 </div>
               </div>
             </div>
@@ -1362,7 +1362,9 @@
                 <div class="kpi-label" style="color:var(--accent);">7-Day Training Calendar</div>
                 <div id="planWeekSubtitle" style="font-size:15px; font-weight:800; color:var(--text); margin-top:2px;">Next 7 Days · Synced with Intervals.icu</div>
               </div>
-              <div style="display:flex; gap:6px; flex-shrink:0;">
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; flex-shrink:0;">
+                <button type="button" id="calAskCoachPlanBtn" class="secondary" style="padding:6px 10px; font-size:12px; color:var(--accent); border-color:rgba(56,189,248,0.45);" onclick="generateCoach7DayPlan(true)">Coach 7d Plan</button>
+                <button type="button" id="resetCoachPlanBtn" class="secondary" style="display:none; padding:6px 10px; font-size:12px; color:var(--amber); border-color:rgba(245,158,11,0.45);" onclick="clearCoach7DayOverrides()">Reset to 12w</button>
                 <button type="button" id="pushWeekIcuBtn" style="padding:6px 10px; font-size:12px;" onclick="pushWeekToIcu()">Push Week to ICU</button>
                 <button type="button" class="secondary" style="padding:6px 10px; font-size:12px;" onclick="refresh7DayPlan()">Refresh</button>
               </div>
@@ -1416,7 +1418,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=394" defer></script>
+  <script src="./app.js?v=395" defer></script>
 
 </body>
 </html>
