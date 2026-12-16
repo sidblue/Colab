@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=402").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=403").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -103,6 +103,9 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     function enterCoachApp(targetPage = 0) {
       window.__coachBootTargetPage = null;
+      if (typeof window.__clearWelcomeUnlockListeners === "function") {
+        window.__clearWelcomeUnlockListeners();
+      }
       if (typeof speakAnaWelcomeBack === "function") {
         speakAnaWelcomeBack(false);
       }
@@ -188,7 +191,7 @@ if ("serviceWorker" in navigator) {
           active = false;
           return;
         }
-        if (e.target.closest("canvas, input, textarea, select, .tab-bar, #coachChatThread")) {
+        if (e.target.closest("canvas, input, textarea, select, table, .tab-bar, #coachChatThread")) {
           active = false;
           return;
         }
@@ -338,7 +341,7 @@ if ("serviceWorker" in navigator) {
           await Promise.all(regs.map(r => r.unregister()));
         }
       } catch {}
-      window.location.reload(true);
+      window.location.reload();
     }
 
     function saveKeys() {
@@ -5436,13 +5439,18 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
 
       const splash = document.getElementById("anaSplash");
       if (splash && splash.style.display !== "none" && !splash.classList.contains("hidden")) {
-        const unlockWelcomeSpeech = () => {
-          speakAnaWelcomeBack(false);
-          ["pointerdown", "touchstart", "keydown"].forEach(evt =>
+        const unlockEvents = ["pointerdown", "touchstart", "keydown"];
+        const clearUnlockListeners = () => {
+          unlockEvents.forEach(evt =>
             document.removeEventListener(evt, unlockWelcomeSpeech, true)
           );
         };
-        ["pointerdown", "touchstart", "keydown"].forEach(evt =>
+        const unlockWelcomeSpeech = () => {
+          clearUnlockListeners();
+          speakAnaWelcomeBack(false);
+        };
+        window.__clearWelcomeUnlockListeners = clearUnlockListeners;
+        unlockEvents.forEach(evt =>
           document.addEventListener(evt, unlockWelcomeSpeech, { once: true, capture: true })
         );
       }
