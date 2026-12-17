@@ -957,6 +957,24 @@ if ("serviceWorker" in navigator) {
       return new Set(["Z1", "Z2"]);
     }
 
+    function getZonePctByKeyForRide(ride) {
+      const pctMap = {};
+      const zoneSecs = ride?.icu_zone_times;
+      if (!Array.isArray(zoneSecs) || !zoneSecs.length) return pctMap;
+
+      const z1ToZ5 = zoneSecs.slice(0, 5).map(z => (typeof z === "object" ? (Number(z?.secs) || 0) : (Number(z) || 0)));
+      const z6Plus = zoneSecs.slice(5).reduce((sum, z) => sum + (typeof z === "object" ? (Number(z?.secs) || 0) : (Number(z) || 0)), 0);
+      const raw6 = [...z1ToZ5, z6Plus];
+      const total = raw6.reduce((a, b) => a + b, 0);
+      if (total <= 0) return pctMap;
+
+      const keys = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6"];
+      keys.forEach((k, i) => {
+        pctMap[k] = Math.round((raw6[i] / total) * 100);
+      });
+      return pctMap;
+    }
+
     function renderYourZonesCard() {
       const host = document.getElementById("overviewSnapshotCards");
       if (!host) return;
@@ -972,9 +990,13 @@ if ("serviceWorker" in navigator) {
       const ftp = getEffectiveFtp();
       const defs = getPowerZoneDefs(ftp);
       const activeZones = getActiveSessionZones();
+      const latestRide = Array.isArray(cachedRides) && cachedRides.length ? cachedRides[0] : null;
+      const pctMap = getZonePctByKeyForRide(latestRide);
+      const hasZonePcts = Object.keys(pctMap).length > 0;
 
       const rowsHtml = defs.map((z, idx) => {
         const inSession = activeZones.has(z.key);
+        const pctVal = hasZonePcts ? (pctMap[z.key] ?? 0) : null;
         return `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; ${idx < defs.length - 1 ? "border-bottom:1px solid var(--border);" : ""} ${inSession ? "background:rgba(56,189,248,0.08);" : ""}">
             <div style="display:flex; align-items:center; gap:9px; min-width:0;">
@@ -982,7 +1004,10 @@ if ("serviceWorker" in navigator) {
               <span style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;">${escapeHtml(z.key)} · ${escapeHtml(z.name)}</span>
               ${inSession ? `<span style="font-size:10px; font-weight:800; letter-spacing:0.04em; padding:2px 6px; border-radius:5px; background:rgba(56,189,248,0.18); color:var(--accent); white-space:nowrap;">TODAY</span>` : ""}
             </div>
-            <span class="sub" style="color:var(--text); font-weight:600; white-space:nowrap;">${escapeHtml(z.range)}</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+              <span class="sub" style="color:var(--text); font-weight:600; white-space:nowrap;">${escapeHtml(z.range)}</span>
+              ${pctVal != null ? `<span style="font-size:12px; font-weight:800; color:${z.color}; min-width:34px; text-align:right; white-space:nowrap;">${pctVal}%</span>` : ""}
+            </div>
           </div>
         `;
       }).join("");
@@ -990,7 +1015,7 @@ if ("serviceWorker" in navigator) {
       card.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
           <div class="kpi-label">Power Zones · FTP ${ftp} W</div>
-          <span class="sub" style="color:var(--accent); font-weight:700;">Live Targets</span>
+          <span class="sub" style="color:var(--accent); font-weight:700;">${hasZonePcts ? "Latest Ride %" : "Live Targets"}</span>
         </div>
         <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
           ${rowsHtml}
