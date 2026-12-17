@@ -569,11 +569,31 @@
       transition: none;
     }
 
+    .pages-viewport {
+      overflow: hidden;
+      width: 100%;
+      position: relative;
+    }
+
     .page-section {
       flex: 0 0 100%;
       width: 100%;
       min-width: 100%;
+      max-width: 100%;
       padding: 0 2px;
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .page-section.active {
+      max-height: none;
+      overflow: visible;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
     }
 
     nav.top-nav {
@@ -1118,44 +1138,7 @@
       }
       window.__snapToPage = snapToPage;
 
-      // Ensure touchend / pointerup on pagesTrack always snaps cleanly to nearest page if app.js drag doesn't catch it
-      document.addEventListener("DOMContentLoaded", function () {
-        var track = document.getElementById("pagesTrack");
-        if (!track) return;
-        var startX = 0, startY = 0, tracking = false;
-        track.addEventListener("touchstart", function (ev) {
-          if (!ev.touches || ev.touches.length !== 1) return;
-          startX = ev.touches[0].clientX;
-          startY = ev.touches[0].clientY;
-          tracking = true;
-        }, { passive: true });
-        track.addEventListener("touchend", function (ev) {
-          if (!tracking) return;
-          tracking = false;
-          var touch = ev.changedTouches && ev.changedTouches[0];
-          if (!touch) return;
-          var dx = touch.clientX - startX;
-          var dy = touch.clientY - startY;
-          var currentIdx = 0;
-          for (var i = 0; i <= 4; i++) {
-            var n = document.getElementById("navBtn" + i);
-            if (n && n.classList.contains("active")) { currentIdx = i; break; }
-          }
-          if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-            var nextIdx = dx < 0 ? Math.min(4, currentIdx + 1) : Math.max(0, currentIdx - 1);
-            if (nextIdx !== currentIdx && typeof window.goToPage === "function") {
-              setTimeout(function () {
-                var activeStillSame = document.getElementById("navBtn" + currentIdx)?.classList.contains("active");
-                if (activeStillSame) snapToPage(nextIdx);
-              }, 60);
-            }
-          } else {
-            setTimeout(function () {
-              snapToPage(currentIdx);
-            }, 60);
-          }
-        }, { passive: true });
-      });
+
 
       var prevEnter = window.enterCoachApp;
       if (typeof prevEnter !== "function") {

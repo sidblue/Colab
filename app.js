@@ -118,6 +118,9 @@ if ("serviceWorker" in navigator) {
       const changed = clamped !== currentPageIdx;
       currentPageIdx = clamped;
 
+      const viewport = document.querySelector(".pages-viewport");
+      if (viewport) viewport.scrollLeft = 0;
+
       const track = document.getElementById("pagesTrack");
       if (track) {
         if (instant) track.classList.add("dragging");
@@ -2689,6 +2692,9 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     function loadPresetIntoClimbSim(presetKey, customTitle, customMeta) {
       goToPage(2);
       switchCoachTab("climb");
+      for (let i = 0; i <= MAX_PAGE_IDX; i++) {
+        document.getElementById("navBtn" + i)?.classList.toggle("active", i === 2);
+      }
       if (CLIMB_PRESETS[presetKey]) {
         selectClimbPreset(presetKey);
       } else {
