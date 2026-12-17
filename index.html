@@ -103,7 +103,7 @@
         padding: 0;
       }
 
-      /* PAGE 0: OVERVIEW — 2-column dashboard bento */
+      /* PAGE 0: OVERVIEW — Paired left & right columns on desktop */
       #page0.active {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -111,16 +111,34 @@
         align-items: start;
       }
 
+      /* Top full-width Readiness & Fitness KPI bar */
       #page0.active > .card:first-child {
         grid-column: 1 / -1;
         margin-bottom: 0;
       }
 
+      /* Left column: Weather + Mallorca Climbing Target + Latest Ride */
       #page0.active > #weatherCard,
-      #page0.active > #overviewSnapshotCards,
+      #page0.active > #overviewSnapshotCards {
+        grid-column: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      #page0.active > #overviewSnapshotCards > #yourZonesCard {
+        display: none;
+      }
+
+      /* Right column: Power Zones + 42-Day Power Curve + Nutrition Cut */
       #page0.active > #powerProfileCard,
       #page0.active > #nutritionPlanCard {
+        grid-column: 2;
         min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
       }
 
       #page0.active > #weatherCard > .card,
@@ -1673,5 +1691,36 @@
 
   <script src="./app.js?v=406" defer></script>
 
+
+  <script>
+    (function () {
+      function syncDesktopOverviewPairs() {
+        var isDesktop = window.matchMedia && window.matchMedia("(min-width: 1024px)").matches;
+        var zonesCard = document.getElementById("yourZonesCard");
+        var powerHost = document.getElementById("powerProfileCard");
+        var snapHost = document.getElementById("overviewSnapshotCards");
+        if (!zonesCard || !powerHost || !snapHost) return;
+        if (isDesktop) {
+          if (zonesCard.parentElement !== powerHost) {
+            powerHost.appendChild(zonesCard);
+          }
+        } else if (zonesCard.parentElement !== snapHost) {
+          snapHost.appendChild(zonesCard);
+        }
+      }
+      window.addEventListener("resize", syncDesktopOverviewPairs);
+      document.addEventListener("DOMContentLoaded", syncDesktopOverviewPairs);
+      var origRender = window.renderYourZonesCard;
+      if (typeof origRender === "function") {
+        window.renderYourZonesCard = function () {
+          var res = origRender.apply(this, arguments);
+          syncDesktopOverviewPairs();
+          return res;
+        };
+      } else {
+        setTimeout(syncDesktopOverviewPairs, 250);
+      }
+    })();
+  </script>
 </body>
 </html>
