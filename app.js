@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=409").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=410").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -822,6 +822,18 @@ if ("serviceWorker" in navigator) {
       } else {
         tsbEl.textContent = "--";
         tsbTag.textContent = "--";
+      }
+
+      const atlEl = document.getElementById("atlVal");
+      const atlTag = document.getElementById("atlTag");
+      if (atlEl && atlTag) {
+        if (atl != null) {
+          atlEl.textContent = String(atl);
+          atlTag.textContent = ctl != null ? `CTL ${ctl}` : "7d load";
+        } else {
+          atlEl.textContent = "--";
+          atlTag.textContent = "--";
+        }
       }
 
       const ftp = getEffectiveFtp();
