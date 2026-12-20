@@ -4989,25 +4989,23 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         const rec = d.recommendation;
         const recHtml = (!hasScheduled && !hasCompleted && rec) ? `
           <div onclick="openWorkoutDetail('recommended', '', '${escapeHtml(d.dateStr)}', 0)" style="cursor:pointer; background:#0f172a; border:1px dashed var(--border); border-radius:9px; padding:9px 10px; margin-top:7px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-              <div style="min-width:0; flex:1;">
-                <div style="font-size:10.5px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.03em;">${escapeHtml(rec.source)}</div>
-                <div style="font-size:13.5px; font-weight:800; color:var(--text); margin-top:1px;">${escapeHtml(rec.name)} <span style="font-size:11px; color:var(--accent); font-weight:700;">›</span></div>
-                <div class="sub" style="margin-top:2px;">
-                  ${rec.isRest ? "Rest day (0 TSS)" : `${rec.durationMins}m • ~${rec.tss} TSS`} • ${escapeHtml(rec.rationale)}
-                </div>
-              </div>
-              <div style="display:flex; gap:5px; flex-shrink:0;" onclick="event.stopPropagation();">
-                ${rec.isSkipped
-                  ? `<button type="button" class="secondary" style="padding:5px 9px; font-size:11px; color:var(--green); border-color:rgba(34,197,94,0.45);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', false)">Restore</button>`
-                  : `
-                    ${!rec.isRest ? `<button type="button" style="padding:5px 9px; font-size:11px;" onclick="pushRecommendedDayToIcu('${escapeHtml(d.dateStr)}')">Push to ICU</button>` : ""}
-                    <button type="button" class="secondary" style="padding:5px 8px; font-size:11px;" onclick="editRecommendedDayInBuilder('${escapeHtml(d.dateStr)}')">Edit</button>
-                    <button type="button" class="secondary" style="padding:5px 8px; font-size:11px; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', true)">Skip</button>
-                  `}
+            <div style="width:100%;">
+              <div style="font-size:11.5px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">${escapeHtml(rec.source)}</div>
+              <div style="font-size:16px; font-weight:800; color:var(--text); margin-top:3px; line-height:1.3;">${escapeHtml(rec.name)} <span style="font-size:14px; color:var(--accent); font-weight:700;">›</span></div>
+              <div class="sub" style="margin-top:4px; font-size:13.5px; line-height:1.45;">
+                ${rec.isRest ? "Rest day (0 TSS)" : `${rec.durationMins}m • ~${rec.tss} TSS`} • ${escapeHtml(rec.rationale)}
               </div>
             </div>
-            ${rec.description ? `<pre style="margin:7px 0 0; padding:7px 8px; background:#111827; border:1px solid var(--border); border-radius:7px; font-size:11.5px; color:#cbd5e1; white-space:pre-wrap; font-family:inherit; line-height:1.4;">${escapeHtml(rec.description)}</pre>` : ""}
+            ${rec.description ? `<pre style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#cbd5e1; white-space:pre-wrap; font-family:inherit; line-height:1.5;">${escapeHtml(rec.description)}</pre>` : ""}
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.18);" onclick="event.stopPropagation();">
+              ${rec.isSkipped
+                ? `<button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:700; color:var(--green); border-color:rgba(34,197,94,0.45);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', false)">Restore</button>`
+                : `
+                  ${!rec.isRest ? `<button type="button" style="padding:8px 14px; font-size:13px; font-weight:700;" onclick="pushRecommendedDayToIcu('${escapeHtml(d.dateStr)}')">Push to ICU</button>` : ""}
+                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600;" onclick="editRecommendedDayInBuilder('${escapeHtml(d.dateStr)}')">Edit</button>
+                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', true)">Skip</button>
+                `}
+            </div>
           </div>
         ` : "";
 
