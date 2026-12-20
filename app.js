@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=410").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=411").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -149,7 +149,7 @@ if ("serviceWorker" in navigator) {
         requestAnimationFrame(() => {
           const activeRide = getSelectedDebriefRide();
           if (activeRide) renderLastRidePowerZones(activeRide);
-        renderWorkoutEffectiveness(activeRide);
+          renderWorkoutEffectiveness(activeRide);
           drawStravaYearlyChart();
         });
       }
@@ -1672,7 +1672,7 @@ ${trkptsXml}
     // ============================================================
     // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
     // ============================================================
-    const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"];
+    const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
     async function callGemini(promptText) {
       const { geminiKey } = getCreds();
@@ -2639,6 +2639,7 @@ Cooldown
         }
 
         renderLastRidePowerZones(activeRide);
+        renderWorkoutEffectiveness(activeRide);
       }
 
       const list = document.getElementById("ridesList");

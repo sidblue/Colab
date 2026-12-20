@@ -114,15 +114,8 @@
         margin-bottom: 0;
       }
 
-      /* Left column: Weather + Mallorca Target + Latest Ride */
-      #page0.active > #weatherCard {
-        grid-column: 1;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
+      /* Left column: Weather + Mallorca Target + Latest Ride + Zones */
+      #page0.active > #weatherCard,
       #page0.active > #overviewSnapshotCards {
         grid-column: 1;
         min-width: 0;
@@ -131,15 +124,8 @@
         gap: 14px;
       }
 
-      /* Right column: Power Curve + Nutrition Cut + Power Zones */
-      #page0.active > #powerProfileCard {
-        grid-column: 2;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
+      /* Right column: Power Curve + Nutrition Cut */
+      #page0.active > #powerProfileCard,
       #page0.active > #nutritionPlanCard {
         grid-column: 2;
         min-width: 0;
@@ -1319,7 +1305,7 @@
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
-        <span class="sub" style="font-size:11px;">Coach Ana v410 • PWA Cache</span>
+        <span class="sub" style="font-size:11px;">Coach Ana v411 • PWA Cache</span>
         <button type="button" class="secondary" onclick="clearAppCacheAndReload()" style="padding:5px 10px; font-size:11.5px; color:var(--amber); border-color:rgba(245,158,11,0.45);">Reset Cache &amp; Reload</button>
       </div>
     </div>
@@ -1835,7 +1821,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=410" defer></script>
+  <script src="./app.js?v=411" defer></script>
 
 </body>
 </html>
