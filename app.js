@@ -1784,8 +1784,13 @@ ${recentRidesSummary || "None"}`;
 
     function getTodayScheduledContext() {
       const todayStr = isoDate(0);
-      const todayEvents = (cachedUpcoming || []).filter(e => String(e.start_date_local || "").startsWith(todayStr));
-      const isRestScheduled = todayEvents.some(e => /rest|recovery\s*day|off/i.test(`${e.name || ""} ${e.description || ""}`));
+      const todayEvents = (cachedAllUpcomingEvents || cachedUpcoming || []).filter(e =>
+        String(e.start_date_local || "").startsWith(todayStr)
+      );
+      const isRestScheduled = todayEvents.some(e =>
+        (e.category === "NOTE" && /rest|recovery\s*day|off/i.test(`${e.name || ""} ${e.description || ""}`)) ||
+        /rest|recovery\s*day|off/i.test(`${e.name || ""} ${e.description || ""}`)
+      );
       return { todayStr, todayEvents, isRestScheduled };
     }
 
@@ -4910,10 +4915,13 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
 
       items.forEach(d => {
         if (d.scheduledEvents.length > 0) {
-          scheduledCount += d.scheduledEvents.length;
           d.scheduledEvents.forEach(ev => {
-            plannedTss += Number(ev.icu_training_load) || 50;
-            plannedMins += ev.moving_time ? Math.round(ev.moving_time / 60) : 60;
+            const isNoteRest = ev.category === "NOTE" && /rest|recovery\s*day|off/i.test(`${ev.name || ""} ${ev.description || ""}`);
+            if (!isNoteRest) {
+              scheduledCount += 1;
+              plannedTss += Number(ev.icu_training_load) || 50;
+              plannedMins += ev.moving_time ? Math.round(ev.moving_time / 60) : 60;
+            }
           });
         } else if (d.completedToday.length > 0) {
           d.completedToday.forEach(r => {
@@ -4947,8 +4955,13 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         const hasScheduled = d.scheduledEvents.length > 0;
         const hasCompleted = d.completedToday.length > 0;
 
+        const hasRestNote = d.scheduledEvents.some(ev =>
+          ev.category === "NOTE" && /rest|recovery\s*day|off/i.test(`${ev.name || ""} ${ev.description || ""}`)
+        );
         let badgeHtml = `<span style="background:rgba(56,189,248,0.14); color:var(--accent); border:1px solid rgba(56,189,248,0.4); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700;">Open Slot</span>`;
-        if (hasScheduled) {
+        if (hasRestNote) {
+          badgeHtml = `<span style="background:rgba(148,163,184,0.18); color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700;">Rest Day · ICU Note</span>`;
+        } else if (hasScheduled) {
           badgeHtml = `<span style="background:rgba(34,197,94,0.16); color:var(--green); border:1px solid rgba(34,197,94,0.45); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700;">✓ Scheduled in ICU</span>`;
         } else if (hasCompleted) {
           badgeHtml = `<span style="background:rgba(167,139,250,0.16); color:var(--purple); border:1px solid rgba(167,139,250,0.45); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700;">✓ Completed</span>`;
@@ -5013,6 +5026,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
                 ? `<button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:700; color:var(--green); border-color:rgba(34,197,94,0.45);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', false)">Restore</button>`
                 : `
                   ${!rec.isRest ? `<button type="button" style="padding:8px 14px; font-size:13px; font-weight:700;" onclick="pushRecommendedDayToIcu('${escapeHtml(d.dateStr)}')">Push to ICU</button>` : ""}
+                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--accent); border-color:rgba(56,189,248,0.4);" onclick="markRestDayOnIcu('${escapeHtml(d.dateStr)}')">Mark Rest Day</button>
                   <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600;" onclick="editRecommendedDayInBuilder('${escapeHtml(d.dateStr)}')">Edit</button>
                   <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', true)">Skip</button>
                 `}
@@ -5139,6 +5153,33 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       } catch (err) {
         if (!silent) showError(`Push failed: ${err.message}`);
         return false;
+      }
+    }
+
+    async function markRestDayOnIcu(dateStr) {
+      if (!dateStr) return;
+      setStatus(`Adding Rest Day note on ${dateStr}...`);
+      try {
+        await icuFetch("/events", {
+          method: "POST",
+          body: JSON.stringify({
+            category: "NOTE",
+            start_date_local: `${dateStr}T00:00:00`,
+            name: "Rest Day",
+            description: "Scheduled rest day via Coach Ana (0 planned load)."
+          })
+        });
+        if (dateStr === isoDate(0)) {
+          restOverrideToday = true;
+          localStorage.setItem("icu_rest_override_date", isoDate(0));
+          localStorage.setItem("icu_rest_override_val", "1");
+          renderFeedbackWidget();
+          renderYourZonesCard();
+        }
+        await syncAll(false);
+        setStatus(`Added Rest Day note on ${dateStr}`);
+      } catch (err) {
+        showError(`Could not add Rest Day note: ${err.message}`);
       }
     }
 
