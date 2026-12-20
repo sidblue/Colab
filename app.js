@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=413").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=411").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2090,19 +2090,6 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
       askAnaAboutSelectedRide();
     }
 
-    function formatCoachMarkdown(raw) {
-      let s = escapeHtml(String(raw ?? ""));
-      // Convert markdown bold **text** -> <strong>text</strong>
-      s = s.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
-      // Convert inline code `text` -> <code>text</code>
-      s = s.replace(/`([^`\n]+?)`/g, "<code>$1</code>");
-      // Convert leading bullet lines "* " or "- " -> clean bullet "• "
-      s = s.replace(/^(\s*)[*-]\s+/gm, "$1• ");
-      // Convert single *italic* -> <em>italic</em> (after bullets handled)
-      s = s.replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s.,;:!?)]|$)/g, "$1<em>$2</em>");
-      return s;
-    }
-
     function renderCoachChat() {
       const thread = document.getElementById("coachChatThread");
       const clearBtn = document.getElementById("clearChatBtn");
@@ -2123,7 +2110,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
             <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
             ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
           </div>
-          <div style="white-space:pre-wrap; line-height:1.5;">${m.role === "Ana" ? formatCoachMarkdown(m.text) : escapeHtml(m.text)}</div>
+          <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
         </div>
       `).join("");
     }
@@ -4133,7 +4120,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       try {
         const raw = localStorage.getItem("strava_archive_summary_v1");
         if (raw) {
-          cachedStravaArchive = safeJsonParse(raw, null);
+          cachedStravaArchive = JSON.parse(raw);
           if (cachedStravaArchive && (!Number.isFinite(Number(cachedStravaArchive.totalSecs)) || Number(cachedStravaArchive.totalSecs) <= 0)) {
             const rides = Array.isArray(cachedStravaArchive.rides) ? cachedStravaArchive.rides : [];
             const summedSecs = rides.reduce((acc, r) => acc + (Number.isFinite(Number(r.secs)) ? Number(r.secs) : 0), 0);
@@ -5194,6 +5181,95 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       } catch (err) {
         showError(`Could not add Rest Day note: ${err.message}`);
       }
+    }
+
+    
+    function findIcuWorkoutForDate(dateStr) {
+      return (cachedAllUpcomingEvents || []).find(ev =>
+        ev &&
+        ev.id != null &&
+        ev.category === "WORKOUT" &&
+        String(ev.start_date_local || "").slice(0, 10) === dateStr
+      ) || null;
+    }
+
+    async function syncCoachDayToIcu(dateStr, { replaceExisting = true, silent = false } = {}) {
+      const item = get7DayPlanItems().find(d => d.dateStr === dateStr);
+      const rec = item?.recommendation;
+      if (!rec || rec.isSkipped) return { action: "skipped" };
+
+      const existing = findIcuWorkoutForDate(dateStr);
+      const ftp = getEffectiveFtp();
+
+      if (rec.isRest) {
+        if (existing && replaceExisting) {
+          await icuFetch(`/events/${encodeURIComponent(String(existing.id))}`, { method: "DELETE" });
+          if (!silent) setStatus(`Cleared ICU workout on ${dateStr} (Rest Day)`);
+          return { action: "deleted" };
+        }
+        return { action: "noop" };
+      }
+
+      const payload = {
+        category: "WORKOUT",
+        start_date_local: `${dateStr}T09:00:00`,
+        name: rec.name,
+        type: rec.type || "Ride",
+        description: sanitizeIcuWorkoutForKaroo(
+          rec.description || "Warmup\n- 15m 55%\n\nMain Set\n- 30m 68%\n\nCooldown\n- 10m 50%",
+          ftp
+        )
+      };
+
+      if (existing && replaceExisting) {
+        await icuFetch(`/events/${encodeURIComponent(String(existing.id))}`, {
+          method: "PUT",
+          body: JSON.stringify(payload)
+        });
+        if (!silent) setStatus(`Updated ICU "${rec.name}" on ${dateStr}`);
+        return { action: "updated" };
+      }
+
+      if (!existing) {
+        await icuFetch("/events", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        if (!silent) setStatus(`Pushed "${rec.name}" to ${dateStr}`);
+        return { action: "created" };
+      }
+
+      return { action: "kept" };
+    }
+
+    async function syncCoach7DayPlanToIcu(replaceExisting = true) {
+      const btn = document.getElementById("pushWeekIcuBtn");
+      const days = get7DayPlanItems().filter(d => d.completedToday.length === 0 && !d.recommendation?.isSkipped);
+      if (!days.length) {
+        setStatus("Nothing to sync to Intervals.icu");
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      showError("");
+      setStatus(`Syncing ${days.length} days to Intervals.icu...`);
+
+      const counts = { created: 0, updated: 0, deleted: 0, failed: 0 };
+      for (const d of days) {
+        try {
+          const res = await syncCoachDayToIcu(d.dateStr, { replaceExisting, silent: true });
+          if (counts[res.action] != null) counts[res.action]++;
+        } catch {
+          counts.failed++;
+        }
+      }
+
+      if (btn) btn.disabled = false;
+      setStatus(
+        `ICU Sync: +${counts.created} new, ${counts.updated} updated, -${counts.deleted} cleared` +
+        (counts.failed ? `, ${counts.failed} failed` : "")
+      );
+      await syncAll(false);
     }
 
     async function pushWeekToIcu() {
