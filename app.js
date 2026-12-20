@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=411").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=413").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2090,6 +2090,19 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
       askAnaAboutSelectedRide();
     }
 
+    function formatCoachMarkdown(raw) {
+      let s = escapeHtml(String(raw ?? ""));
+      // Convert markdown bold **text** -> <strong>text</strong>
+      s = s.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
+      // Convert inline code `text` -> <code>text</code>
+      s = s.replace(/`([^`\n]+?)`/g, "<code>$1</code>");
+      // Convert leading bullet lines "* " or "- " -> clean bullet "• "
+      s = s.replace(/^(\s*)[*-]\s+/gm, "$1• ");
+      // Convert single *italic* -> <em>italic</em> (after bullets handled)
+      s = s.replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s.,;:!?)]|$)/g, "$1<em>$2</em>");
+      return s;
+    }
+
     function renderCoachChat() {
       const thread = document.getElementById("coachChatThread");
       const clearBtn = document.getElementById("clearChatBtn");
@@ -2110,7 +2123,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
             <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
             ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
           </div>
-          <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
+          <div style="white-space:pre-wrap; line-height:1.5;">${m.role === "Ana" ? formatCoachMarkdown(m.text) : escapeHtml(m.text)}</div>
         </div>
       `).join("");
     }
@@ -4120,7 +4133,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       try {
         const raw = localStorage.getItem("strava_archive_summary_v1");
         if (raw) {
-          cachedStravaArchive = JSON.parse(raw);
+          cachedStravaArchive = safeJsonParse(raw, null);
           if (cachedStravaArchive && (!Number.isFinite(Number(cachedStravaArchive.totalSecs)) || Number(cachedStravaArchive.totalSecs) <= 0)) {
             const rides = Array.isArray(cachedStravaArchive.rides) ? cachedStravaArchive.rides : [];
             const summedSecs = rides.reduce((acc, r) => acc + (Number.isFinite(Number(r.secs)) ? Number(r.secs) : 0), 0);
