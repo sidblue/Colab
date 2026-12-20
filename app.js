@@ -4958,23 +4958,21 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           );
           return `
             <div onclick="openWorkoutDetail('scheduled', '${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', ${evIdx})" style="cursor:pointer; background:#0f172a; border:1px solid rgba(34,197,94,0.45); border-radius:9px; padding:9px 10px; margin-top:7px;">
-              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
-                <div style="min-width:0; flex:1;">
-                  ${isCoachPlanned ? `<div style="font-size:10px; font-weight:800; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px;">★ Coach Ana · Synced</div>` : ""}
-                  <div style="font-size:13.5px; font-weight:800; color:var(--text);">${escapeHtml(ev.name || ev.category || "Workout")} <span style="font-size:11px; color:var(--accent); font-weight:700;">›</span></div>
-                  <div class="sub" style="margin-top:2px;">
-                    ${escapeHtml(ev.category || "WORKOUT")} • ${escapeHtml(ev.type || "Ride")}${durStr ? " • " + durStr : ""}${loadStr ? " • " + loadStr : ""}
-                  </div>
+              <div style="width:100%;">
+                ${isCoachPlanned ? `<div style="font-size:11.5px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">★ Coach Ana · Synced</div>` : ""}
+                <div style="font-size:16px; font-weight:800; color:var(--text); margin-top:3px; line-height:1.3;">${escapeHtml(ev.name || ev.category || "Workout")} <span style="font-size:14px; color:var(--accent); font-weight:700;">›</span></div>
+                <div class="sub" style="margin-top:4px; font-size:13.5px; line-height:1.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${escapeHtml(ev.category || "WORKOUT")} • ${escapeHtml(ev.type || "Ride")}${durStr ? " • " + durStr : ""}${loadStr ? " • " + loadStr : ""}
                 </div>
-                ${evId ? `
-                  <div style="display:flex; gap:5px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;" onclick="event.stopPropagation();">
-                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px;" onclick="editScheduledEventInBuilder('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}')">Edit</button>
-                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="skipScheduledIcuEvent('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', '${escapeHtml(ev.name || "Workout")}')">Skip</button>
-                    <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="deleteIcuCalendarEvent('${escapeHtml(evId)}', '${escapeHtml(ev.name || "Workout")}')">Remove</button>
-                  </div>
-                ` : ""}
               </div>
-              ${descPreview ? `<pre style="margin:7px 0 0; padding:7px 8px; background:#111827; border:1px solid var(--border); border-radius:7px; font-size:11.5px; color:#cbd5e1; white-space:pre-wrap; font-family:inherit; line-height:1.4;">${escapeHtml(descPreview)}</pre>` : ""}
+              ${descPreview ? `<pre style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#cbd5e1; white-space:pre-wrap; font-family:inherit; line-height:1.5;">${escapeHtml(descPreview)}</pre>` : ""}
+              ${evId ? `
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.18);" onclick="event.stopPropagation();">
+                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600;" onclick="editScheduledEventInBuilder('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}')">Edit</button>
+                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="skipScheduledIcuEvent('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', '${escapeHtml(ev.name || "Workout")}')">Skip</button>
+                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="deleteIcuCalendarEvent('${escapeHtml(evId)}', '${escapeHtml(ev.name || "Workout")}')">Remove</button>
+                </div>
+              ` : ""}
             </div>
           `;
         }).join("");
