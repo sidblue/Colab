@@ -149,6 +149,7 @@ if ("serviceWorker" in navigator) {
         requestAnimationFrame(() => {
           const activeRide = getSelectedDebriefRide();
           if (activeRide) renderLastRidePowerZones(activeRide);
+        renderWorkoutEffectiveness(activeRide);
           drawStravaYearlyChart();
         });
       }
@@ -2331,6 +2332,161 @@ Cooldown
     // ============================================================
     // RIDES & POWER ZONE DISTRIBUTION
     // ============================================================
+    
+    // ============================================================
+    // COLOURFUL WORKOUT EFFECTIVENESS RATING ENGINE
+    // ============================================================
+    function findMatchedPlannedEventForRide(ride) {
+      if (!ride) return null;
+      const rDate = (ride.start_date_local || "").slice(0, 10);
+      const allEvents = []
+        .concat(Array.isArray(window.cachedEvents) ? window.cachedEvents : [])
+        .concat(Array.isArray(typeof cachedUpcoming !== "undefined" ? cachedUpcoming : null) ? cachedUpcoming : []);
+      if (!allEvents.length) return null;
+
+      if (ride.paired_event_id != null) {
+        const direct = allEvents.find(e => e && String(e.id) === String(ride.paired_event_id));
+        if (direct) return direct;
+      }
+      return allEvents.find(e => {
+        if (!e) return false;
+        const eDate = (e.start_date_local || e.date || "").slice(0, 10);
+        return eDate === rDate && (e.category === "WORKOUT" || e.workout_doc || e.icu_training_load > 0 || e.moving_time > 0);
+      }) || null;
+    }
+
+    function computeWorkoutEffectiveness(ride, planned) {
+      if (!ride) return null;
+      const ftp = typeof getEffectiveFtp === "function" ? getEffectiveFtp() : 280;
+      const actualLoad = Number(ride.icu_training_load || 0);
+      const actualDur = Number(ride.moving_time || 0);
+      const actualNp = Number(ride.icu_weighted_avg_watts || ride.average_watts || 0);
+      const actualIf = ftp > 0 && actualNp > 0 ? actualNp / ftp : Number(ride.icu_intensity || 0) / 100;
+      const actualEf = Number(ride.icu_efficiency_factor || (ride.average_heartrate > 0 && actualNp > 0 ? actualNp / ride.average_heartrate : 0));
+
+      let plannedLoad = planned ? Number(planned.icu_training_load || planned.load || 0) : 0;
+      let plannedDur = planned ? Number(planned.moving_time || planned.duration || 0) : 0;
+      let plannedIf = planned ? Number(planned.icu_intensity || 0) / 100 : 0;
+      const isMatched = Boolean(planned && (plannedLoad > 0 || plannedDur > 0 || planned.name));
+
+      // Fallback intent target if unplanned
+      if (!isMatched) {
+        plannedLoad = actualLoad > 0 ? Math.max(45, Math.min(140, actualLoad)) : 65;
+        plannedDur = actualDur > 0 ? actualDur : 3600;
+        plannedIf = actualIf > 0 ? (actualIf >= 0.85 ? 0.88 : actualIf >= 0.72 ? 0.78 : 0.65) : 0.72;
+      }
+
+      // 1. Load / Duration Compliance (35%)
+      let loadScore = 80;
+      if (plannedLoad > 0 && actualLoad > 0) {
+        const ratio = actualLoad / plannedLoad;
+        loadScore = Math.max(25, Math.min(100, Math.round(100 - Math.abs(1 - ratio) * 95)));
+      } else if (plannedDur > 0 && actualDur > 0) {
+        const ratio = actualDur / plannedDur;
+        loadScore = Math.max(25, Math.min(100, Math.round(100 - Math.abs(1 - ratio) * 90)));
+      }
+
+      // 2. Intensity / Target Hit (35%)
+      let intScore = 78;
+      if (plannedIf > 0 && actualIf > 0) {
+        const diff = Math.abs(actualIf - plannedIf);
+        intScore = Math.max(25, Math.min(100, Math.round(100 - diff * 240)));
+      }
+
+      // 3. Execution Quality / EF (30%)
+      let execScore = 82;
+      if (actualEf >= 1.55) execScore = 96;
+      else if (actualEf >= 1.35) execScore = 88;
+      else if (actualEf >= 1.15) execScore = 78;
+      else if (actualEf > 0) execScore = 66;
+
+      const total = Math.max(1, Math.min(100, Math.round(loadScore * 0.35 + intScore * 0.35 + execScore * 0.30)));
+
+      let grade = "B", label = "Solid Session", tier = "solid";
+      if (total >= 88) { grade = "A+"; label = "Nailed It"; tier = "elite"; }
+      else if (total >= 78) { grade = "A"; label = "On Target"; tier = "solid"; }
+      else if (total >= 62) { grade = "B"; label = "Mixed Hit"; tier = "mixed"; }
+      else { grade = "C"; label = "Off Plan"; tier = "low"; }
+
+      const loadDeltaPct = plannedLoad > 0 && actualLoad > 0 ? Math.round(((actualLoad - plannedLoad) / plannedLoad) * 100) : null;
+      const verdict = isMatched
+        ? (total >= 85 ? "Right on prescription — great training stimulus." : total >= 70 ? "Good session with minor pacing drift vs plan." : "Load or intensity diverged from the planned workout.")
+        : "Unplanned ride — scored against productive training zone & efficiency.";
+
+      return {
+        total, grade, label, tier, isMatched,
+        plannedName: planned ? (planned.name || "Planned Workout") : "Unplanned Ride",
+        loadScore, intScore, execScore,
+        actualLoad: Math.round(actualLoad),
+        plannedLoad: Math.round(plannedLoad),
+        actualIf: actualIf > 0 ? actualIf.toFixed(2) : "--",
+        plannedIf: plannedIf > 0 ? plannedIf.toFixed(2) : "--",
+        actualEf: actualEf > 0 ? actualEf.toFixed(2) : "--",
+        loadDeltaPct,
+        verdict
+      };
+    }
+
+    function renderWorkoutEffectiveness(ride) {
+      const el = document.getElementById("workoutEffectivenessCard");
+      if (!el) return;
+      if (!ride) {
+        el.style.display = "none";
+        el.innerHTML = "";
+        return;
+      }
+      const planned = findMatchedPlannedEventForRide(ride);
+      const eff = computeWorkoutEffectiveness(ride, planned);
+      if (!eff) {
+        el.style.display = "none";
+        return;
+      }
+      const deltaStr = eff.loadDeltaPct === null ? "" : ` (${eff.loadDeltaPct >= 0 ? "+" : ""}${eff.loadDeltaPct}% load)`;
+      el.className = `eff-card tier-${eff.tier}`;
+      el.style.display = "block";
+      el.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+          <div class="eff-grade-orb eff-orb-${eff.tier}">
+            <div style="font-size:19px; line-height:1;">${eff.grade}</div>
+            <div style="font-size:10px; font-weight:800; opacity:0.9;">${eff.total}/100</div>
+          </div>
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="kpi-label" style="color:#f8fafc; font-size:11px;">Workout Effectiveness</span>
+              <span class="eff-pill eff-pill-${eff.tier}">${eff.label}</span>
+            </div>
+            <div style="font-size:13.5px; font-weight:800; color:#fff; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${escapeHtml(eff.isMatched ? "vs. " + eff.plannedName : "Unplanned · Block Check")}${escapeHtml(deltaStr)}
+            </div>
+            <div class="sub" style="font-size:11.5px; color:#e2e8f0; margin-top:2px;">${escapeHtml(eff.verdict)}</div>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:700; color:#cbd5e1;">
+              <span>Load</span><span>${eff.loadScore}%</span>
+            </div>
+            <div class="eff-bar-track"><div class="eff-bar-fill eff-bar-load" style="width:${eff.loadScore}%"></div></div>
+            <div class="sub" style="font-size:10px; margin-top:2px;">${eff.actualLoad}${eff.isMatched ? " / " + eff.plannedLoad : ""} TSS</div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:700; color:#cbd5e1;">
+              <span>Intensity</span><span>${eff.intScore}%</span>
+            </div>
+            <div class="eff-bar-track"><div class="eff-bar-fill eff-bar-int" style="width:${eff.intScore}%"></div></div>
+            <div class="sub" style="font-size:10px; margin-top:2px;">IF ${eff.actualIf}${eff.isMatched ? " vs " + eff.plannedIf : ""}</div>
+          </div>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:700; color:#cbd5e1;">
+              <span>Execution</span><span>${eff.execScore}%</span>
+            </div>
+            <div class="eff-bar-track"><div class="eff-bar-fill eff-bar-exec" style="width:${eff.execScore}%"></div></div>
+            <div class="sub" style="font-size:10px; margin-top:2px;">EF ${eff.actualEf}</div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderRidesTab() {
       const cutoff = isoDate(-debriefWindowDays);
       const blockRides = cachedRides.filter(r => (r.start_date_local || "").slice(0, 10) >= cutoff);
@@ -2485,12 +2641,14 @@ Cooldown
         const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
         const rowNp = Math.round(r.icu_weighted_avg_watts || r.average_watts || 0);
         const rowTss = Math.round(r.icu_training_load || 0);
+        const rowEff = computeWorkoutEffectiveness(r, findMatchedPlannedEventForRide(r));
+        const rowEffBadge = rowEff ? `<span class="eff-pill eff-pill-${rowEff.tier}" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">${rowEff.grade} ${rowEff.total}</span>` : "";
         return `
           <div class="ride-row" style="padding:8px 0; ${isSelected ? "background:rgba(56,189,248,0.09); margin:0 -8px; padding:8px 8px; border-radius:8px; border-bottom-color:transparent;" : ""}" onclick="selectDebriefRide('${escapeHtml(String(r.id))}')">
             <div style="min-width:0; flex:1;">
               <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
                 <div style="font-weight:700; font-size:13.5px; color:${isSelected ? "var(--accent)" : "var(--text)"}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${isSelected ? "▶ " : ""}${escapeHtml(r.name || "Ride")}
+                  ${isSelected ? "▶ " : ""}${escapeHtml(r.name || "Ride")}${rowEffBadge}
                 </div>
                 <div style="font-size:12.5px; font-weight:800; color:var(--accent); flex-shrink:0;">
                   ${rowNp > 0 ? rowNp + "W" : "--"} <span style="color:var(--muted); font-weight:600;">•</span> <span style="color:var(--amber);">${rowTss} TSS</span>
