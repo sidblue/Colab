@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=406").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=408").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -333,7 +333,7 @@ if ("serviceWorker" in navigator) {
           await Promise.all(regs.map(r => r.unregister()));
         }
       } catch {}
-      window.location.reload(true);
+      window.location.reload();
     }
 
     function saveKeys() {
@@ -415,10 +415,11 @@ if ("serviceWorker" in navigator) {
     function getEffectiveFtp() {
       const manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
       if (manualFtp >= 100 && manualFtp <= 600) return Math.round(manualFtp);
+      const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
+      if (latestWithFtp) return Math.round(latestWithFtp.ftp);
       const est42d = get42dEstimatedFtp();
       if (est42d) return est42d;
-      const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
-      return latestWithFtp ? Math.round(latestWithFtp.ftp) : DEFAULT_FTP;
+      return DEFAULT_FTP;
     }
 
     function getLatestWeight() {
