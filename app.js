@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_7';
-const LEGACY_KEYS = ['coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_8';
+const LEGACY_KEYS = ['coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
