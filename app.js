@@ -3,7 +3,7 @@ if (typeof window.cachedPdc === 'undefined') window.cachedPdc = null;
 if (typeof window.pdcStatusMsg === 'undefined') window.pdcStatusMsg = '';
 if (typeof window.cachedFutureEvents === 'undefined') window.cachedFutureEvents = [];
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=415").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=419").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
