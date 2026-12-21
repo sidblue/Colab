@@ -1,0 +1,68 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "lastUpdated": "2026-12-21",
+    "athleteGoal": "Climbing endurance and 4-minute peak power for Mallorca (April 2027)",
+    "weeklyScheduleConstraint": "Full-time work Mon-Fri (09:00-17:30); keep weekday sessions <= 75-90 mins, longer endurance rides on weekends"
+  },
+  "guardrails": {
+    "citationRule": "Every prescribed workout must include a 'protocolRef' field citing the exact rule ID used (e.g., 'DIST-01', 'REC-02'). If a scenario is not covered here, state that explicitly instead of inventing a rule.",
+    "dataSyncRule": "Always read live eFTP/FTP from Intervals.icu rather than hardcoding a static wattage value."
+  },
+  "intensityDistribution": [
+    {
+      "id": "DIST-01",
+      "name": "Polarized (80/20) for Time-Crunched Weeks",
+      "appliesWhen": "Weekly volume is 5 to 8 hours",
+      "rule": "Aim for ~80% of sessions in Zone 2 (endurance) and ~20% in hard high-intensity work (Zone 4/5+). Strictly avoid 'grey-zone' Zone 3 tempo drifting on easy days."
+    },
+    {
+      "id": "DIST-02",
+      "name": "Pyramidal Transition in Build Blocks",
+      "appliesWhen": "Weekly volume exceeds 8 hours or during Mallorca-specific climbing prep",
+      "rule": "Shift slightly toward sweet spot / low-threshold climbing reps on mid-week sessions while protecting at least one full endurance ride and two easy/rest days."
+    }
+  ],
+  "recoveryAndFatigue": [
+    {
+      "id": "REC-01",
+      "name": "TSB High-Intensity Cutoff",
+      "trigger": "TSB < -20",
+      "action": "Do NOT prescribe VO2 max, anaerobic, or 4-minute max efforts. Swap scheduled intensity for a 45-60 min Zone 1/2 recovery spin or a full rest day."
+    },
+    {
+      "id": "REC-02",
+      "name": "Weekly Hard Session Cap",
+      "trigger": "Planning a 7-day block",
+      "action": "Cap high-intensity days (Threshold, VO2 max, or 4-min repeats) at a maximum of 2 per week, never on consecutive days, with at least 1-2 explicit rest days."
+    }
+  ],
+  "sessionTemplates": [
+    {
+      "id": "SES-01",
+      "name": "4-Minute Max Power (VO2 Max Repeats)",
+      "target": "Improve 4-minute climbing surge and aerobic ceiling",
+      "warmup": "15 mins progressive (Z1 to low Z3) + 2 x 30s high-cadence openers",
+      "mainSet": "4 to 5 x 4 mins @ 105-115% of live Intervals.icu FTP (Z5)",
+      "recovery": "4 mins easy spin @ 50% FTP between intervals",
+      "cooldown": "10 mins Z1",
+      "exportNotes": "Format intervals cleanly as structured steps for Hammerhead Karoo 2 workout export."
+    },
+    {
+      "id": "SES-02",
+      "name": "Climbing Endurance (Threshold / Sweet Spot)",
+      "target": "Sustained seated climbing power for long Mallorca ascents",
+      "warmup": "15 mins progressive Z1-Z2",
+      "mainSet": "3 x 12-15 mins @ 88-94% FTP (Sweet Spot) or 2 x 20 mins @ 95-100% FTP, cadence 70-80 rpm",
+      "recovery": "5 mins Z1 between blocks",
+      "cooldown": "10 mins Z1"
+    },
+    {
+      "id": "SES-03",
+      "name": "Aerobic Base / Active Recovery",
+      "target": "Build fatigue resistance without adding excessive ATL",
+      "mainSet": "60-180 mins strictly @ 56-75% FTP (Z2). Cap HR drift and avoid hard climbs above Z3.",
+      "cooldown": "Easy final 10 mins"
+    }
+  ]
+}
