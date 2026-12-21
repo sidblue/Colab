@@ -138,8 +138,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_9';
-const LEGACY_KEYS = ['coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v8_0';
+const LEGACY_KEYS = ['coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -190,7 +190,15 @@ function getIntervalsAthleteId() {
 }
 
 function getIntervalsUrls() {
-  const id = encodeURIComponent(getIntervalsAthleteId());
+  const raw = getIntervalsAthleteId();
+  if (!raw || raw === '0') {
+    return {
+      calendar: 'https://intervals.icu/',
+      activities: 'https://intervals.icu/',
+      workouts: 'https://intervals.icu/'
+    };
+  }
+  const id = encodeURIComponent(raw);
   return {
     calendar: `https://intervals.icu/athlete/${id}/calendar`,
     activities: `https://intervals.icu/athlete/${id}/activities`,
@@ -761,9 +769,9 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
         <section class="card">
           <div class="card-head"><span>Intervals.icu Links</span><span>Athlete ${getIntervalsAthleteId()}</span></div>
           <div class="verdict-cta" style="flex-wrap:wrap;">
-            <a class="ext-link" href="${getIntervalsUrls().calendar}" target="_blank" rel="noopener">Open Calendar</a>
-            <a class="ext-link" href="${getIntervalsUrls().activities}" target="_blank" rel="noopener">Activities</a>
-            <a class="ext-link" href="${getIntervalsUrls().workouts}" target="_blank" rel="noopener">Workouts</a>
+            <a class="ext-link" href="${getIntervalsUrls().calendar}" target="_top">Open Calendar</a>
+            <a class="ext-link" href="${getIntervalsUrls().activities}" target="_top">Activities</a>
+            <a class="ext-link" href="${getIntervalsUrls().workouts}" target="_top">Workouts</a>
           </div>
           <div id="coach-push-status" class="metric-sub" style="margin-top:8px;">Ready to push workouts when API key is saved in ⚙.</div>
         </section>
@@ -890,8 +898,8 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
           <div class="metric-sub" style="margin-bottom:8px;">Rationale: Z1/Z2 builds durable volume without spiking fatigue; heavy/VO2 days stay protected for mitochondrial &amp; CRF gains (Storoschuk et al., 2025).</div>
           <div class="verdict-cta" style="flex-wrap:wrap;margin-bottom:10px;">
             <button type="button" class="primary" id="push-7day-btn">Push 7-Day Calendar</button>
-            <a class="ext-link" href="${urls.calendar}" target="_blank" rel="noopener">Intervals Calendar</a>
-            <a class="ext-link" href="${urls.workouts}" target="_blank" rel="noopener">Workouts Library</a>
+            <a class="ext-link" href="${urls.calendar}" target="_top">Intervals Calendar</a>
+            <a class="ext-link" href="${urls.workouts}" target="_top">Workouts Library</a>
           </div>
           <div id="plan-push-status" class="metric-sub" style="margin-bottom:8px;">Tap Push to send a session to Intervals.icu.</div>
           <div class="plan-list">
