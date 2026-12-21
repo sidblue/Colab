@@ -1,3 +1,18 @@
+const SCIENCE_NOTES = [
+  {
+    id: 'storoschuk-2025',
+    citation: 'Storoschuk et al., Sports Medicine (2025)',
+    shortTag: 'Z2 vs Intensity',
+    title: 'Much Ado About Zone 2',
+    takeaways: [
+      { label: 'Mitochondria', text: 'Higher intensities (>Z2) drive stronger acute mitochondrial signaling and respiratory adaptations than Z2 alone.' },
+      { label: 'CRF / VO2', text: 'Higher-intensity bouts yield equal or greater VO2 max gains per unit time—key on time-crunched weeks.' },
+      { label: 'Fat Oxidation', text: 'Z2 improves FAO mainly in untrained adults; trained riders still need heavy/VO2 work to push thresholds.' },
+      { label: 'App Rule', text: 'Use Z1/Z2 for low-cost volume & recovery durability—do not trade away 4m VO2 or threshold sessions for pure Z2 compliance.' }
+    ]
+  }
+];
+
 const DEFAULT_STATE = {
   syncedAt: '17:43',
   ftp: 280,
@@ -35,13 +50,13 @@ const DEFAULT_STATE = {
     ]
   },
   plan: [
-    { day: 'Tue', title: 'Sweet Spot / Threshold 3x10m', target: '260–280W · 75m', status: 'Ready' },
-    { day: 'Wed', title: 'Z1/Z2 Spin or Rest', target: '150–190W · 45m', status: 'Optional' },
-    { day: 'Thu', title: '4-Min VO2 Climbing Repeats', target: '314–336W · 65m', status: 'Key' },
-    { day: 'Fri', title: 'Recovery / Mobility', target: 'Off bike', status: 'Rest' },
-    { day: 'Sat', title: 'Bristol Gravel Endurance', target: '185–210W · 3h', status: 'Key' },
-    { day: 'Sun', title: 'Z2 Aerobic Flush', target: '165–205W · 90m', status: 'Ready' },
-    { day: 'Mon', title: 'Rest / Cut Check-in', target: 'Weigh-in', status: 'Rest' }
+    { day: 'Tue', title: 'Sweet Spot / Threshold 3x10m', target: '260–280W · 75m', status: 'Ready', why: 'Heavy-domain stimulus for mitochondrial & threshold gains' },
+    { day: 'Wed', title: 'Z1/Z2 Spin or Rest', target: '150–190W · 45m', status: 'Optional', why: 'Low-cost aerobic flush; keep fatigue down for Thu' },
+    { day: 'Thu', title: '4-Min VO2 Climbing Repeats', target: '314–336W · 65m', status: 'Key', why: 'Protects VO2 max / CRF & 4m Mallorca power' },
+    { day: 'Fri', title: 'Recovery / Mobility', target: 'Off bike', status: 'Rest', why: 'Absorb high-intensity stress' },
+    { day: 'Sat', title: 'Bristol Gravel Endurance', target: '185–210W · 3h', status: 'Key', why: 'Durability & volume; Z3 drift on hills is fine' },
+    { day: 'Sun', title: 'Z2 Aerobic Flush', target: '165–205W · 90m', status: 'Ready', why: 'Easy volume & recovery support, not a rigid ceiling' },
+    { day: 'Mon', title: 'Rest / Cut Check-in', target: 'Weigh-in', status: 'Rest', why: 'Track 78 kg cut & protein floor' }
   ],
   fontScale: 1,
   activeTab: 'Overview',
@@ -49,7 +64,7 @@ const DEFAULT_STATE = {
   intervalsAthleteId: '0'
 };
 
-const STORAGE_KEY = 'coach_ana_state_v5';
+const STORAGE_KEY = 'coach_ana_state_v6';
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -247,16 +262,25 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
     renderTrends(weight, targetWeight, ftp);
   } else if (state.activeTab === 'Coach') {
     const tsbSign = state.tsb >= 0 ? `+${state.tsb}` : `${state.tsb}`;
+    const note = SCIENCE_NOTES[0];
     if (coachEl) {
       coachEl.innerHTML = `
         <section class="card">
           <div class="card-head"><span>Today's Prescription</span><span>TSB ${tsbSign}</span></div>
           <div class="ride-title">Endurance / Aerobic Maintenance</div>
-          <div class="ride-meta">Form is fresh (${tsbSign}) with ${state.sleep} sleep and HRV ${state.hrv} ms. Keep Z2 aerobic work controlled and protect the 156 g/day protein floor.</div>
+          <div class="ride-meta">Form is fresh (${tsbSign}) with ${state.sleep} sleep and HRV ${state.hrv} ms. Keep easy volume controlled and protect the ${Math.round(targetWeight * 2.0)} g/day protein floor.</div>
         </section>
         <section class="card">
-          <div class="card-head"><span>Mallorca Gate</span><span>5.0 W/kg</span></div>
-          <div class="ride-meta">4-min power target is ${Math.round(state.mallorcaWkg * targetWeight)} W at 78.0 kg (currently ${Math.round(state.mallorcaWkg * weight)} W at ${weight.toFixed(1)} kg).</div>
+          <div class="card-head"><span>Mallorca Gate</span><span>${state.mallorcaWkg.toFixed(1)} W/kg</span></div>
+          <div class="ride-meta">4-min power target is ${Math.round(state.mallorcaWkg * targetWeight)} W at ${targetWeight.toFixed(1)} kg (currently ${Math.round(state.mallorcaWkg * weight)} W at ${weight.toFixed(1)} kg).</div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span>Science Notes · Evidence Guardrails</span><span>${note.shortTag}</span></div>
+          <div class="ride-title" style="margin-bottom:4px;">${note.title}</div>
+          <div class="metric-sub" style="margin-bottom:8px;">${note.citation} (narrative review)</div>
+          <ul class="evidence-list">
+            ${note.takeaways.map(item => `<li><strong>${item.label}:</strong> ${item.text}</li>`).join('')}
+          </ul>
         </section>
       `;
     }
@@ -284,6 +308,7 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
       planEl.innerHTML = `
         <section class="card">
           <div class="card-head"><span>7-Day Microcycle</span><span>FTP ${ftp} W</span></div>
+          <div class="metric-sub" style="margin-bottom:10px;">Rationale: Z1/Z2 builds durable volume without spiking fatigue; heavy/VO2 days stay protected for mitochondrial &amp; CRF gains (Storoschuk et al., 2025).</div>
           <div class="zones-list">
             ${state.plan.map(item => `
               <div class="zone-row" style="--z-color:#38bdf8; --z-pct:0%">
@@ -291,7 +316,7 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
                   <strong style="min-width:34px;">${item.day}</strong>
                   <div>
                     <div style="font-weight:700;">${item.title}</div>
-                    <div class="metric-sub">${item.target}</div>
+                    <div class="metric-sub">${item.target}${item.why ? ' · ' + item.why : ''}</div>
                   </div>
                 </div>
                 <span class="zone-badge">${item.status}</span>
@@ -451,7 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   $('help-btn')?.addEventListener('click', () => {
-    alert('Coach Ana: Overview telemetry + Z1–Z6 zones, Trends charts, Coach guidance, Debrief, and 7-Day Plan.');
+    alert('Coach Ana: Overview telemetry + Z1–Z6 zones, Trends charts, Coach guidance + Science Notes, Debrief, and 7-Day Plan.');
   });
 
   $('go-coach')?.addEventListener('click', () => {

@@ -76,23 +76,26 @@
     .foot-meta { font-size: 0.78rem; color: var(--muted); margin-top: 9px; display: flex; justify-content: space-between; }
     .link-btn { background: none; border: none; color: var(--accent); padding: 0; font-weight: 600; }
     .ride-title { font-weight: 700; font-size: 1.02rem; }
-    .ride-meta { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
+    .ride-meta { color: var(--muted); font-size: 0.82rem; margin-top: 4px; line-height: 1.4; }
     .zones-list { display: flex; flex-direction: column; gap: 6px; }
     .zone-row {
       position: relative; overflow: hidden; display: flex; justify-content: space-between;
       align-items: center; padding: 8px 10px; border-radius: 9px; background: var(--surface-2);
-      border: 1px solid var(--border); font-size: 0.86rem;
+      border: 1px solid var(--border); font-size: 0.86rem; gap: 8px;
     }
     .zone-bar-bg {
       position: absolute; left: 0; top: 0; bottom: 0; width: var(--z-pct);
       background: var(--z-color); opacity: 0.16; pointer-events: none;
     }
     .zone-left, .zone-right { position: relative; display: flex; align-items: center; gap: 7px; }
-    .zone-bar-cap { width: 4px; height: 15px; border-radius: 2px; background: var(--z-color); }
-    .zone-badge { font-size: 0.66rem; padding: 2px 6px; border-radius: 999px; background: rgba(56,189,248,0.2); color: #bae6fd; font-weight: 700; }
+    .zone-bar-cap { width: 4px; height: 15px; border-radius: 2px; background: var(--z-color); flex-shrink: 0; }
+    .zone-badge { font-size: 0.66rem; padding: 2px 6px; border-radius: 999px; background: rgba(56,189,248,0.2); color: #bae6fd; font-weight: 700; white-space: nowrap; }
     .zone-range { color: var(--muted); font-size: 0.8rem; }
     .zone-pct { font-weight: 700; min-width: 36px; text-align: right; color: var(--z-color); }
     .guardrails { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .evidence-list { margin: 0; padding-left: 16px; color: var(--muted); font-size: 0.82rem; line-height: 1.45; }
+    .evidence-list li { margin-bottom: 5px; }
+    .evidence-list strong { color: var(--text); }
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(2, 6, 14, 0.76);
       display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
@@ -115,7 +118,7 @@
     <header class="topbar">
       <div class="brand">
         <h1>Coach Ana</h1>
-        <p id="synced-label">Synced 17:11</p>
+        <p id="synced-label">Synced 17:43</p>
       </div>
       <div class="actions">
         <button id="aa-btn" type="button">Aa+</button>
@@ -270,6 +273,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
