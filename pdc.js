@@ -3,10 +3,59 @@ let customClimbKm = 8.0, customClimbElevM = 500;
 let showAddClimbDrawer = false;
 let userClimbs = {};
 
-try {
-  const savedClimbs = localStorage.getItem("icu_user_climbs");
-  if (savedClimbs) userClimbs = JSON.parse(savedClimbs) || {};
-} catch (_) {}
+const DEFAULT_WEIGHT_KG = 83.0;
+
+function readStorageJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) ?? fallback) : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+  } catch (_) {}
+}
+
+userClimbs = readStorageJson("icu_user_climbs", {});
+
+function getLiveWeightKg() {
+  const wellness = typeof cachedWellness !== "undefined" && Array.isArray(cachedWellness) ? cachedWellness : [];
+  const wObj = typeof latestMetric === "function" ? latestMetric(wellness, "weight") : null;
+  const val = wObj ? Number(wObj.val) : NaN;
+  return Number.isFinite(val) && val > 0 ? val : DEFAULT_WEIGHT_KG;
+}
+
+function getCachedPdcList() {
+  return typeof cachedPdc !== "undefined" && Array.isArray(cachedPdc) ? cachedPdc : [];
+}
+
+function getFutureEventsList() {
+  return typeof cachedFutureEvents !== "undefined" && Array.isArray(cachedFutureEvents) ? cachedFutureEvents : [];
+}
+
+function getPdcStatusMsg() {
+  return typeof pdcStatusMsg === "string" ? pdcStatusMsg : "";
+}
+
+function setPdcStatusMsg(msg) {
+  if (typeof pdcStatusMsg !== "undefined") {
+    pdcStatusMsg = msg;
+  } else {
+    window.pdcStatusMsg = msg;
+  }
+}
+
+function localDateIso(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 const CLIMB_PRESETS = {
   sacalobra: {
@@ -281,7 +330,7 @@ function saveNewUserClimb() {
     goalLabel: `Sub-${goalStr} Target`
   };
 
-  localStorage.setItem("icu_user_climbs", JSON.stringify(userClimbs));
+  writeStorage("icu_user_climbs", userClimbs);
   showAddClimbDrawer = false;
   setSimPreset(id);
 }
@@ -289,7 +338,7 @@ function saveNewUserClimb() {
 function deleteCurrentUserClimb() {
   if (!userClimbs[simPreset]) return;
   delete userClimbs[simPreset];
-  localStorage.setItem("icu_user_climbs", JSON.stringify(userClimbs));
+  writeStorage("icu_user_climbs", userClimbs);
   setSimPreset("sacalobra");
 }
 
@@ -331,11 +380,11 @@ async function fetchPowerCurves(athleteId, headers) {
   for (const url of urls) {
     try {
       const res = await fetch(url, { headers });
-      if (!res.ok) { pdcStatusMsg = `Power curve HTTP ${res.status}`; continue; }
+      if (!res.ok) { setPdcStatusMsg(`Power curve HTTP ${res.status}`); continue; }
       const parsed = parsePowerCurves(await res.json());
-      if (parsed.some(d => d.w42 || d.wAll)) { pdcStatusMsg = ""; return parsed; }
-      pdcStatusMsg = "No power curve points returned";
-    } catch (e) { pdcStatusMsg = e.message; }
+      if (parsed.some(d => d.w42 || d.wAll)) { setPdcStatusMsg(""); return parsed; }
+      setPdcStatusMsg("No power curve points returned");
+    } catch (e) { setPdcStatusMsg(e.message); }
   }
   return null;
 }
@@ -352,21 +401,23 @@ function solveClimbSeconds(distM, gradePct, riderKg, watts) {
     const dPdV = (fGrav + fRoll + 3 * fAero) / 0.975;
     v = Math.max(1.0, v - (pEst - watts) / dPdV);
   }
-  return Math.round(distM / v);
+  return Math.max(1, Math.round(distM / v));
 }
 
 function fmtClimbClock(sec) {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
+  const safeSec = Math.max(0, Math.round(Number(sec) || 0));
+  const h = Math.floor(safeSec / 3600);
+  const m = Math.floor((safeSec % 3600) / 60);
+  const s = safeSec % 60;
   if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 function setSimPreset(preset) {
   simPreset = preset;
-  const p4 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 240)?.w42 || 340) : 340;
-  const p20 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 1200)?.w42 || 225) : 225;
+  const pdc = getCachedPdcList();
+  const p4 = pdc.find(d => d.sec === 240)?.w42 || 340;
+  const p20 = pdc.find(d => d.sec === 1200)?.w42 || 225;
   const cfg = getActiveClimbConfig(p4, p20);
   simWatts = cfg.baseW;
   renderClimbSimulator();
@@ -390,10 +441,10 @@ function renderClimbSimulator() {
   const activeId = document.activeElement?.id;
   if (["customClimbKmInput", "customClimbElevInput", "importClimbQuery", "newClimbName", "newClimbKm", "newClimbElev", "newClimbGrade", "newClimbTargetMin"].includes(activeId)) return;
 
-  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
-  const liveKg = wObj ? Number(wObj.val) : 86.0;
-  const p4 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 240)?.w42 || 340) : 340;
-  const p20 = Array.isArray(cachedPdc) ? (cachedPdc.find(d => d.sec === 1200)?.w42 || 225) : 225;
+  const liveKg = getLiveWeightKg();
+  const pdc = getCachedPdcList();
+  const p4 = pdc.find(d => d.sec === 240)?.w42 || 340;
+  const p20 = pdc.find(d => d.sec === 1200)?.w42 || 225;
 
   const allPresets = getAllClimbPresets();
   const cfg = getActiveClimbConfig(p4, p20);
@@ -406,7 +457,7 @@ function renderClimbSimulator() {
   const diffStr = diffSec === 0 ? "Baseline" : (diffSec < 0 ? `-${fmtClimbClock(Math.abs(diffSec))} faster` : `+${fmtClimbClock(diffSec)} slower`);
   const diffColor = diffSec <= 0 ? "var(--green)" : "var(--amber)";
   const wkg = (simWatts / simWeightKg).toFixed(2);
-  const vam = Math.round(((cfg.dist * (cfg.grade / 100)) / simSec) * 3600);
+  const vam = Math.round(((cfg.dist * (cfg.grade / 100)) / Math.max(1, simSec)) * 3600);
 
   host.innerHTML = `<div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
@@ -497,215 +548,16 @@ function updateGoalWeightLive(valStr) {
   const wEl = document.getElementById("goalWeightInput");
   if (wEl && document.activeElement === wEl && (valStr === "" || valStr === "-")) return;
   const num = Number(valStr);
-  if (isNaN(num) || num <= 0) return;
-  localStorage.setItem("icu_goal_weight", String(num));
+  if (!Number.isFinite(num) || num <= 0) return;
+  writeStorage("icu_goal_weight", String(num));
 
   const goalDateStr = localStorage.getItem("icu_goal_date") || "2027-04-26";
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = localDateIso(0);
   const goalDate = new Date(goalDateStr + "T00:00:00");
   const daysLeft = Math.max(0, Math.ceil((goalDate - new Date(todayStr + "T00:00:00")) / 86400000));
-  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
-  const liveKg = wObj ? Number(wObj.val) : 86.0;
+  const liveKg = getLiveWeightKg();
   const kgToLose = Number((liveKg - num).toFixed(1));
   const reqWeeklyKg = daysLeft > 0 ? (kgToLose / (daysLeft / 7)) : 0;
 
   const valEl = document.getElementById("weightDeltaVal");
-  const subEl = document.getElementById("weightDeltaSub");
-  if (valEl) valEl.textContent = kgToLose > 0 ? "-" + kgToLose + " kg" : "On Target";
-  if (subEl) subEl.textContent = kgToLose > 0 ? reqWeeklyKg.toFixed(2) + " kg/wk needed" : liveKg.toFixed(1) + " → " + num + " kg";
-}
-
-function saveEventGoalSettings(shouldRerender = true) {
-  const dEl = document.getElementById("goalDateInput");
-  const wEl = document.getElementById("goalWeightInput");
-  const lEl = document.getElementById("goalWeeklyLoadInput");
-  if (dEl?.value) localStorage.setItem("icu_goal_date", dEl.value);
-  if (wEl && wEl.value !== "" && !isNaN(Number(wEl.value))) localStorage.setItem("icu_goal_weight", wEl.value);
-  if (lEl && lEl.value !== "" && !isNaN(Number(lEl.value))) localStorage.setItem("icu_goal_weekly_load", lEl.value);
-  if (shouldRerender) renderEventGoalCard();
-}
-
-function renderEventGoalCard() {
-  const host = document.getElementById("eventGoalCard");
-  if (!host) return;
-  const activeId = document.activeElement?.id;
-  if (activeId === "goalWeightInput" || activeId === "goalWeeklyLoadInput") return;
-
-  const goalDateStr = localStorage.getItem("icu_goal_date") || "2027-04-26";
-  const targetKg = Number(localStorage.getItem("icu_goal_weight") || 78.0);
-  const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
-  const goalDate = new Date(goalDateStr + "T00:00:00");
-  const daysLeft = Math.max(0, Math.ceil((goalDate - new Date(todayStr + "T00:00:00")) / 86400000));
-  const weeksLeft = (daysLeft / 7).toFixed(1);
-
-  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
-  const liveKg = wObj ? Number(wObj.val) : 86.0;
-  const kgToLose = Number((liveKg - targetKg).toFixed(1));
-  const reqWeeklyKg = daysLeft > 0 ? (kgToLose / (daysLeft / 7)) : 0;
-
-  const latest = cachedWellness[cachedWellness.length - 1] || {};
-  const curCtl = latest.ctl != null ? Number(latest.ctl) : 0;
-  let projCtl = curCtl;
-  let projAtl = latest.atl != null ? Number(latest.atl) : 0;
-
-  const savedWeeklyLoad = localStorage.getItem("icu_goal_weekly_load");
-  const defaultWeeklyLoad = curCtl > 0 ? Math.round(curCtl * 7) : 350;
-  const assumedWeeklyLoad = savedWeeklyLoad != null && savedWeeklyLoad !== "" ? Number(savedWeeklyLoad) : defaultWeeklyLoad;
-  const dailyFallbackLoad = assumedWeeklyLoad / 7;
-
-  const loadByDate = {};
-  (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).forEach(ev => {
-    if (!ev?.date) return;
-    loadByDate[ev.date] = (loadByDate[ev.date] || 0) + (Number(ev.load) || 0);
-  });
-
-  const simSteps = Math.min(daysLeft, 365);
-  for (let i = 1; i <= simSteps; i++) {
-    const dStr = new Date(today.getTime() + i * 86400000).toISOString().slice(0, 10);
-    const daysToGoal = simSteps - i;
-    const taperFactor = daysToGoal < 6 ? 0.55 : 1.0;
-    const tss = Object.prototype.hasOwnProperty.call(loadByDate, dStr) ? loadByDate[dStr] : (dailyFallbackLoad * taperFactor);
-    projCtl = projCtl + (tss - projCtl) / 42;
-    projAtl = projAtl + (tss - projAtl) / 7;
-  }
-
-  const projTsb = Number((projCtl - projAtl).toFixed(1));
-  const plannedCount = (Array.isArray(cachedFutureEvents) ? cachedFutureEvents : []).length;
-  const loadNote = plannedCount > 0 ? `${plannedCount} planned` : `~${assumedWeeklyLoad} TSS/wk`;
-  const tsbColor = (projTsb >= 5 && projTsb <= 18) ? "var(--green)" : (projTsb < -10 ? "var(--red)" : "var(--amber)");
-
-  host.innerHTML = `<div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-      <div>
-        <div class="kpi-label">Mallorca Peak &amp; Taper Tracker</div>
-        <div style="font-size:13px; font-weight:700; color:var(--text); margin-top:2px;">${daysLeft} days (${weeksLeft} wks) to target</div>
-      </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <input id="goalDateInput" type="date" value="${safeEscapeHtml(goalDateStr)}" onchange="saveEventGoalSettings(true)" style="padding:3px 6px; font-size:11px; width:auto;" />
-        <input id="goalWeightInput" type="number" step="0.5" min="60" max="100" value="${targetKg}" oninput="updateGoalWeightLive(this.value)" onchange="saveEventGoalSettings(true)" style="padding:3px 6px; font-size:11px; width:58px;" title="Target kg" />
-      </div>
-    </div>
-
-    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
-      <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
-        <div class="kpi-label">Weight Delta</div>
-        <div id="weightDeltaVal" style="font-size:16px; font-weight:800; color:var(--amber); margin:2px 0;">${kgToLose > 0 ? "-" + kgToLose + " kg" : "On Target"}</div>
-        <div id="weightDeltaSub" style="font-size:10px; color:var(--muted);">${kgToLose > 0 ? reqWeeklyKg.toFixed(2) + " kg/wk needed" : liveKg.toFixed(1) + " → " + targetKg + " kg"}</div>
-      </div>
-
-      <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
-        <div class="kpi-label">Proj. Race CTL</div>
-        <div style="font-size:16px; font-weight:800; color:var(--accent); margin:2px 0;">${Math.round(projCtl)}</div>
-        <div style="font-size:10px; color:var(--muted);">Now ${latest.ctl != null ? Math.round(latest.ctl) : "--"} (${safeEscapeHtml(loadNote)})</div>
-      </div>
-
-      <div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center;">
-        <div class="kpi-label">Proj. Race TSB</div>
-        <div style="font-size:16px; font-weight:800; color:${tsbColor}; margin:2px 0;">${projTsb > 0 ? "+" + projTsb : projTsb}</div>
-        <div style="font-size:10px; color:var(--muted);">Target +5 to +15</div>
-      </div>
-    </div>
-
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:6px; border-top:1px solid var(--border); font-size:11px; color:var(--muted);">
-      <span>Fallback Weekly Load (unscheduled days):</span>
-      <input id="goalWeeklyLoadInput" type="number" step="25" min="0" max="1500" value="${assumedWeeklyLoad}" oninput="saveEventGoalSettings(false)" onchange="saveEventGoalSettings(true)" style="padding:2px 6px; font-size:11px; width:68px; text-align:right;" title="Assumed weekly TSS on days without a planned workout" />
-    </div>
-  </div>`;
-}
-
-function toggleAllTimePdc() {
-  showAllTimePdc = !showAllTimePdc;
-  drawPdcChart();
-}
-
-function drawPdcChart() {
-  const canvas = document.getElementById("pdcCanvas"), pillsEl = document.getElementById("pdcPills");
-  if (!canvas || !pillsEl) return;
-
-  const cardScope = canvas.closest(".card") || document;
-  const legendSpan = Array.from(cardScope.querySelectorAll("span")).find(el => el.textContent.includes("All-Time Best"));
-  if (legendSpan) {
-    legendSpan.style.cursor = "pointer";
-    legendSpan.style.userSelect = "none";
-    legendSpan.style.opacity = showAllTimePdc ? "1" : "0.4";
-    legendSpan.style.textDecoration = showAllTimePdc ? "none" : "line-through";
-    legendSpan.title = "Tap to show/hide All-Time Best";
-    legendSpan.onclick = toggleAllTimePdc;
-  }
-
-  const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-  const ctx = canvas.getContext("2d"); ctx.scale(dpr, dpr);
-  const W = rect.width, H = rect.height; ctx.clearRect(0, 0, W, H);
-
-  if (!Array.isArray(cachedPdc) || !cachedPdc.some(d => d.w42 || d.wAll)) {
-    ctx.fillStyle = "#94a3b8"; ctx.font = "12px -apple-system,sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(pdcStatusMsg || "Tap Sync to load power duration curve...", W / 2, H / 2);
-    pillsEl.innerHTML = ""; renderClimbSimulator(); renderEventGoalCard(); return;
-  }
-
-  const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
-  const kg = wObj ? Number(wObj.val) : 86.0;
-  const isWkg = pdcUnit === "wkg";
-  const fmt = w => w == null ? "--" : (isWkg ? (w / kg).toFixed(2) : Math.round(w) + "W");
-  const valOf = w => w == null ? 0 : (isWkg ? w / kg : w);
-
-  const vals = [];
-  cachedPdc.forEach(d => {
-    if (d.w42) vals.push(valOf(d.w42));
-    if (showAllTimePdc && d.wAll) vals.push(valOf(d.wAll));
-  });
-  const maxV = Math.max(...vals, isWkg ? 10 : 800) * 1.1;
-
-  const pad = { top: 14, right: 12, bottom: 20, left: 34 };
-  const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
-  const yFor = v => pad.top + ((maxV - v) / maxV) * plotH;
-
-  ctx.strokeStyle = "#334155"; ctx.lineWidth = 1; ctx.font = "10px -apple-system,sans-serif"; ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right";
-  [maxV, maxV / 2, 0].forEach(t => {
-    const y = yFor(t);
-    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
-    ctx.fillText(isWkg ? t.toFixed(1) : Math.round(t), pad.left - 5, y + 3);
-  });
-
-  const groupW = plotW / cachedPdc.length, barW = Math.min(22, groupW * 0.28);
-  cachedPdc.forEach((d, i) => {
-    const cx = pad.left + groupW * (i + 0.5);
-    if (showAllTimePdc && d.wAll) {
-      const yA = yFor(valOf(d.wAll));
-      ctx.fillStyle = "#475569";
-      ctx.fillRect(cx + 2, yA, barW, pad.top + plotH - yA);
-    }
-    if (d.w42) {
-      const y4 = yFor(valOf(d.w42));
-      const x4 = showAllTimePdc ? (cx - barW - 2) : (cx - barW * 0.65);
-      const w4 = showAllTimePdc ? barW : (barW * 1.3);
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(x4, y4, w4, pad.top + plotH - y4);
-      ctx.fillStyle = "#f8fafc"; ctx.textAlign = "center"; ctx.font = "bold 10px -apple-system,sans-serif";
-      ctx.fillText(isWkg ? (d.w42 / kg).toFixed(1) : d.w42, x4 + w4 / 2, Math.max(10, y4 - 3));
-    }
-    ctx.fillStyle = "#94a3b8"; ctx.font = "11px -apple-system,sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(d.label, cx, H - 4);
-  });
-
-  pillsEl.innerHTML = cachedPdc.map(d => {
-    const pct = (d.w42 && d.wAll) ? Math.round((d.w42 / d.wAll) * 100) : null;
-    return `<div style="background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:7px 6px; text-align:center;">
-      <div class="kpi-label">${safeEscapeHtml(d.label)} &bull; ${safeEscapeHtml(d.tag)}</div>
-      <div style="font-size:15px; font-weight:800; color:var(--accent); margin:2px 0;">${fmt(d.w42)}</div>
-      ${showAllTimePdc ? `<div style="font-size:10px; color:var(--muted);">Best ${fmt(d.wAll)}${pct ? ` (${pct}%)` : ""}</div>` : ""}
-    </div>`;
-  }).join("");
-
-  renderClimbSimulator();
-  renderEventGoalCard();
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", renderClimbSimulator);
-} else {
-  renderClimbSimulator();
-}
+  const subEl = document.getElementById("
