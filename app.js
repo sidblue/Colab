@@ -135,11 +135,12 @@ const DEFAULT_STATE = {
   activeTab: 'Overview',
   intervalsApiKey: '',
   intervalsAthleteId: '0',
-  coachQaHistory: []
+  coachQaHistory: [],
+  welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v8_2';
-const LEGACY_KEYS = ['coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v8_4';
+const LEGACY_KEYS = ['coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -984,6 +985,10 @@ function render() {
   const tsbSign = state.tsb >= 0 ? `+${state.tsb}` : `${state.tsb}`;
 
   setText('synced-label', `Synced ${state.syncedAt}`);
+  const welcomeOverlay = $('welcome-overlay');
+  if (welcomeOverlay) {
+    welcomeOverlay.classList.toggle('hidden', Boolean(state.welcomeDismissed));
+  }
 
   setText('tsb-val', tsbSign);
   setText('load-sub', `CTL ${state.ctl} · ATL ${state.atl}`);
@@ -1177,6 +1182,32 @@ document.addEventListener('DOMContentLoaded', () => {
     render();
   });
 
+  $('dismiss-welcome')?.addEventListener('click', () => {
+    state.welcomeDismissed = true;
+    saveState(state);
+    render();
+  });
+
+  $('welcome-enter-btn')?.addEventListener('click', () => {
+    state.welcomeDismissed = true;
+    state.activeTab = 'Overview';
+    saveState(state);
+    render();
+  });
+
+  $('welcome-coach-btn')?.addEventListener('click', () => {
+    state.welcomeDismissed = true;
+    state.activeTab = 'Coach';
+    saveState(state);
+    render();
+  });
+
+  $('welcome-open-btn')?.addEventListener('click', () => {
+    state.welcomeDismissed = false;
+    saveState(state);
+    render();
+  });
+
   $('help-btn')?.addEventListener('click', () => {
     alert('Coach Ana: Overview telemetry + Z1–Z6 zones, Trends charts, Coach guidance + Science Notes, Debrief, and 7-Day Plan.');
   });
@@ -1203,7 +1234,7 @@ document.addEventListener('DOMContentLoaded', () => {
   appEl?.addEventListener('touchstart', (e) => {
     if (!e.touches || e.touches.length !== 1) { swipeIgnored = true; return; }
     const target = e.target;
-    if (target.closest('.modal-backdrop:not(.hidden), .tabs, .chart-box, input, textarea, select')) {
+    if (target.closest('.welcome-overlay:not(.hidden), .modal-backdrop:not(.hidden), .tabs, .chart-box, input, textarea, select')) {
       swipeIgnored = true;
       return;
     }
