@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_12';
-const LEGACY_KEYS = ['coach_ana_state_v9_11', 'coach_ana_state_v9_10', 'coach_ana_state_v9_9', 'coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_13';
+const LEGACY_KEYS = ['coach_ana_state_v9_12', 'coach_ana_state_v9_11', 'coach_ana_state_v9_10', 'coach_ana_state_v9_9', 'coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -873,7 +873,7 @@ function buildDetailedGpx(route) {
   }).join('\n');
   const pbLine = route.pb ? ` · ${route.pb}` : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Coach Ana PWA v9.12" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Coach Ana PWA v9.13" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escapeHtml(route.name)}</name>
     <desc>Distance: ${route.distanceKm} km · Elevation: ${route.elevM} m · Type: ${route.type}${escapeHtml(pbLine)}</desc>
@@ -889,17 +889,52 @@ ${trkpts}
 </gpx>`;
 }
 
-function downloadRouteGpx(route) {
+async function downloadRouteGpx(route) {
   const xml = buildDetailedGpx(route);
-  const blob = new Blob([xml], { type: 'application/gpx+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+  const filename = `${route.id}.gpx`;
+  const file = new File([xml], filename, { type: 'application/octet-stream' });
+
+  if (navigator.share && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ title: route.name, files: [file] });
+      return { method: 'share', filename, xml };
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return { method: 'cancelled', filename, xml };
+      }
+    }
+  }
+
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${route.id}.gpx`;
+  a.download = filename;
+  a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return { method: 'download', filename, xml };
+}
+
+async function copyRouteGpxXml(route) {
+  const xml = buildDetailedGpx(route);
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(xml);
+      return true;
+    } catch {}
+  }
+  const ta = document.createElement('textarea');
+  ta.value = xml;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  ta.remove();
+  return ok;
 }
 
 function renderRouteCard(r, key) {
@@ -915,6 +950,7 @@ function renderRouteCard(r, key) {
       <div class="route-desc">${escapeHtml(r.summary)}</div>
       <div class="route-actions">
         <button type="button" class="gpx-btn" data-gpx-key="${escapeHtml(key)}">Export Detailed GPX</button>
+        <button type="button" class="copy-gpx-btn" data-copy-key="${escapeHtml(key)}">Copy GPX XML</button>
       </div>
     </div>
   `;
@@ -957,12 +993,33 @@ function renderRoutesView() {
   });
 
   routesEl.querySelectorAll('.gpx-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const route = allByKey[btn.dataset.gpxKey || ''];
       if (!route) return;
-      downloadRouteGpx(route);
       const st = $('routes-gpx-status');
-      if (st) st.textContent = `Downloaded ${route.id}.gpx (${route.distanceKm.toFixed(1)} km · ${route.elevM} m).`;
+      const res = await downloadRouteGpx(route);
+      if (!st) return;
+      if (res.method === 'share') {
+        st.textContent = `Shared ${res.filename} via system sheet (save to Files or Hammerhead Companion).`;
+      } else if (res.method === 'cancelled') {
+        st.textContent = `Share dismissed for ${res.filename} — use Copy GPX XML if needed.`;
+      } else {
+        st.textContent = `Triggered ${res.filename} download. If missing in folder, check browser Downloads or tap Copy GPX XML.`;
+      }
+    });
+  });
+
+  routesEl.querySelectorAll('.copy-gpx-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const route = allByKey[btn.dataset.copyKey || ''];
+      if (!route) return;
+      const ok = await copyRouteGpxXml(route);
+      const st = $('routes-gpx-status');
+      if (st) {
+        st.textContent = ok
+          ? `Copied ${route.id}.gpx XML to clipboard — paste into a .gpx file or planner.`
+          : `Could not copy automatically; use Export Detailed GPX.`;
+      }
     });
   });
 }
