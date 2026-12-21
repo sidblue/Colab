@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js?v=411").then(reg => reg.update()).catch(() => {});
+  navigator.serviceWorker.register("./sw.js?v=412").then(reg => reg.update()).catch(() => {});
 }
 
 // ============================================================
@@ -168,6 +168,52 @@ async function askCoachAnaGemini(userPrompt, extraContext = "") {
   const data = await res.json();
   return data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim() || "";
 }
+
+// Auto-wire common Coach Ana buttons/inputs if present in the DOM
+function wireCoachAnaButtons() {
+  const input =
+    document.getElementById("coachChatInput") ||
+    document.querySelector("textarea[data-coach-input], input[data-coach-input]");
+  const thread =
+    document.getElementById("coachChatThread") ||
+    document.querySelector("[data-coach-thread]");
+  const btn =
+    document.getElementById("coachSendBtn") ||
+    document.getElementById("askCoachBtn") ||
+    document.querySelector("[data-coach-send]");
+
+  if (!btn || !input || btn.dataset.protocolsWired === "1") return;
+  btn.dataset.protocolsWired = "1";
+
+  btn.addEventListener("click", async () => {
+    const text = String(input.value || "").trim();
+    if (!text) return;
+    input.value = "";
+    if (thread) {
+      const userEl = document.createElement("div");
+      userEl.className = "coach-msg user";
+      userEl.textContent = text;
+      thread.appendChild(userEl);
+    }
+    try {
+      const reply = await askCoachAnaGemini(text, "Keep weekday sessions <= 90 mins and Karoo 2 export friendly.");
+      if (thread) {
+        const aiEl = document.createElement("div");
+        aiEl.className = "coach-msg ai";
+        aiEl.textContent = reply;
+        thread.appendChild(aiEl);
+        thread.scrollTop = thread.scrollHeight;
+      }
+    } catch (err) {
+      showError(err?.message || String(err));
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadCoachProtocols();
+  wireCoachAnaButtons();
+});
 
 // ============================================================
 // NAVIGATION & SWIPE DECK

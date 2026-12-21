@@ -27,7 +27,6 @@ self.addEventListener("fetch", event => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Always network-first for protocols.json so edits in GitHub show up immediately
   if (url.pathname.endsWith("/protocols.json") || url.pathname.endsWith("protocols.json")) {
     event.respondWith(
       fetch(req).then(res => {

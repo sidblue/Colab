@@ -1,14 +1,6 @@
-# Coach Ana — Complete Drop-In Pack (v3)
+# Coach Ana — Wired Drop-In Pack (v4)
 
-Replace these files in the root of your GitHub repo:
-- `app.js` — Full script from your snippet, with `loadCoachProtocols()`, `buildCoachAnaSystemPrompt()`, and `askCoachAnaGemini()` already wired in (no ES module `import` needed).
+Replace these three files in your GitHub repo root:
+- `app.js` — Includes `loadCoachProtocols()`, `buildCoachAnaSystemPrompt()`, `askCoachAnaGemini()`, and auto-wiring for common chat/send buttons (`#coachChatInput`, `#coachSendBtn`, `#askCoachBtn`, `#coachChatThread`).
 - `protocols.json` — Your editable training protocols.
-- `sw.js` — Network-first caching for `protocols.json` so updates aren't stuck in cache.
-
-## How to call it in your existing AI button/handler
-```javascript
-const reply = await askCoachAnaGemini(
-  "Build me a 7-day plan for Mallorca prep.",
-  "Keep weekday rides under 90 mins."
-);
-```
+- `sw.js` — Network-first caching for `protocols.json` (version bumped to `v412`).
