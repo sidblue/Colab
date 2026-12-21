@@ -1,5 +1,5 @@
 const DEFAULT_STATE = {
-  syncedAt: '17:11',
+  syncedAt: '17:43',
   ftp: 280,
   ftpSource: '42d eFTP',
   weightKg: 86.5,
@@ -11,6 +11,16 @@ const DEFAULT_STATE = {
   hrv: 45,
   fourMinPeak: null,
   mallorcaWkg: 5.0,
+  trends: {
+    ctlSeries: [46, 48, 50, 52, 54, 56, 58, 59],
+    atlSeries: [41, 52, 58, 47, 55, 61, 53, 49],
+    tsbSeries: [5, -4, -8, 5, -1, -5, 5, 10],
+    labels: ['W-7', 'W-6', 'W-5', 'W-4', 'W-3', 'W-2', 'W-1', 'Now'],
+    weightSeries: [89.2, 88.7, 88.3, 87.9, 87.5, 87.1, 86.8, 86.5],
+    eFtpSeries: [272, 274, 275, 276, 278, 279, 280, 280],
+    sleepSeries: [7.6, 8.1, 7.9, 8.5, 8.2, 8.8, 9.1, 9.6],
+    hrvSeries: [38, 41, 39, 43, 42, 44, 46, 45]
+  },
   latestRide: {
     title: 'Extensive Z2 Aerobic Long Ride',
     date: '2026-12-20',
@@ -24,13 +34,22 @@ const DEFAULT_STATE = {
       { id: 'Z6', name: 'Anaerobic', badge: null, pct: 4, color: '#a855f7' }
     ]
   },
+  plan: [
+    { day: 'Tue', title: 'Sweet Spot / Threshold 3x10m', target: '260–280W · 75m', status: 'Ready' },
+    { day: 'Wed', title: 'Z1/Z2 Spin or Rest', target: '150–190W · 45m', status: 'Optional' },
+    { day: 'Thu', title: '4-Min VO2 Climbing Repeats', target: '314–336W · 65m', status: 'Key' },
+    { day: 'Fri', title: 'Recovery / Mobility', target: 'Off bike', status: 'Rest' },
+    { day: 'Sat', title: 'Bristol Gravel Endurance', target: '185–210W · 3h', status: 'Key' },
+    { day: 'Sun', title: 'Z2 Aerobic Flush', target: '165–205W · 90m', status: 'Ready' },
+    { day: 'Mon', title: 'Rest / Cut Check-in', target: 'Weigh-in', status: 'Rest' }
+  ],
   fontScale: 1,
   activeTab: 'Overview',
   intervalsApiKey: '',
   intervalsAthleteId: '0'
 };
 
-const STORAGE_KEY = 'coach_ana_state_v4';
+const STORAGE_KEY = 'coach_ana_state_v5';
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -47,13 +66,15 @@ function loadState() {
       ...base,
       ...parsed,
       activeTab,
+      trends: { ...base.trends, ...(parsed && parsed.trends ? parsed.trends : {}) },
       latestRide: {
         ...base.latestRide,
         ...(parsed && parsed.latestRide ? parsed.latestRide : {}),
         zones: Array.isArray(parsed && parsed.latestRide && parsed.latestRide.zones) && parsed.latestRide.zones.length === 6
           ? parsed.latestRide.zones
           : base.latestRide.zones
-      }
+      },
+      plan: Array.isArray(parsed && parsed.plan) && parsed.plan.length ? parsed.plan : base.plan
     };
   } catch {
     return cloneDefault();
@@ -91,6 +112,196 @@ function computeZones(ftp) {
     { range: `${z4Max + 1}–${z5Max} W` },
     { range: `${z5Max + 1}+ W` }
   ];
+}
+
+function buildSparklineSvg(values, color, minOverride, maxOverride) {
+  const w = 320;
+  const h = 66;
+  const pad = 6;
+  const min = minOverride !== undefined ? minOverride : Math.min(...values);
+  const max = maxOverride !== undefined ? maxOverride : Math.max(...values);
+  const span = Math.max(1e-6, max - min);
+  const pts = values.map((v, i) => {
+    const x = pad + (i / Math.max(1, values.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v - min) / span) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const areaPts = [`${pad},${h - pad}`, ...pts, `${w - pad},${h - pad}`].join(' ');
+  return `
+    <svg viewBox="0 0 ${w} ${h}" class="spark" role="img" aria-label="Trend chart">
+      <polygon points="${areaPts}" fill="${color}" fill-opacity="0.14"></polygon>
+      <polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline>
+    </svg>
+  `;
+}
+
+function renderTrends(weight, targetWeight, ftp) {
+  const t = state.trends;
+  const ctlLatest = state.ctl;
+  const atlLatest = state.atl;
+  const tsbLatest = state.tsb;
+  const wPkgNow = (ftp / weight).toFixed(2);
+  const wPkgTarget = (ftp / targetWeight).toFixed(2);
+  const kgToGo = Math.max(0, weight - targetWeight).toFixed(1);
+
+  const ctlArr = [...t.ctlSeries.slice(0, -1), ctlLatest];
+  const atlArr = [...t.atlSeries.slice(0, -1), atlLatest];
+  const tsbArr = [...t.tsbSeries.slice(0, -1), tsbLatest];
+  const wtArr = [...t.weightSeries.slice(0, -1), weight];
+  const ftpArr = [...t.eFtpSeries.slice(0, -1), ftp];
+
+  const loadMin = Math.min(...ctlArr, ...atlArr, ...tsbArr);
+  const loadMax = Math.max(...ctlArr, ...atlArr, ...tsbArr);
+
+  const wrap = $('trends-view');
+  if (!wrap) return;
+  wrap.innerHTML = `
+    <section class="card">
+      <div class="card-head">
+        <span>Fitness / Fatigue / Form</span>
+        <span>8-Week Model</span>
+      </div>
+      <div class="grid-3" style="margin-bottom:8px;">
+        <div class="metric">
+          <div class="metric-lbl">CTL</div>
+          <div class="metric-val">${ctlLatest}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">ATL</div>
+          <div class="metric-val" style="color:#f59e0b;">${atlLatest}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">TSB</div>
+          <div class="metric-val ok">${tsbLatest >= 0 ? '+' + tsbLatest : tsbLatest}</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        ${buildSparklineSvg(ctlArr, '#38bdf8', loadMin, loadMax)}
+        <div class="chart-legend">
+          <span style="color:#38bdf8;">● CTL</span>
+          <span style="color:#f59e0b;">● ATL</span>
+          <span style="color:#22c55e;">● TSB ${tsbLatest >= 0 ? '+' + tsbLatest : tsbLatest}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span>Weight &amp; W/kg Trajectory</span>
+        <span>${kgToGo} kg to go</span>
+      </div>
+      <div class="grid-2x2" style="margin-bottom:8px;">
+        <div class="metric">
+          <div class="metric-lbl">Current W/kg</div>
+          <div class="metric-val">${wPkgNow}</div>
+          <div class="metric-sub">at ${weight.toFixed(1)} kg</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">At 78 kg Target</div>
+          <div class="metric-val ok">${wPkgTarget}</div>
+          <div class="metric-sub">FTP ${ftp} W</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        ${buildSparklineSvg(wtArr, '#22c55e', Math.min(...wtArr) - 0.5, Math.max(...wtArr) + 0.5)}
+        <div class="chart-labels">${t.labels.map(l => `<span>${l}</span>`).join('')}</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span>42d eFTP &amp; Recovery</span>
+        <span>${state.ftpSource}</span>
+      </div>
+      <div class="grid-2x2" style="margin-bottom:8px;">
+        <div class="metric">
+          <div class="metric-lbl">eFTP Trend</div>
+          <div class="metric-val">${ftp} W</div>
+          <div class="metric-sub">4m Peak: ${state.fourMinPeak ? state.fourMinPeak + ' W' : '--'}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">Sleep / HRV</div>
+          <div class="metric-val ok">${state.sleep}</div>
+          <div class="metric-sub">HRV ${state.hrv} ms</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        ${buildSparklineSvg(ftpArr, '#a855f7', Math.min(...ftpArr) - 4, Math.max(...ftpArr) + 4)}
+      </div>
+    </section>
+  `;
+}
+
+function renderSecondaryTabs(weight, targetWeight, ftp) {
+  const trendsEl = $('trends-view');
+  const coachEl = $('coach-view');
+  const debriefEl = $('debrief-view');
+  const planEl = $('plan-view');
+
+  trendsEl?.classList.toggle('hidden', state.activeTab !== 'Trends');
+  coachEl?.classList.toggle('hidden', state.activeTab !== 'Coach');
+  debriefEl?.classList.toggle('hidden', state.activeTab !== 'Debrief');
+  planEl?.classList.toggle('hidden', state.activeTab !== '7-Day Plan');
+
+  if (state.activeTab === 'Trends') {
+    renderTrends(weight, targetWeight, ftp);
+  } else if (state.activeTab === 'Coach') {
+    const tsbSign = state.tsb >= 0 ? `+${state.tsb}` : `${state.tsb}`;
+    if (coachEl) {
+      coachEl.innerHTML = `
+        <section class="card">
+          <div class="card-head"><span>Today's Prescription</span><span>TSB ${tsbSign}</span></div>
+          <div class="ride-title">Endurance / Aerobic Maintenance</div>
+          <div class="ride-meta">Form is fresh (${tsbSign}) with ${state.sleep} sleep and HRV ${state.hrv} ms. Keep Z2 aerobic work controlled and protect the 156 g/day protein floor.</div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span>Mallorca Gate</span><span>5.0 W/kg</span></div>
+          <div class="ride-meta">4-min power target is ${Math.round(state.mallorcaWkg * targetWeight)} W at 78.0 kg (currently ${Math.round(state.mallorcaWkg * weight)} W at ${weight.toFixed(1)} kg).</div>
+        </section>
+      `;
+    }
+  } else if (state.activeTab === 'Debrief') {
+    if (debriefEl) {
+      debriefEl.innerHTML = `
+        <section class="card">
+          <div class="card-head"><span>${state.latestRide.date}</span><span>Debrief</span></div>
+          <div class="ride-title">${state.latestRide.title}</div>
+          <div class="ride-meta">${state.latestRide.meta}</div>
+          <div class="zones-list" style="margin-top:10px;">
+            ${state.latestRide.zones.map(z => `
+              <div class="zone-row" style="--z-color:${z.color}; --z-pct:${z.pct}%">
+                <div class="zone-bar-bg"></div>
+                <div class="zone-left"><span class="zone-bar-cap"></span><span class="zone-name">${z.id} · ${z.name}</span></div>
+                <div class="zone-right"><span class="zone-pct">${z.pct}%</span></div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+  } else if (state.activeTab === '7-Day Plan') {
+    if (planEl) {
+      planEl.innerHTML = `
+        <section class="card">
+          <div class="card-head"><span>7-Day Microcycle</span><span>FTP ${ftp} W</span></div>
+          <div class="zones-list">
+            ${state.plan.map(item => `
+              <div class="zone-row" style="--z-color:#38bdf8; --z-pct:0%">
+                <div class="zone-left">
+                  <strong style="min-width:34px;">${item.day}</strong>
+                  <div>
+                    <div style="font-weight:700;">${item.title}</div>
+                    <div class="metric-sub">${item.target}</div>
+                  </div>
+                </div>
+                <span class="zone-badge">${item.status}</span>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `;
+    }
+  }
 }
 
 function render() {
@@ -163,15 +374,11 @@ function render() {
   document.querySelectorAll('.tab').forEach(btn => {
     btn.classList.toggle('is-active', btn.dataset.tab === state.activeTab);
   });
-  const ov = $('overview-view');
-  const sec = $('secondary-view');
-  if (ov) ov.classList.toggle('hidden', state.activeTab !== 'Overview');
-  if (sec) {
-    sec.classList.toggle('hidden', state.activeTab === 'Overview');
-    if (state.activeTab !== 'Overview') {
-      setText('secondary-title', state.activeTab);
-      setText('secondary-body', `Placeholder view for ${state.activeTab}. Overview telemetry, FTP (${ftp}W), and Z1–Z6 zones stay synced.`);
-    }
+  $('overview-view')?.classList.toggle('hidden', state.activeTab !== 'Overview');
+  $('secondary-shell')?.classList.toggle('hidden', state.activeTab === 'Overview');
+  if (state.activeTab !== 'Overview') {
+    setText('secondary-title', state.activeTab);
+    renderSecondaryTabs(weight, targetWeight, ftp);
   }
 }
 
@@ -244,7 +451,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   $('help-btn')?.addEventListener('click', () => {
-    alert('Coach Ana Overview: merged readiness/FTP grid, Latest Ride with Z1–Z6 power zones, Mallorca climbing targets, and fueling guardrails.');
+    alert('Coach Ana: Overview telemetry + Z1–Z6 zones, Trends charts, Coach guidance, Debrief, and 7-Day Plan.');
   });
 
   $('go-coach')?.addEventListener('click', () => {

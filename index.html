@@ -104,6 +104,9 @@
       width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border);
       background: var(--surface-2); color: var(--text); font: inherit;
     }
+    .chart-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 8px; }
+    .spark { width: 100%; height: 66px; display: block; }
+    .chart-legend, .chart-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -231,12 +234,17 @@
       </section>
     </main>
 
-    <section class="card hidden" id="secondary-view">
-      <div class="card-head">
-        <span id="secondary-title">View</span>
-        <button class="link-btn" id="back-overview" type="button">Back to Overview</button>
+    <section id="secondary-shell" class="hidden">
+      <div class="card" style="padding:10px 13px;">
+        <div class="card-head" style="margin:0;">
+          <span id="secondary-title">View</span>
+          <button class="link-btn" id="back-overview" type="button">Back to Overview</button>
+        </div>
       </div>
-      <p id="secondary-body" style="color:var(--muted);margin:0;"></p>
+      <div id="trends-view" class="hidden"></div>
+      <div id="coach-view" class="hidden"></div>
+      <div id="debrief-view" class="hidden"></div>
+      <div id="plan-view" class="hidden"></div>
     </section>
   </div>
 
@@ -262,6 +270,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
