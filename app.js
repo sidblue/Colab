@@ -3,7 +3,7 @@ if (typeof window.cachedPdc === 'undefined') window.cachedPdc = null;
 if (typeof window.pdcStatusMsg === 'undefined') window.pdcStatusMsg = '';
 if (typeof window.cachedFutureEvents === 'undefined') window.cachedFutureEvents = [];
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=419").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=420").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -1676,7 +1676,7 @@ ${trkptsXml}
     // ============================================================
     // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
     // ============================================================
-    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest"];
 
     async function callGemini(promptText) {
       const { geminiKey } = getCreds();
@@ -1692,6 +1692,8 @@ ${trkptsXml}
         });
 
         if (res.ok) {
+          const badge = document.getElementById("aiModelBadge");
+          if (badge) badge.textContent = `AI: ${model}`;
           const data = await res.json();
           return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini.";
         }
