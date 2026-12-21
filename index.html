@@ -186,14 +186,15 @@
       color: #7dd3fc; font-weight: 700;
     }
     .welcome-avatar-frame {
-      width: min(260px, 72vw); height: min(260px, 72vw); flex-shrink: 0;
-      border-radius: 20px; overflow: hidden;
-      position: relative; background: #060b18;
+      width: min(220px, 60vw); height: min(220px, 60vw); flex-shrink: 0;
+      border-radius: 50%; overflow: hidden;
+      position: relative; background: #0f1b33;
+      box-shadow: 0 10px 34px rgba(0,0,0,0.45);
     }
     .welcome-avatar-frame img {
       position: absolute; left: 50%; top: 50%;
-      width: 165%; height: auto;
-      transform: translate(-50%, -38%);
+      width: 192%; height: auto;
+      transform: translate(-50%, -39.5%);
       display: block;
     }
     .welcome-panel {
@@ -233,7 +234,6 @@
         <p id="synced-label">Synced 17:43</p>
       </div>
       <div class="actions">
-        <button id="welcome-open-btn" type="button" title="Welcome screen">Ana</button>
         <button id="aa-btn" type="button">Aa+</button>
         <button id="help-btn" type="button">?</button>
         <button id="settings-btn" type="button">⚙</button>
@@ -448,6 +448,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=8.6"></script>
+  <script src="app.js?v=8.7"></script>
 </body>
 </html>
