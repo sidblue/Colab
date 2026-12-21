@@ -136,8 +136,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_6';
-const LEGACY_KEYS = ['coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_7';
+const LEGACY_KEYS = ['coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -402,6 +402,15 @@ function answerCoachQuestion(question, currentState) {
   return `With FTP ${ftp} W, weight ${weight.toFixed(1)} kg (${wPkg} W/kg), and TSB ${tsb >= 0 ? '+' + tsb : tsb}: keep key VO2/threshold work protected, take easy spins genuinely easy, and hold ~${proteinFloor} g/day protein.`;
 }
 
+
+function getTodayPlanItem(currentState) {
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const todayAbbr = days[new Date().getDay()];
+  const plan = Array.isArray(currentState.plan) ? currentState.plan : [];
+  const matched = plan.find(p => (p.day || '').toLowerCase() === todayAbbr.toLowerCase());
+  return { todayAbbr, item: matched || null };
+}
+
 let state = loadState();
 
 function $(id) {
@@ -563,12 +572,26 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
   } else if (state.activeTab === 'Coach') {
     const tsbSign = state.tsb >= 0 ? `+${state.tsb}` : `${state.tsb}`;
     const note = SCIENCE_NOTES[0];
+    const { todayAbbr, item: todayPlan } = getTodayPlanItem(state);
+    const isRestStatus = todayPlan && String(todayPlan.status || '').toLowerCase() === 'rest';
+    const didRideYesterday = state.latestRide && state.latestRide.date === (() => {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return d.toISOString().slice(0, 10);
+    })();
+    const rxTitle = todayPlan
+      ? `${todayPlan.day}: ${todayPlan.title}`
+      : 'Rest / Recovery Day';
+    const rxBadge = todayPlan ? `${todayPlan.day} · ${todayPlan.status}` : `TSB ${tsbSign}`;
+    const rxNote = isRestStatus
+      ? `Scheduled rest/recovery day after ${didRideYesterday ? `yesterday's ride (${state.latestRide.title})` : 'recent load'}. Form is ${tsbSign} (${state.sleep} sleep, HRV ${state.hrv} ms)—protect the ${Math.round(targetWeight * 2.0)} g/day protein floor.`
+      : `Form is fresh (${tsbSign}) with ${state.sleep} sleep and HRV ${state.hrv} ms. Target: ${todayPlan ? todayPlan.target : 'Keep easy volume controlled'}. Protect the ${Math.round(targetWeight * 2.0)} g/day protein floor.`;
     if (coachEl) {
       coachEl.innerHTML = `
         <section class="card">
-          <div class="card-head"><span>Today's Prescription</span><span>TSB ${tsbSign}</span></div>
-          <div class="ride-title">Endurance / Aerobic Maintenance</div>
-          <div class="ride-meta">Form is fresh (${tsbSign}) with ${state.sleep} sleep and HRV ${state.hrv} ms. Keep easy volume controlled and protect the ${Math.round(targetWeight * 2.0)} g/day protein floor.</div>
+          <div class="card-head"><span>Today's Prescription (${todayAbbr})</span><span>${escapeHtml(rxBadge)}</span></div>
+          <div class="ride-title">${escapeHtml(rxTitle)}</div>
+          <div class="ride-meta">${escapeHtml(rxNote)}</div>
         </section>
         <section class="card">
           <div class="card-head"><span>Mallorca Gate</span><span>${state.mallorcaWkg.toFixed(1)} W/kg</span></div>
