@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_13';
-const LEGACY_KEYS = ['coach_ana_state_v9_12', 'coach_ana_state_v9_11', 'coach_ana_state_v9_10', 'coach_ana_state_v9_9', 'coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_15';
+const LEGACY_KEYS = ['coach_ana_state_v9_14', 'coach_ana_state_v9_13', 'coach_ana_state_v9_12', 'coach_ana_state_v9_11', 'coach_ana_state_v9_10', 'coach_ana_state_v9_9', 'coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -865,15 +865,71 @@ const MALLORCA_RIDES = [
 
 let routesFilter = 'all';
 
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function interpolateRouteTrackpoints(points, stepMeters = 150) {
+  if (!Array.isArray(points) || points.length === 0) return [];
+  const out = [];
+  const baseMs = Date.now();
+  let cumDistM = 0;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const [lat1, lon1, ele1] = points[i];
+    const [lat2, lon2, ele2] = points[i + 1];
+    const segDistM = Math.max(1, haversineMeters(lat1, lon1, lat2, lon2));
+    const steps = Math.max(1, Math.round(segDistM / stepMeters));
+
+    for (let s = 0; s < steps; s++) {
+      const frac = s / steps;
+      const lat = lat1 + (lat2 - lat1) * frac;
+      const lon = lon1 + (lon2 - lon1) * frac;
+      const ele = ele1 + (ele2 - ele1) * frac;
+      const distAtPt = cumDistM + segDistM * frac;
+      const elapsedSec = Math.round(distAtPt / 7.5); // ~27 km/h reference pacing
+      out.push({
+        lat,
+        lon,
+        ele: Number(ele.toFixed(1)),
+        time: new Date(baseMs + elapsedSec * 1000).toISOString()
+      });
+    }
+    cumDistM += segDistM;
+  }
+
+  const [lastLat, lastLon, lastEle] = points[points.length - 1];
+  const finalSec = Math.round(cumDistM / 7.5);
+  out.push({
+    lat: lastLat,
+    lon: lastLon,
+    ele: Number(Number(lastEle).toFixed(1)),
+    time: new Date(baseMs + finalSec * 1000).toISOString()
+  });
+  return out;
+}
+
 function buildDetailedGpx(route) {
   const nowIso = new Date().toISOString();
-  const trkpts = route.points.map(([lat, lon, ele], idx) => {
-    const t = new Date(Date.now() + idx * 180000).toISOString();
-    return `        <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"><ele>${ele}</ele><time>${t}</time></trkpt>`;
+  const densePts = interpolateRouteTrackpoints(route.points, 150);
+  const trkpts = densePts
+    .map(p => `        <trkpt lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><ele>${p.ele}</ele><time>${p.time}</time></trkpt>`)
+    .join('\n');
+  const rtepts = route.points.map(([lat, lon, ele], idx) => {
+    const label = idx === 0 ? 'Start' : (idx === route.points.length - 1 ? 'Finish' : `Waypoint ${idx}`);
+    return `    <rtept lat="${Number(lat).toFixed(6)}" lon="${Number(lon).toFixed(6)}"><ele>${Number(ele).toFixed(1)}</ele><name>${escapeHtml(route.name)} - ${label}</name></rtept>`;
   }).join('\n');
   const pbLine = route.pb ? ` · ${route.pb}` : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Coach Ana PWA v9.13" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Coach Ana PWA v9.15" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
   <metadata>
     <name>${escapeHtml(route.name)}</name>
     <desc>Distance: ${route.distanceKm} km · Elevation: ${route.elevM} m · Type: ${route.type}${escapeHtml(pbLine)}</desc>
@@ -886,35 +942,25 @@ function buildDetailedGpx(route) {
 ${trkpts}
     </trkseg>
   </trk>
+  <rte>
+    <name>${escapeHtml(route.name)}</name>
+    <type>Cycling</type>
+${rtepts}
+  </rte>
 </gpx>`;
 }
 
-async function downloadRouteGpx(route) {
+function downloadRouteGpx(route) {
   const xml = buildDetailedGpx(route);
-  const filename = `${route.id}.gpx`;
-  const file = new File([xml], filename, { type: 'application/octet-stream' });
-
-  if (navigator.share && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ title: route.name, files: [file] });
-      return { method: 'share', filename, xml };
-    } catch (err) {
-      if (err && err.name === 'AbortError') {
-        return { method: 'cancelled', filename, xml };
-      }
-    }
-  }
-
-  const url = URL.createObjectURL(file);
+  const blob = new Blob([xml], { type: 'application/gpx+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
-  a.rel = 'noopener';
+  a.download = `${route.id}.gpx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return { method: 'download', filename, xml };
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function copyRouteGpxXml(route) {
@@ -945,12 +991,11 @@ function renderRouteCard(r, key) {
         <div class="route-name">${escapeHtml(r.name)}</div>
         <span class="route-tag ${tagCls}">${escapeHtml(r.type)}</span>
       </div>
-      <div class="route-meta">${r.distanceKm.toFixed(1)} km · ${r.elevM} m elev · ${r.points.length} track waypoints</div>
+      <div class="route-meta">${r.distanceKm.toFixed(1)} km · ${r.elevM} m elev · Detailed GPX (Komoot &amp; Karoo 2)</div>
       ${r.pb ? `<div class="route-pb">★ ${escapeHtml(r.pb)}</div>` : ''}
       <div class="route-desc">${escapeHtml(r.summary)}</div>
       <div class="route-actions">
-        <button type="button" class="gpx-btn" data-gpx-key="${escapeHtml(key)}">Export Detailed GPX</button>
-        <button type="button" class="copy-gpx-btn" data-copy-key="${escapeHtml(key)}">Copy GPX XML</button>
+        <button type="button" class="gpx-btn" data-gpx-key="${escapeHtml(key)}">Export GPX (Komoot / Karoo)</button>
       </div>
     </div>
   `;
@@ -993,33 +1038,12 @@ function renderRoutesView() {
   });
 
   routesEl.querySelectorAll('.gpx-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
+    btn.addEventListener('click', () => {
       const route = allByKey[btn.dataset.gpxKey || ''];
       if (!route) return;
+      downloadRouteGpx(route);
       const st = $('routes-gpx-status');
-      const res = await downloadRouteGpx(route);
-      if (!st) return;
-      if (res.method === 'share') {
-        st.textContent = `Shared ${res.filename} via system sheet (save to Files or Hammerhead Companion).`;
-      } else if (res.method === 'cancelled') {
-        st.textContent = `Share dismissed for ${res.filename} — use Copy GPX XML if needed.`;
-      } else {
-        st.textContent = `Triggered ${res.filename} download. If missing in folder, check browser Downloads or tap Copy GPX XML.`;
-      }
-    });
-  });
-
-  routesEl.querySelectorAll('.copy-gpx-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const route = allByKey[btn.dataset.copyKey || ''];
-      if (!route) return;
-      const ok = await copyRouteGpxXml(route);
-      const st = $('routes-gpx-status');
-      if (st) {
-        st.textContent = ok
-          ? `Copied ${route.id}.gpx XML to clipboard — paste into a .gpx file or planner.`
-          : `Could not copy automatically; use Export Detailed GPX.`;
-      }
+      if (st) st.textContent = `Downloaded ${route.id}.gpx (${route.distanceKm.toFixed(1)} km · ${route.elevM} m).`;
     });
   });
 }
