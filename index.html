@@ -167,6 +167,7 @@
     .qa-entry { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; font-size: 0.82rem; line-height: 1.4; }
     .qa-q { color: var(--text); margin-bottom: 4px; }
     .qa-a { color: #bae6fd; }
+    .step-btn { padding: 7px 7px; font-size: 0.72rem; border-radius: 8px; background: #172b47; border-color: var(--accent); color: #bae6fd; flex-shrink: 0; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -364,8 +365,32 @@
         <label for="plan-why-input">Why (Rationale)</label>
         <input id="plan-why-input" type="text" />
       </div>
+      <div class="grid-3" style="margin-bottom:10px;">
+        <div class="field" style="margin-bottom:0;">
+          <label for="plan-warmup-input">Warm-up (min)</label>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <input id="plan-warmup-input" type="number" min="0" max="180" step="1" value="15" />
+            <button type="button" class="step-btn" data-step-target="plan-warmup-input" data-step="5">+5</button>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="plan-main-input">Main Set (min)</label>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <input id="plan-main-input" type="number" min="0" max="360" step="1" value="45" />
+            <button type="button" class="step-btn" data-step-target="plan-main-input" data-step="5">+5</button>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="plan-cooldown-input">Cooldown (min)</label>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <input id="plan-cooldown-input" type="number" min="0" max="180" step="1" value="15" />
+            <button type="button" class="step-btn" data-step-target="plan-cooldown-input" data-step="5">+5</button>
+          </div>
+        </div>
+      </div>
+      <div class="metric-sub" id="plan-total-mins" style="margin-bottom:10px;font-weight:700;color:#bae6fd;">Total Duration: 75 min</div>
       <div class="field">
-        <label for="plan-details-input">Session Breakdown (warm-up, reps, cooldown)</label>
+        <label for="plan-details-input">Session Breakdown (notes)</label>
         <textarea id="plan-details-input"></textarea>
       </div>
       <div class="field">
@@ -376,6 +401,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=7.5"></script>
+  <script src="app.js?v=7.6"></script>
 </body>
 </html>

@@ -136,8 +136,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_5';
-const LEGACY_KEYS = ['coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_6';
+const LEGACY_KEYS = ['coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -326,6 +326,14 @@ function getPlanAccent(item) {
 
 let editingPlanIndex = null;
 
+function updatePlanTotalPreview() {
+  const wu = parseInt($('plan-warmup-input')?.value, 10) || 0;
+  const mn = parseInt($('plan-main-input')?.value, 10) || 0;
+  const cd = parseInt($('plan-cooldown-input')?.value, 10) || 0;
+  const total = wu + mn + cd;
+  setText('plan-total-mins', `Total Duration: ${total} min (Warm-up ${wu}m · Main ${mn}m · Cooldown ${cd}m)`);
+}
+
 function openPlanEditor(idx) {
   const item = state.plan[idx];
   if (!item) return;
@@ -337,6 +345,9 @@ function openPlanEditor(idx) {
     $('plan-target-input'),
     $('plan-status-input'),
     $('plan-why-input'),
+    $('plan-warmup-input'),
+    $('plan-main-input'),
+    $('plan-cooldown-input'),
     $('plan-details-input'),
     $('plan-fueling-input')
   ];
@@ -350,11 +361,15 @@ function openPlanEditor(idx) {
   if ($('plan-target-input')) $('plan-target-input').value = item.target || '';
   if ($('plan-status-input')) $('plan-status-input').value = item.status || 'Ready';
   if ($('plan-why-input')) $('plan-why-input').value = item.why || '';
+  if ($('plan-warmup-input')) $('plan-warmup-input').value = item.warmupMin ?? 15;
+  if ($('plan-main-input')) $('plan-main-input').value = item.mainMin ?? 45;
+  if ($('plan-cooldown-input')) $('plan-cooldown-input').value = item.cooldownMin ?? 15;
   if ($('plan-details-input')) $('plan-details-input').value = item.details || '';
   if ($('plan-fueling-input')) $('plan-fueling-input').value = item.fueling || '';
+  updatePlanTotalPreview();
   modal.classList.remove('hidden');
   setTimeout(() => {
-    const t = $('plan-title-input');
+    const t = $('plan-warmup-input') || $('plan-title-input');
     if (t) { t.focus(); }
   }, 30);
 }
@@ -718,7 +733,7 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
                   ${isOpen ? `
                     <div class="plan-details">
                       ${item.why ? `<div class="detail-line"><strong>Why:</strong> ${escapeHtml(item.why)}</div>` : ''}
-                      ${item.details ? `<div class="detail-line"><strong>Session:</strong> ${escapeHtml(item.details)}</div>` : `<div class="detail-line"><strong>Session:</strong> Tap Edit to add warm-up, main set, and cooldown notes.</div>`}
+                      ${(item.warmupMin !== undefined || item.mainMin !== undefined || item.cooldownMin !== undefined) ? `<div class="detail-line"><strong>Duration:</strong> ${(item.warmupMin ?? 15) + (item.mainMin ?? 45) + (item.cooldownMin ?? 15)} min (Warm-up ${item.warmupMin ?? 15}m · Main ${item.mainMin ?? 45}m · Cooldown ${item.cooldownMin ?? 15}m)</div>` : ''}${item.details ? `<div class="detail-line"><strong>Session:</strong> ${escapeHtml(item.details)}</div>` : `<div class="detail-line"><strong>Session:</strong> Tap Edit to add warm-up, main set, and cooldown notes.</div>`}
                       ${item.fueling ? `<div class="detail-line"><strong>Fueling:</strong> ${escapeHtml(item.fueling)}</div>` : ''}
                       <div class="plan-actions">
                         <button type="button" class="edit-workout-btn" data-edit-idx="${idx}">Edit</button>
@@ -914,6 +929,22 @@ document.addEventListener('DOMContentLoaded', () => {
     render();
   });
 
+  planModal?.querySelectorAll('.step-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetId = btn.dataset.stepTarget;
+      const step = parseInt(btn.dataset.step, 10) || 5;
+      const inp = $(targetId);
+      if (!inp) return;
+      const cur = parseInt(inp.value, 10) || 0;
+      inp.value = String(Math.max(0, cur + step));
+      updatePlanTotalPreview();
+    });
+  });
+  ['plan-warmup-input', 'plan-main-input', 'plan-cooldown-input'].forEach(id => {
+    $(id)?.addEventListener('input', updatePlanTotalPreview);
+  });
   $('close-plan-modal')?.addEventListener('click', () => {
     editingPlanIndex = null;
     $('plan-modal')?.classList.add('hidden');
@@ -933,6 +964,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const nextTarget = ($('plan-target-input')?.value ?? '').trim() || prev.target;
     const nextStatus = ($('plan-status-input')?.value ?? '').trim() || prev.status;
     const nextWhy = ($('plan-why-input')?.value ?? '').trim();
+    const nextWarmup = Math.max(0, parseInt($('plan-warmup-input')?.value, 10) || 0);
+    const nextMain = Math.max(0, parseInt($('plan-main-input')?.value, 10) || 0);
+    const nextCooldown = Math.max(0, parseInt($('plan-cooldown-input')?.value, 10) || 0);
+    const nextTotal = nextWarmup + nextMain + nextCooldown;
     const nextDetails = ($('plan-details-input')?.value ?? '').trim();
     const nextFueling = ($('plan-fueling-input')?.value ?? '').trim();
     state.plan[editingPlanIndex] = {
@@ -941,6 +976,10 @@ document.addEventListener('DOMContentLoaded', () => {
       target: nextTarget,
       status: nextStatus,
       why: nextWhy,
+      warmupMin: nextWarmup,
+      mainMin: nextMain,
+      cooldownMin: nextCooldown,
+      totalMin: nextTotal,
       details: nextDetails,
       fueling: nextFueling
     };
