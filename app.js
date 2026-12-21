@@ -39,6 +39,7 @@ const DEFAULT_STATE = {
   latestRide: {
     title: 'Extensive Z2 Aerobic Long Ride',
     date: '2026-12-20',
+    rating: 4,
     meta: '2h 6m · 49 km · 238 m · NP 178W · Load 85',
     zones: [
       { id: 'Z1', name: 'Recovery', badge: 'TODAY', pct: 26, color: '#38bdf8' },
@@ -64,8 +65,8 @@ const DEFAULT_STATE = {
   intervalsAthleteId: '0'
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7';
-const LEGACY_KEYS = ['coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_2';
+const LEGACY_KEYS = ['coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -107,6 +108,152 @@ function saveState(s) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
   } catch {}
+}
+
+
+function getIntervalsAthleteId() {
+  const raw = (state.intervalsAthleteId || '0').trim();
+  return raw || '0';
+}
+
+function getIntervalsUrls() {
+  const id = encodeURIComponent(getIntervalsAthleteId());
+  return {
+    calendar: `https://intervals.icu/athlete/${id}/calendar`,
+    activities: `https://intervals.icu/athlete/${id}/activities`,
+    workouts: `https://intervals.icu/athlete/${id}/workouts`
+  };
+}
+
+function buildWorkoutDescription(item, ftp) {
+  const lines = [
+    `Coach Ana 7-Day Plan (${item.day})`,
+    `Target: ${item.target} (FTP ${ftp} W)`
+  ];
+  if (item.why) lines.push(`Rationale: ${item.why}`);
+  return lines.join('\n');
+}
+
+async function pushWorkoutToIntervals(item, statusElId) {
+  const statusEl = statusElId ? $(statusElId) : null;
+  const apiKey = (state.intervalsApiKey || '').trim();
+  const athleteId = getIntervalsAthleteId();
+  if (!apiKey) {
+    if (statusEl) statusEl.textContent = 'Add your Intervals.icu API key in Settings (⚙) first.';
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const payload = {
+    category: 'WORKOUT',
+    start_date_local: `${today}T09:00:00`,
+    name: `${item.day}: ${item.title}`,
+    description: buildWorkoutDescription(item, Number(state.ftp) || 280),
+    type: 'Ride'
+  };
+  if (statusEl) statusEl.textContent = `Pushing "${item.title}" to Intervals.icu...`;
+  try {
+    const auth = btoa(`API_KEY:${apiKey}`);
+    const res = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/events`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Basic ${auth}`
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}${txt ? ': ' + txt.slice(0, 120) : ''}`);
+    }
+    if (statusEl) statusEl.textContent = `Pushed "${item.title}" to Intervals.icu calendar (${today}).`;
+  } catch (err) {
+    if (statusEl) {
+      statusEl.textContent = `Push failed (${err && err.message ? err.message : 'network/CORS error'}). Use the Intervals.icu Calendar link below to import manually.`;
+    }
+  }
+}
+
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderStarsHtml(rating, interactive = false) {
+  const r = Math.max(0, Math.min(5, Number(rating) || 0));
+  return [1, 2, 3, 4, 5].map(n => {
+    const filled = n <= r;
+    if (interactive) {
+      return `<button type="button" class="star-btn ${filled ? 'is-filled' : ''}" data-star="${n}" aria-label="Rate ${n} stars">${filled ? '★' : '☆'}</button>`;
+    }
+    return `<span class="star-static ${filled ? 'is-filled' : ''}">${filled ? '★' : '☆'}</span>`;
+  }).join('');
+}
+
+async function pushAllPlanToIntervals(statusElId) {
+  const statusEl = statusElId ? $(statusElId) : null;
+  const apiKey = (state.intervalsApiKey || '').trim();
+  const athleteId = getIntervalsAthleteId();
+  if (!apiKey) {
+    if (statusEl) statusEl.textContent = 'Add your Intervals.icu API key in Settings (⚙) first.';
+    return;
+  }
+  const baseDate = new Date();
+  const auth = btoa(`API_KEY:${apiKey}`);
+  let okCount = 0;
+  let lastErr = '';
+  if (statusEl) statusEl.textContent = `Pushing ${state.plan.length} sessions to Intervals.icu calendar...`;
+  for (let i = 0; i < state.plan.length; i++) {
+    const item = state.plan[i];
+    const d = new Date(baseDate);
+    d.setDate(baseDate.getDate() + i);
+    const isoDay = d.toISOString().slice(0, 10);
+    const payload = {
+      category: 'WORKOUT',
+      start_date_local: `${isoDay}T09:00:00`,
+      name: `${item.day}: ${item.title}`,
+      description: buildWorkoutDescription(item, Number(state.ftp) || 280),
+      type: 'Ride'
+    };
+    try {
+      const res = await fetch(`https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/events`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Basic ${auth}`
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      okCount++;
+    } catch (err) {
+      lastErr = err && err.message ? err.message : 'network/CORS error';
+    }
+  }
+  if (statusEl) {
+    statusEl.textContent = okCount === state.plan.length
+      ? `Pushed all ${okCount} sessions to Intervals.icu calendar.`
+      : `Pushed ${okCount}/${state.plan.length} sessions${lastErr ? ` (${lastErr})` : ''}.`;
+  }
+}
+
+let editingPlanIndex = null;
+
+function openPlanEditor(idx) {
+  const item = state.plan[idx];
+  if (!item) return;
+  editingPlanIndex = idx;
+  const modal = $('plan-modal');
+  if (!modal) return;
+  $('plan-day-label').textContent = `Edit ${item.day} Workout`;
+  $('plan-title-input').value = item.title || '';
+  $('plan-target-input').value = item.target || '';
+  $('plan-status-input').value = item.status || 'Ready';
+  $('plan-why-input').value = item.why || '';
+  modal.classList.remove('hidden');
 }
 
 let state = loadState();
@@ -282,6 +429,15 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
           <div class="ride-meta">4-min power target is ${Math.round(state.mallorcaWkg * targetWeight)} W at ${targetWeight.toFixed(1)} kg (currently ${Math.round(state.mallorcaWkg * weight)} W at ${weight.toFixed(1)} kg).</div>
         </section>
         <section class="card">
+          <div class="card-head"><span>Intervals.icu Links</span><span>Athlete ${getIntervalsAthleteId()}</span></div>
+          <div class="verdict-cta" style="flex-wrap:wrap;">
+            <a class="ext-link" href="${getIntervalsUrls().calendar}" target="_blank" rel="noopener">Open Calendar</a>
+            <a class="ext-link" href="${getIntervalsUrls().activities}" target="_blank" rel="noopener">Activities</a>
+            <a class="ext-link" href="${getIntervalsUrls().workouts}" target="_blank" rel="noopener">Workouts</a>
+          </div>
+          <div id="coach-push-status" class="metric-sub" style="margin-top:8px;">Ready to push workouts when API key is saved in ⚙.</div>
+        </section>
+        <section class="card">
           <div class="card-head"><span>Science Notes · Evidence Guardrails</span><span>${note.shortTag}</span></div>
           <div class="ride-title" style="margin-bottom:4px;">${note.title}</div>
           <div class="metric-sub" style="margin-bottom:8px;">${note.citation} (narrative review)</div>
@@ -299,7 +455,10 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
       debriefEl.innerHTML = `
         <section class="card">
           <div class="card-head"><span>${state.latestRide.date}</span><span>Debrief</span></div>
-          <div class="ride-title">${state.latestRide.title}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div class="ride-title">${state.latestRide.title}</div>
+            <div class="stars-row" id="debrief-stars">${renderStarsHtml(state.latestRide.rating, true)}</div>
+          </div>
           <div class="ride-meta">${state.latestRide.meta}</div>
           <div class="grid-3" style="margin-top:10px;">
             <div class="metric">
@@ -335,15 +494,30 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
           </div>
         </section>
       `;
+      debriefEl.querySelectorAll('.star-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.dataset.star, 10) || 0;
+          state.latestRide.rating = state.latestRide.rating === val ? 0 : val;
+          saveState(state);
+          render();
+        });
+      });
     }
   } else if (state.activeTab === '7-Day Plan') {
     if (planEl) {
+      const urls = getIntervalsUrls();
       planEl.innerHTML = `
         <section class="card">
           <div class="card-head"><span>7-Day Microcycle</span><span>FTP ${ftp} W</span></div>
-          <div class="metric-sub" style="margin-bottom:10px;">Rationale: Z1/Z2 builds durable volume without spiking fatigue; heavy/VO2 days stay protected for mitochondrial &amp; CRF gains (Storoschuk et al., 2025).</div>
+          <div class="metric-sub" style="margin-bottom:8px;">Rationale: Z1/Z2 builds durable volume without spiking fatigue; heavy/VO2 days stay protected for mitochondrial &amp; CRF gains (Storoschuk et al., 2025).</div>
+          <div class="verdict-cta" style="flex-wrap:wrap;margin-bottom:10px;">
+            <button type="button" class="primary" id="push-7day-btn">Push 7-Day Calendar</button>
+            <a class="ext-link" href="${urls.calendar}" target="_blank" rel="noopener">Intervals Calendar</a>
+            <a class="ext-link" href="${urls.workouts}" target="_blank" rel="noopener">Workouts Library</a>
+          </div>
+          <div id="plan-push-status" class="metric-sub" style="margin-bottom:8px;">Tap Push to send a session to Intervals.icu.</div>
           <div class="zones-list">
-            ${state.plan.map(item => `
+            ${state.plan.map((item, idx) => `
               <div class="zone-row" style="--z-color:#38bdf8; --z-pct:0%">
                 <div class="zone-left">
                   <strong style="min-width:34px;">${item.day}</strong>
@@ -352,12 +526,32 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
                     <div class="metric-sub">${item.target}${item.why ? ' · ' + item.why : ''}</div>
                   </div>
                 </div>
-                <span class="zone-badge">${item.status}</span>
+                <div class="zone-right">
+                  <span class="zone-badge">${item.status}</span>
+                  <button type="button" class="edit-workout-btn" data-edit-idx="${idx}">Edit</button>
+                  <button type="button" class="push-workout-btn" data-plan-idx="${idx}">Push</button>
+                </div>
               </div>
             `).join('')}
           </div>
         </section>
       `;
+      $('push-7day-btn')?.addEventListener('click', () => {
+        pushAllPlanToIntervals('plan-push-status');
+      });
+      planEl.querySelectorAll('.edit-workout-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.editIdx, 10);
+          openPlanEditor(i);
+        });
+      });
+      planEl.querySelectorAll('.push-workout-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.planIdx, 10);
+          const targetItem = state.plan[i];
+          if (targetItem) pushWorkoutToIntervals(targetItem, 'plan-push-status');
+        });
+      });
     }
   }
 }
@@ -397,6 +591,8 @@ function render() {
   setText('ride-date', state.latestRide.date);
   setText('ride-title', state.latestRide.title);
   setText('ride-meta', state.latestRide.meta);
+  const ovStars = $('overview-stars');
+  if (ovStars) ovStars.innerHTML = renderStarsHtml(state.latestRide.rating, false);
 
   setText('mallorca-goal', `${state.mallorcaWkg.toFixed(1)} W/kg 4-Min Goal`);
   setText('m-now', `${w4mNow} W`);
@@ -490,6 +686,8 @@ document.addEventListener('DOMContentLoaded', () => {
     ftpInput.value = state.ftp;
     weightInput.value = state.weightKg;
     apiKeyInput.value = state.intervalsApiKey || '';
+    const athleteInput = $('athlete-id-input');
+    if (athleteInput) athleteInput.value = state.intervalsAthleteId || '0';
     ftpModal.classList.remove('hidden');
   };
 
@@ -500,11 +698,32 @@ document.addEventListener('DOMContentLoaded', () => {
   $('save-settings')?.addEventListener('click', () => {
     const nextFtp = parseInt(ftpInput.value, 10);
     const nextWeight = parseFloat(weightInput.value);
+    const athleteInput = $('athlete-id-input');
     if (nextFtp >= 100 && nextFtp <= 500) state.ftp = nextFtp;
     if (nextWeight >= 40 && nextWeight <= 160) state.weightKg = nextWeight;
     state.intervalsApiKey = apiKeyInput.value.trim();
+    if (athleteInput) state.intervalsAthleteId = athleteInput.value.trim() || '0';
     saveState(state);
     ftpModal?.classList.add('hidden');
+    render();
+  });
+
+  $('close-plan-modal')?.addEventListener('click', () => {
+    editingPlanIndex = null;
+    $('plan-modal')?.classList.add('hidden');
+  });
+  $('save-plan-workout')?.addEventListener('click', () => {
+    if (editingPlanIndex === null || !state.plan[editingPlanIndex]) return;
+    state.plan[editingPlanIndex] = {
+      ...state.plan[editingPlanIndex],
+      title: ($('plan-title-input')?.value || '').trim() || state.plan[editingPlanIndex].title,
+      target: ($('plan-target-input')?.value || '').trim() || state.plan[editingPlanIndex].target,
+      status: ($('plan-status-input')?.value || '').trim() || state.plan[editingPlanIndex].status,
+      why: ($('plan-why-input')?.value || '').trim()
+    };
+    editingPlanIndex = null;
+    saveState(state);
+    $('plan-modal')?.classList.add('hidden');
     render();
   });
 

@@ -110,6 +110,14 @@
     .chart-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 11px; padding: 8px; }
     .spark { width: 100%; height: 66px; display: block; }
     .chart-legend, .chart-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .ext-link { display: inline-block; font-size: 0.8rem; color: #bae6fd; background: #172b47; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; text-decoration: none; font-weight: 600; }
+    .push-workout-btn { font-size: 0.74rem; padding: 4px 8px; border-radius: 7px; background: #172b47; border-color: var(--accent); color: #e0f2fe; }
+    .edit-workout-btn { font-size: 0.74rem; padding: 4px 8px; border-radius: 7px; background: var(--surface); border-color: var(--border); color: var(--text); }
+    .stars-row { display: inline-flex; gap: 2px; align-items: center; }
+    .star-btn, .star-static { background: none; border: none; padding: 0 1px; font-size: 1rem; color: var(--muted); cursor: pointer; line-height: 1; }
+    .star-static { cursor: default; }
+    .star-btn.is-filled, .star-static.is-filled { color: #f59e0b; }
+    .field select { width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -183,7 +191,10 @@
           <span>Latest Ride</span>
           <span id="ride-date">2026-12-20</span>
         </div>
-        <div class="ride-title" id="ride-title">Extensive Z2 Aerobic Long Ride</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div class="ride-title" id="ride-title">Extensive Z2 Aerobic Long Ride</div>
+          <div class="stars-row" id="overview-stars" aria-label="Last ride star rating"></div>
+        </div>
         <div class="ride-meta" id="ride-meta">2h 6m · 49 km · 238 m · NP 178W · Load 85</div>
       </section>
 
@@ -266,6 +277,10 @@
         <input id="weight-input" type="number" min="40" max="160" step="0.1" />
       </div>
       <div class="field">
+        <label for="athlete-id-input">Intervals.icu Athlete ID</label>
+        <input id="athlete-id-input" type="text" placeholder="0 or i12345" />
+      </div>
+      <div class="field">
         <label for="api-key-input">Intervals.icu API Key (optional)</label>
         <input id="api-key-input" type="password" placeholder="Stored locally on device" />
       </div>
@@ -273,6 +288,37 @@
     </div>
   </div>
 
-  <script src="app.js?v=7"></script>
+  <div class="modal-backdrop hidden" id="plan-modal" role="dialog" aria-modal="true" aria-labelledby="plan-day-label">
+    <div class="modal">
+      <div class="card-head">
+        <span id="plan-day-label">Edit Workout</span>
+        <button class="link-btn" id="close-plan-modal" type="button">Close</button>
+      </div>
+      <div class="field">
+        <label for="plan-title-input">Session Title</label>
+        <input id="plan-title-input" type="text" />
+      </div>
+      <div class="field">
+        <label for="plan-target-input">Target / Duration</label>
+        <input id="plan-target-input" type="text" />
+      </div>
+      <div class="field">
+        <label for="plan-status-input">Status</label>
+        <select id="plan-status-input">
+          <option value="Ready">Ready</option>
+          <option value="Key">Key</option>
+          <option value="Optional">Optional</option>
+          <option value="Rest">Rest</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="plan-why-input">Rationale / Notes</label>
+        <input id="plan-why-input" type="text" />
+      </div>
+      <button class="primary" id="save-plan-workout" type="button" style="width:100%;">Save Workout</button>
+    </div>
+  </div>
+
+  <script src="app.js?v=7.2"></script>
 </body>
 </html>
