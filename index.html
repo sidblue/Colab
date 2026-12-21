@@ -186,16 +186,15 @@
       color: #7dd3fc; font-weight: 700;
     }
     .welcome-avatar-frame {
-      width: min(220px, 60vw); height: min(220px, 60vw); flex-shrink: 0;
-      border-radius: 50%; overflow: hidden;
-      position: relative; background: #0f1b33;
-      box-shadow: 0 10px 34px rgba(0,0,0,0.45);
+      width: min(260px, 72vw); max-height: 44dvh; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; overflow: visible;
     }
     .welcome-avatar-frame img {
-      position: absolute; left: 50%; top: 50%;
-      width: 192%; height: auto;
-      transform: translate(-50%, -39.5%);
+      max-width: 100%; max-height: 46dvh;
+      width: auto; height: auto;
       display: block;
+      filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.5));
     }
     .welcome-panel {
       width: 100%; max-width: 390px;
@@ -215,7 +214,7 @@
   <div id="welcome-overlay" class="welcome-overlay" role="dialog" aria-modal="true" aria-label="Welcome to Coach Ana">
     <div class="welcome-kicker">Ana Coach</div>
     <div class="welcome-avatar-frame">
-      <img src="./ana-avatar.gif" onerror="this.onerror=null;this.src='./ana-avatar.png';" alt="Coach Ana" />
+      <img src="./ana-welcome.png" alt="Coach Ana" />
     </div>
     <div class="welcome-panel">
       <h2>Welcome back Simon</h2>
@@ -448,6 +447,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=8.8"></script>
+  <script src="app.js?v=9.0"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
-const CACHE_NAME = 'coach-ana-v8-8';
+const CACHE_NAME = 'coach-ana-v9-0';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=8.8',
-  './manifest.json'
+  './app.js?v=9.0',
+  './manifest.json',
+  './ana-welcome.png'
 ];
 
 self.addEventListener('install', (event) => {
