@@ -1,0 +1,15 @@
+--- a/index.html
++++ b/index.html
+@@ -1 +1 @@
+-<script src="./app.js?v=415" defer></script>
++<script src="./app.js?v=420" defer></script>
+--- a/sw.js
++++ b/sw.js
+@@ -1 +1 @@
+-const CACHE_NAME = "coach-ana-v415-v2-v3";
++const CACHE_NAME = "coach-ana-v420";
+--- a/app.js
++++ b/app.js
+@@ -1 +1 @@
+-const p4m = get42dPowerProfile(wt)?.best4mW || null;
++const p4m = get42dPowerProfile(wt)?.peaks?.["4m"]?.watts || null;
