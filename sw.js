@@ -1,9 +1,14 @@
-const CACHE_NAME = "coach-ana-v420";
+const CACHE_NAME = "coach-ana-v421";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
   "./app.js",
-  "./protocols.json"
+  "./pdc.js",
+  "./protocols.json",
+  "./manifest.json",
+  "./icon.jpg",
+  "./colab-logo.png",
+  "./ana-avatar.gif"
 ];
 
 self.addEventListener("install", event => {
@@ -39,6 +44,6 @@ self.addEventListener("fetch", event => {
   }
 
   event.respondWith(
-    caches.match(req).then(cached => cached || fetch(req))
+    caches.match(req, { ignoreSearch: true }).then(cached => cached || fetch(req))
   );
 });

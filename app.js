@@ -3,7 +3,7 @@ if (typeof window.cachedPdc === 'undefined') window.cachedPdc = null;
 if (typeof window.pdcStatusMsg === 'undefined') window.pdcStatusMsg = '';
 if (typeof window.cachedFutureEvents === 'undefined') window.cachedFutureEvents = [];
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=420").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=421").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -669,6 +669,15 @@ if ("serviceWorker" in navigator) {
           .sort((a, b) => String(a.start_date_local || "").localeCompare(String(b.start_date_local || "")));
         cachedUpcoming = cachedAllUpcomingEvents
           .filter(e => e.category === "WORKOUT");
+
+        // Overwrite saved localStorage FTP with Intervals.icu FTP on sync
+        const latestIcuFtp = [...cachedWellness].reverse().find(w => Number(w.ftp) >= 100 && Number(w.ftp) <= 600);
+        if (latestIcuFtp) {
+          const syncedFtp = String(Math.round(Number(latestIcuFtp.ftp)));
+          localStorage.setItem("icu_manual_ftp_w", syncedFtp);
+          const ftpInputEl = document.getElementById("manualFtpInput");
+          if (ftpInputEl) ftpInputEl.value = syncedFtp;
+        }
 
         powerCurve = await fetchPowerCurves(42).catch(() => null);
         if (!powerCurve?.eftp) {
