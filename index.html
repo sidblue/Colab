@@ -115,10 +115,34 @@
     .ext-link { display: inline-block; font-size: 0.8rem; color: #bae6fd; background: #172b47; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; text-decoration: none; font-weight: 600; }
     .push-workout-btn { font-size: 0.74rem; padding: 4px 8px; border-radius: 7px; background: #172b47; border-color: var(--accent); color: #e0f2fe; }
     .edit-workout-btn { font-size: 0.74rem; padding: 4px 8px; border-radius: 7px; background: var(--surface); border-color: var(--border); color: var(--text); }
-    .stars-row { display: inline-flex; gap: 2px; align-items: center; }
-    .star-btn, .star-static { background: none; border: none; padding: 0 1px; font-size: 1rem; color: var(--muted); cursor: pointer; line-height: 1; }
+    .debrief-hero {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      padding-bottom: 10px; border-bottom: 1px solid rgba(148,163,184,0.14);
+    }
+    .debrief-kicker {
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 3px;
+    }
+    .debrief-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .debrief-chip {
+      font-size: 0.75rem; font-weight: 600; color: #cbd5e1;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px 9px;
+    }
+    .stars-row { display: inline-flex; gap: 2px; align-items: center; flex-shrink: 0; }
+    .star-btn, .star-static { background: none; border: none; padding: 0 1px; font-size: 1.05rem; color: var(--muted); cursor: pointer; line-height: 1; }
     .star-static { cursor: default; }
     .star-btn.is-filled, .star-static.is-filled { color: #f59e0b; }
+    .zone-stack {
+      display: flex; height: 10px; border-radius: 999px; overflow: hidden;
+      background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .zone-stack-seg { height: 100%; background: var(--seg-color); opacity: 0.9; }
+    .debrief-note {
+      margin-top: 10px; padding: 9px 11px; border-radius: 10px;
+      background: rgba(56,189,248,0.07); border-left: 3px solid var(--accent);
+      font-size: 0.8rem; color: #cbd5e1; line-height: 1.4;
+    }
     .field select { width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
     .plan-list { display: flex; flex-direction: column; gap: 8px; }
     .plan-item {
@@ -507,6 +531,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=9.4"></script>
+  <script src="app.js?v=9.5"></script>
 </body>
 </html>

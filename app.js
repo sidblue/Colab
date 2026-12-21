@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_4';
-const LEGACY_KEYS = ['coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_5';
+const LEGACY_KEYS = ['coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -831,15 +831,27 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
       const ranges = computeZones(ftp);
       const z1z2 = (state.latestRide.zones[0]?.pct || 0) + (state.latestRide.zones[1]?.pct || 0);
       const z3plus = 100 - z1z2;
+      const metaChips = String(state.latestRide.meta || '')
+        .split('·')
+        .map(s => s.trim())
+        .filter(Boolean);
+      const stackSegs = state.latestRide.zones
+        .filter(z => (z.pct || 0) > 0)
+        .map(z => `<div class="zone-stack-seg" style="width:${z.pct}%;--seg-color:${z.color};" title="${escapeHtml(z.id)} ${z.pct}%"></div>`)
+        .join('');
       debriefEl.innerHTML = `
         <section class="card">
-          <div class="card-head"><span>${state.latestRide.date}</span><span>Debrief</span></div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <div class="ride-title">${state.latestRide.title}</div>
+          <div class="debrief-hero">
+            <div>
+              <div class="debrief-kicker">${escapeHtml(state.latestRide.date)} · Ride Debrief</div>
+              <div class="ride-title">${escapeHtml(state.latestRide.title)}</div>
+            </div>
             <div class="stars-row" id="debrief-stars">${renderStarsHtml(state.latestRide.rating, true)}</div>
           </div>
-          <div class="ride-meta">${state.latestRide.meta}</div>
-          <div class="grid-3" style="margin-top:10px;">
+          <div class="debrief-chips">
+            ${metaChips.map(c => `<span class="debrief-chip">${escapeHtml(c)}</span>`).join('')}
+          </div>
+          <div class="grid-3" style="margin-top:11px;">
             <div class="metric">
               <div class="metric-lbl">FTP Ref</div>
               <div class="metric-val">${ftp} W</div>
@@ -856,7 +868,12 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
               <div class="metric-sub">Hills / surges</div>
             </div>
           </div>
-          <div class="zones-list" style="margin-top:10px;">
+          <div class="card-head" style="margin-top:12px;margin-bottom:6px;">
+            <span>Power Distribution</span>
+            <span>FTP ${ftp} W</span>
+          </div>
+          <div class="zone-stack" aria-label="Power zone distribution bar">${stackSegs}</div>
+          <div class="zones-list">
             ${state.latestRide.zones.map((z, i) => `
               <div class="zone-row" style="--z-color:${z.color}; --z-pct:${z.pct}%">
                 <div class="zone-bar-bg"></div>
@@ -868,8 +885,8 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
               </div>
             `).join('')}
           </div>
-          <div class="foot-meta" style="margin-top:10px;">
-            <span>Note: Easy volume stays durable; Z3+ surges on Bristol climbs are normal.</span>
+          <div class="debrief-note">
+            Easy volume stays durable; Z3+ surges on Bristol climbs are normal.
           </div>
         </section>
       `;
