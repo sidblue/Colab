@@ -1,20 +1,23 @@
 {
-  "name": "Coach Ana",
-  "short_name": "Coach Ana",
+  "name": "Colab",
+  "short_name": "Colab",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#060b18",
-  "theme_color": "#0f1b33",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
+      "src": "./icon.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "./icon.jpg",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/jpeg",
+      "purpose": "maskable"
     }
   ]
 }
