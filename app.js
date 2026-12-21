@@ -9,7 +9,7 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     // CONFIG & STATE
     // ============================================================
-    const DEFAULT_FTP = 280;
+    const DEFAULT_FTP = null;
     let TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
     let TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
     const MAX_PAGE_IDX = 4;
@@ -431,7 +431,7 @@ if ("serviceWorker" in navigator) {
       if (latestWithFtp) {
         return { ftp: Math.round(latestWithFtp.ftp), source: "Wellness" };
       }
-      return { ftp: DEFAULT_FTP, source: "Default" };
+      return { ftp: null, source: "Unset" };
     }
 
     function getEffectiveFtp() {
@@ -746,6 +746,8 @@ if ("serviceWorker" in navigator) {
         if (!cachedAllUpcomingEvents.length && cachedUpcoming.length) cachedAllUpcomingEvents = [...cachedUpcoming];
         cachedWorkoutLibrary = safeJsonParse(localStorage.getItem("icu_cache_workout_library") || "[]");
         recommended7DayPlan = safeJsonParse(localStorage.getItem("icu_rec_7day_plan_v1") || "{}");
+        const cachedCurve = safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
+        if (cachedCurve && typeof cachedCurve === "object") powerCurve = cachedCurve;
       } catch {
         cachedWellness = [];
         cachedRides = [];
@@ -769,7 +771,7 @@ if ("serviceWorker" in navigator) {
       if (!host) return;
       const { ftp, source: ftpSource } = getEffectiveFtpWithSource();
       const wt = getLatestWeight();
-      const wkg = wt > 0 ? (ftp / wt).toFixed(2) : "--";
+      const wkg = (ftp && wt > 0) ? (ftp / wt).toFixed(2) : "--";
       const est42d = get42dEstimatedFtp();
       const p4m = get42dPowerProfile(wt)?.best4mW || null;
       const wkg4m = p4m && wt > 0 ? (p4m / wt).toFixed(2) : "--";
@@ -786,7 +788,7 @@ if ("serviceWorker" in navigator) {
           </div>
           <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; font-size:12px;">
             <div><div class="sub" style="font-size:10px;">eFTP (42d)</div><div style="font-weight:800;">${est42d ? est42d + " W" : "--"}</div></div>
-            <div><div class="sub" style="font-size:10px;">FTP / W·kg</div><div style="font-weight:800;">${ftp}W · ${wkg}</div></div>
+            <div><div class="sub" style="font-size:10px;">FTP / W·kg</div><div style="font-weight:800;">${ftp ? ftp + "W · " + wkg : "--"}</div></div>
             <div><div class="sub" style="font-size:10px;">4m Peak</div><div style="font-weight:800;">${p4m ? p4m + "W (" + wkg4m + ")" : "--"}</div></div>
             <div><div class="sub" style="font-size:10px;">CTL / ATL / TSB</div><div style="font-weight:800;">${ctl} / ${atl} / ${tsb >= 0 ? "+" + tsb : tsb}</div></div>
           </div>
@@ -797,6 +799,7 @@ if ("serviceWorker" in navigator) {
     function renderAll() {
       renderOverviewKpis();
       renderOverviewSnapshots();
+      renderScienceTelemetryCard();
       renderPowerProfileCard();
       renderYourZonesCard();
       renderNutritionCard();
@@ -897,8 +900,13 @@ if ("serviceWorker" in navigator) {
       const { ftp, source: ftpSource } = getEffectiveFtpWithSource();
       lastFtpSource = ftpSource;
       const wt = getLatestWeight();
-      document.getElementById("ftpKpiVal").textContent = `${ftp}W`;
-      document.getElementById("ftpWkgTag").textContent = `${(ftp / wt).toFixed(2)} W/kg · ${ftpSource}`;
+      if (ftp) {
+        document.getElementById("ftpKpiVal").textContent = `${ftp}W`;
+        document.getElementById("ftpWkgTag").textContent = `${(ftp / wt).toFixed(2)} W/kg · ${ftpSource}`;
+      } else {
+        document.getElementById("ftpKpiVal").textContent = "--";
+        document.getElementById("ftpWkgTag").textContent = "No FTP · Set in Gear";
+      }
 
       const lastW = [...cachedWellness].reverse().find(w => w.weight > 0);
       document.getElementById("weightVal").textContent = lastW ? `${Number(lastW.weight).toFixed(1)}` : "--";
