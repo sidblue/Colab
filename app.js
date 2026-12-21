@@ -11,12 +11,6 @@ const DEFAULT_STATE = {
   hrv: 45,
   fourMinPeak: null,
   mallorcaWkg: 5.0,
-  weatherNow: 'Now 9°C · Wind 18 km/h',
-  weatherDays: [
-    { day: '12-21', temp: '10°C', rain: 'Rain 100% · 21 km/h', clean: false },
-    { day: '12-22', temp: '8°C', rain: 'Rain 4% · 16 km/h', clean: true },
-    { day: '12-23', temp: '13°C', rain: 'Rain 14% · 25 km/h', clean: false }
-  ],
   latestRide: {
     title: 'Extensive Z2 Aerobic Long Ride',
     date: '2026-12-20',
@@ -32,12 +26,11 @@ const DEFAULT_STATE = {
   },
   fontScale: 1,
   activeTab: 'Overview',
-  weatherExpanded: false,
   intervalsApiKey: '',
   intervalsAthleteId: '0'
 };
 
-const STORAGE_KEY = 'coach_ana_state_v3';
+const STORAGE_KEY = 'coach_ana_state_v4';
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -49,9 +42,11 @@ function loadState() {
     if (!raw) return cloneDefault();
     const parsed = JSON.parse(raw);
     const base = cloneDefault();
+    const activeTab = parsed && parsed.activeTab === 'Last Ride' ? 'Overview' : (parsed && parsed.activeTab) || 'Overview';
     return {
       ...base,
       ...parsed,
+      activeTab,
       latestRide: {
         ...base.latestRide,
         ...(parsed && parsed.latestRide ? parsed.latestRide : {}),
@@ -134,19 +129,6 @@ function render() {
   setText('ride-title', state.latestRide.title);
   setText('ride-meta', state.latestRide.meta);
 
-  setText('weather-now', state.weatherNow);
-  const grid = $('weather-grid');
-  if (grid) {
-    grid.classList.toggle('hidden', !state.weatherExpanded);
-    grid.innerHTML = state.weatherDays.map(d => `
-      <div class="weather-day ${d.clean ? 'is-clean' : ''}">
-        <div class="wd-date">${d.day} ${d.clean ? '· BEST' : ''}</div>
-        <div class="wd-temp">${d.temp}</div>
-        <div class="wd-rain">${d.rain}</div>
-      </div>
-    `).join('');
-  }
-
   setText('mallorca-goal', `${state.mallorcaWkg.toFixed(1)} W/kg 4-Min Goal`);
   setText('m-now', `${w4mNow} W`);
   setText('m-now-lbl', `4m @ ${weight.toFixed(1)}kg`);
@@ -220,12 +202,6 @@ document.addEventListener('DOMContentLoaded', () => {
     render();
   });
 
-  $('weather-toggle')?.addEventListener('click', () => {
-    state.weatherExpanded = !state.weatherExpanded;
-    saveState(state);
-    render();
-  });
-
   $('aa-btn')?.addEventListener('click', () => {
     state.fontScale = state.fontScale >= 1.18 ? 1 : +(state.fontScale + 0.06).toFixed(2);
     saveState(state);
@@ -268,7 +244,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   $('help-btn')?.addEventListener('click', () => {
-    alert('Coach Ana Overview: merged readiness/FTP grid, Latest Ride with Z1–Z6 power zones, collapsible Bristol weather, Mallorca climbing targets, and fueling guardrails.');
+    alert('Coach Ana Overview: merged readiness/FTP grid, Latest Ride with Z1–Z6 power zones, Mallorca climbing targets, and fueling guardrails.');
   });
 
   $('go-coach')?.addEventListener('click', () => {
