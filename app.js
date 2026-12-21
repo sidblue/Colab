@@ -138,8 +138,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v8_0';
-const LEGACY_KEYS = ['coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v8_1';
+const LEGACY_KEYS = ['coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -984,12 +984,6 @@ function render() {
   const tsbSign = state.tsb >= 0 ? `+${state.tsb}` : `${state.tsb}`;
 
   setText('synced-label', `Synced ${state.syncedAt}`);
-  setText(
-    'verdict-text',
-    state.tsb >= 5 ? `Fresh (${tsbSign}) · Green to train` :
-    state.tsb >= -15 ? `Productive (${tsbSign}) · Watch fatigue` :
-    `Fatigued (${tsbSign}) · Prioritise recovery`
-  );
 
   setText('tsb-val', tsbSign);
   setText('load-sub', `CTL ${state.ctl} · ATL ${state.atl}`);
