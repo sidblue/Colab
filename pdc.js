@@ -1,16 +1,3 @@
-// --- Guarded globals (shared with app.js) ---
-var cachedPdc = (typeof window.cachedPdc !== 'undefined') ? window.cachedPdc : null;
-var pdcStatusMsg = (typeof window.pdcStatusMsg !== 'undefined') ? window.pdcStatusMsg : '';
-var cachedFutureEvents = (typeof window.cachedFutureEvents !== 'undefined') ? window.cachedFutureEvents : [];
-
-// Local YYYY-MM-DD helper to avoid UTC midnight drift
-function localIsoDate(d) {
-  const dt = d ? new Date(d) : new Date();
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const day = String(dt.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 let simPreset = "sacalobra", simWeightKg = null, simWatts = null, showAllTimePdc = true;
 let customClimbKm = 8.0, customClimbElevM = 500;
 let showAddClimbDrawer = false;
@@ -335,7 +322,7 @@ function parsePowerCurves(raw) {
   return targets.map(t => ({ ...t, w42: c42[t.sec] || null, wAll: cAll[t.sec] || null }));
 }
 
-async function fetchPowerCurvesPdc(athleteId, headers) {
+async function fetchPowerCurves(athleteId, headers) {
   const urls = [
     `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/power-curves.json?curves=r.42d,r.all&type=Ride`,
     `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/power-curves.json?curves=42d,0&type=Ride`,
@@ -514,7 +501,7 @@ function updateGoalWeightLive(valStr) {
   localStorage.setItem("icu_goal_weight", String(num));
 
   const goalDateStr = localStorage.getItem("icu_goal_date") || "2027-04-26";
-  const todayStr = localIsoDate();
+  const todayStr = new Date().toISOString().slice(0, 10);
   const goalDate = new Date(goalDateStr + "T00:00:00");
   const daysLeft = Math.max(0, Math.ceil((goalDate - new Date(todayStr + "T00:00:00")) / 86400000));
   const wObj = typeof latestMetric === "function" ? latestMetric(cachedWellness, "weight") : null;
