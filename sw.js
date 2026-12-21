@@ -1,8 +1,8 @@
-const CACHE_NAME = 'coach-ana-v8-1';
+const CACHE_NAME = 'coach-ana-v8-2';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=8.1',
+  './app.js?v=8.2',
   './manifest.json'
 ];
 

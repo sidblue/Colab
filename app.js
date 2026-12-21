@@ -138,8 +138,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v8_1';
-const LEGACY_KEYS = ['coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v8_2';
+const LEGACY_KEYS = ['coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -1192,6 +1192,43 @@ document.addEventListener('DOMContentLoaded', () => {
     saveState(state);
     render();
   });
+
+
+  // Horizontal swipe between main tabs (ignores modals, tab bar, and chart scrub boxes)
+  const TAB_ORDER = ['Overview', 'Trends', 'Coach', 'Debrief', '7-Day Plan'];
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  let swipeIgnored = false;
+  const appEl = document.querySelector('.app');
+  appEl?.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) { swipeIgnored = true; return; }
+    const target = e.target;
+    if (target.closest('.modal-backdrop:not(.hidden), .tabs, .chart-box, input, textarea, select')) {
+      swipeIgnored = true;
+      return;
+    }
+    swipeIgnored = false;
+    swipeStartX = e.touches[0].clientX;
+    swipeStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  appEl?.addEventListener('touchend', (e) => {
+    if (swipeIgnored || !e.changedTouches || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - swipeStartX;
+    const dy = e.changedTouches[0].clientY - swipeStartY;
+    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    const curIdx = TAB_ORDER.indexOf(state.activeTab);
+    if (curIdx === -1) return;
+    const nextIdx = dx < 0
+      ? Math.min(TAB_ORDER.length - 1, curIdx + 1)
+      : Math.max(0, curIdx - 1);
+    if (nextIdx !== curIdx) {
+      state.activeTab = TAB_ORDER[nextIdx];
+      saveState(state);
+      render();
+      document.querySelector(`.tab[data-tab="${state.activeTab}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, { passive: true });
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').then((reg) => reg.update()).catch(() => {});
