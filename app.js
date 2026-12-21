@@ -423,13 +423,13 @@ if ("serviceWorker" in navigator) {
       if (manualFtp >= 100 && manualFtp <= 600) {
         return { ftp: Math.round(manualFtp), source: "Manual" };
       }
-      const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
-      if (latestWithFtp) {
-        return { ftp: Math.round(latestWithFtp.ftp), source: "Wellness" };
-      }
       const est42d = get42dEstimatedFtp();
       if (est42d) {
         return { ftp: est42d, source: "42d eFTP" };
+      }
+      const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
+      if (latestWithFtp) {
+        return { ftp: Math.round(latestWithFtp.ftp), source: "Wellness" };
       }
       return { ftp: DEFAULT_FTP, source: "Default" };
     }
@@ -566,14 +566,21 @@ if ("serviceWorker" in navigator) {
     function extractEstimatedFtpFromCurve(curveObj) {
       if (!curveObj || typeof curveObj !== "object") return null;
 
-      for (const k of ["eftp", "icu_eftp", "estimated_ftp", "ftp", "mftp"]) {
+      for (const k of ["eftp", "icu_eftp", "icu_ftp", "estimated_ftp", "ftp_est", "mftp", "ftp"]) {
         const val = Number(curveObj[k]);
         if (Number.isFinite(val) && val > 50 && val < 900) return Math.round(val);
       }
 
-      if (curveObj.curve && typeof curveObj.curve === "object") {
-        const nested = extractEstimatedFtpFromCurve(curveObj.curve);
-        if (nested) return nested;
+      for (const nestedKey of ["curve", "power_curve", "data", "sportSettings"]) {
+        const nestedVal = curveObj[nestedKey];
+        if (Array.isArray(nestedVal)) {
+          const rideCfg = nestedVal.find(s => /ride/i.test(s?.type || "")) || nestedVal[0];
+          const nested = extractEstimatedFtpFromCurve(rideCfg);
+          if (nested) return nested;
+        } else if (nestedVal && typeof nestedVal === "object") {
+          const nested = extractEstimatedFtpFromCurve(nestedVal);
+          if (nested) return nested;
+        }
       }
 
       const p1200 = getWattsAtDurationFromCurve(curveObj, 1200);
@@ -688,7 +695,10 @@ if ("serviceWorker" in navigator) {
         if (!powerCurve?.eftp) {
           try {
             const prof = await icuFetch("");
-            const profEftp = Number(prof?.icu_eftp ?? prof?.eftp ?? prof?.sportSettings?.find?.(s => /Ride/i.test(s?.type || ""))?.eftp);
+            const rideSettings = prof?.sportSettings?.find?.(s => /Ride/i.test(s?.type || "")) || prof?.sportSettings?.[0] || {};
+            const profEftp = Number(
+              prof?.icu_eftp ?? prof?.eftp ?? rideSettings?.eftp ?? rideSettings?.icu_ftp ?? rideSettings?.ftp
+            );
             if (Number.isFinite(profEftp) && profEftp > 50 && profEftp < 900) {
               powerCurve = { ...(powerCurve || { days: 42 }), eftp: Math.round(profEftp) };
               localStorage.setItem("icu_cache_power_curve_42d", JSON.stringify(powerCurve));
@@ -754,6 +764,36 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     // MAIN RENDER PIPELINE
     // ============================================================
+    function renderScienceTelemetryCard() {
+      const host = document.getElementById("scienceTelemetryCard");
+      if (!host) return;
+      const { ftp, source: ftpSource } = getEffectiveFtpWithSource();
+      const wt = getLatestWeight();
+      const wkg = wt > 0 ? (ftp / wt).toFixed(2) : "--";
+      const est42d = get42dEstimatedFtp();
+      const p4m = get42dPowerProfile(wt)?.best4mW || null;
+      const wkg4m = p4m && wt > 0 ? (p4m / wt).toFixed(2) : "--";
+      const latest = cachedWellness[cachedWellness.length - 1] || {};
+      const ctl = Math.round(latest.ctl || 0);
+      const atl = Math.round(latest.atl || 0);
+      const tsb = Math.round(ctl - atl);
+
+      host.innerHTML = `
+        <div class="card science-card" style="padding:12px 14px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+            <div style="font-weight:800; font-size:13px;">Scientific Telemetry</div>
+            <span class="sub" style="font-size:11px;">FTP source: ${escapeHtml(ftpSource)}</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; font-size:12px;">
+            <div><div class="sub" style="font-size:10px;">eFTP (42d)</div><div style="font-weight:800;">${est42d ? est42d + " W" : "--"}</div></div>
+            <div><div class="sub" style="font-size:10px;">FTP / W·kg</div><div style="font-weight:800;">${ftp}W · ${wkg}</div></div>
+            <div><div class="sub" style="font-size:10px;">4m Peak</div><div style="font-weight:800;">${p4m ? p4m + "W (" + wkg4m + ")" : "--"}</div></div>
+            <div><div class="sub" style="font-size:10px;">CTL / ATL / TSB</div><div style="font-weight:800;">${ctl} / ${atl} / ${tsb >= 0 ? "+" + tsb : tsb}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
     function renderAll() {
       renderOverviewKpis();
       renderOverviewSnapshots();
