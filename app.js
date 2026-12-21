@@ -34,7 +34,9 @@ const DEFAULT_STATE = {
     weightSeries: [89.2, 88.7, 88.3, 87.9, 87.5, 87.1, 86.8, 86.5],
     eFtpSeries: [272, 274, 275, 276, 278, 279, 280, 280],
     sleepSeries: [7.6, 8.1, 7.9, 8.5, 8.2, 8.8, 9.1, 9.6],
-    hrvSeries: [38, 41, 39, 43, 42, 44, 46, 45]
+    hrvSeries: [38, 41, 39, 43, 42, 44, 46, 45],
+    weeklyDistanceKm: [118, 134, 152, 98, 146, 165, 138, 121],
+    weeklyTimeHrs: [4.6, 5.2, 6.0, 3.9, 5.7, 6.4, 5.4, 4.8]
   },
   latestRide: {
     title: 'Extensive Z2 Aerobic Long Ride',
@@ -136,8 +138,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_8';
-const LEGACY_KEYS = ['coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_9';
+const LEGACY_KEYS = ['coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -517,6 +519,8 @@ function renderTrends(weight, targetWeight, ftp) {
   const ftpAll = [...t.eFtpSeries.slice(0, -1), ftp];
   const sleepAll = t.sleepSeries || [7.6, 8.1, 7.9, 8.5, 8.2, 8.8, 9.1, 9.6];
   const hrvAll = t.hrvSeries || [38, 41, 39, 43, 42, 44, 46, 45];
+  const distAll = t.weeklyDistanceKm || [118, 134, 152, 98, 146, 165, 138, 121];
+  const timeAll = t.weeklyTimeHrs || [4.6, 5.2, 6.0, 3.9, 5.7, 6.4, 5.4, 4.8];
 
   const sliceLen = Math.min(trendsRange, labelsAll.length);
   const start = labelsAll.length - sliceLen;
@@ -528,6 +532,18 @@ function renderTrends(weight, targetWeight, ftp) {
   const ftpArr = ftpAll.slice(start);
   const sleepArr = sleepAll.slice(start);
   const hrvArr = hrvAll.slice(start);
+  const distArr = distAll.slice(start);
+  const timeArr = timeAll.slice(start);
+  const totalDistKm = Math.round(distArr.reduce((a, b) => a + b, 0));
+  const totalTimeHrs = timeArr.reduce((a, b) => a + b, 0);
+  const avgDistKm = Math.round(totalDistKm / Math.max(1, distArr.length));
+  const avgTimeHrs = totalTimeHrs / Math.max(1, timeArr.length);
+  const fmtHrs = (hrs) => {
+    const h = Math.floor(hrs);
+    const m = Math.round((hrs - h) * 60);
+    return `${h}h ${String(m).padStart(2, '0')}m`;
+  };
+  const avgTimeFmt = fmtHrs(avgTimeHrs);
 
   const idx = trendsScrubIdx !== null && trendsScrubIdx < labels.length ? trendsScrubIdx : labels.length - 1;
   const ctlVal = ctlArr[idx];
@@ -575,6 +591,40 @@ function renderTrends(weight, targetWeight, ftp) {
           <span style="color:#38bdf8;">● CTL ${ctlVal}</span>
           <span style="color:#f59e0b;">┄ ATL ${atlVal}</span>
           <span style="color:#22c55e;">● TSB ${tsbVal >= 0 ? '+' + tsbVal : tsbVal}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span>Weekly Volume</span>
+        <span>${sliceLen}W Avg · ${escapeHtml(labels[idx])}</span>
+      </div>
+      <div class="grid-3" style="margin-bottom:8px;">
+        <div class="metric">
+          <div class="metric-lbl">Avg Distance</div>
+          <div class="metric-val">${avgDistKm} km</div>
+          <div class="metric-sub">${distArr[idx]} km (${escapeHtml(labels[idx])})</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">Avg Time</div>
+          <div class="metric-val ok">${avgTimeFmt}</div>
+          <div class="metric-sub">${fmtHrs(timeArr[idx])} (${escapeHtml(labels[idx])})</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">${sliceLen}W Totals</div>
+          <div class="metric-val">${totalDistKm} km</div>
+          <div class="metric-sub">${fmtHrs(totalTimeHrs)} riding</div>
+        </div>
+      </div>
+      <div class="chart-box">
+        ${buildMultiChartSvg([
+          { values: distArr, color: '#38bdf8', width: 2.3, fill: true },
+          { values: timeArr.map(h => Math.round(h * 25)), color: '#22c55e', width: 1.9, dash: '4,2' }
+        ], labels, { label: 'Weekly distance and riding time' })}
+        <div class="chart-legend">
+          <span style="color:#38bdf8;">● Distance (${distArr[idx]} km)</span>
+          <span style="color:#22c55e;">┄ Time (${fmtHrs(timeArr[idx])})</span>
         </div>
       </div>
     </section>
