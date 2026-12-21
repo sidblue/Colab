@@ -1059,6 +1059,17 @@
     .eff-bar-int  { background: linear-gradient(90deg, #f59e0b, #fb923c, #f43f5e); }
     .eff-bar-exec { background: linear-gradient(90deg, #10b981, #34d399, #22d3ee); }
 
+  
+    /* UI Polish: tabular numerals & subtle scientific telemetry glow */
+    .science-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.95));
+      border-color: rgba(56, 189, 248, 0.35);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    #tsbVal, #atlVal, #ftpKpiVal, #weightVal, #sleepVal, #hrvVal {
+      font-variant-numeric: tabular-nums;
+    }
+
   </style>
 </head>
 <body>
@@ -1305,7 +1316,7 @@
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
-        <span class="sub" style="font-size:11px;">Coach Ana v412 • PWA Cache</span>
+        <span class="sub" style="font-size:11px;">Coach Ana v415 • PWA Cache</span>
         <button type="button" class="secondary" onclick="clearAppCacheAndReload()" style="padding:5px 10px; font-size:11.5px; color:var(--amber); border-color:rgba(245,158,11,0.45);">Reset Cache &amp; Reload</button>
       </div>
     </div>
@@ -1382,6 +1393,7 @@
             </div>
           </div>
 
+          <div id="scienceTelemetryCard"></div>
           <div id="weatherCard"></div>
           <div id="overviewSnapshotCards"></div>
           <div id="powerProfileCard"></div>
@@ -1821,7 +1833,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=414" defer></script>
+  <script src="./app.js?v=415" defer></script>
 
 </body>
 </html>

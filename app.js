@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=411").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=415").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -734,10 +734,142 @@ if ("serviceWorker" in navigator) {
     }
 
     // ============================================================
+    
+    // ============================================================
+    // SPORTS SCIENCE TELEMETRY ENGINE (CP/W', ACWR, CTL RAMP, HRV Z)
+    // ============================================================
+    function computeScientificMetrics() {
+      const wList = Array.isArray(cachedWellness) ? cachedWellness : [];
+      const latest = wList[wList.length - 1] || {};
+      const ctl = Number.isFinite(Number(latest.ctl)) ? Number(latest.ctl) : null;
+      const atl = Number.isFinite(Number(latest.atl)) ? Number(latest.atl) : null;
+      const tsb = (ctl != null && atl != null) ? (ctl - atl) : null;
+
+      // ACWR (Acute:Chronic Workload Ratio)
+      const acwr = (ctl != null && ctl > 5 && atl != null) ? Number((atl / ctl).toFixed(2)) : null;
+      let acwrStatus = "No data";
+      let acwrColor = "var(--muted)";
+      if (acwr != null) {
+        if (acwr < 0.8) { acwrStatus = "Detraining / Fresh"; acwrColor = "var(--accent)"; }
+        else if (acwr <= 1.3) { acwrStatus = "Sweet Spot"; acwrColor = "var(--green)"; }
+        else if (acwr <= 1.5) { acwrStatus = "Caution"; acwrColor = "var(--amber)"; }
+        else { acwrStatus = "Overload Risk"; acwrColor = "var(--red)"; }
+      }
+
+      // CTL 7-day Ramp Rate (points per week)
+      let ctlRamp = null;
+      if (ctl != null && wList.length >= 2) {
+        const refIdx = Math.max(0, wList.length - 8);
+        const refCtl = Number(wList[refIdx]?.ctl);
+        if (Number.isFinite(refCtl) && refCtl > 0) {
+          ctlRamp = Number((ctl - refCtl).toFixed(1));
+        }
+      }
+      let rampStatus = "Baseline";
+      let rampColor = "var(--muted)";
+      if (ctlRamp != null) {
+        if (ctlRamp >= 8) { rampStatus = "High Load Spike"; rampColor = "var(--red)"; }
+        else if (ctlRamp >= 5) { rampStatus = "Strong Build"; rampColor = "var(--amber)"; }
+        else if (ctlRamp >= 0) { rampStatus = "Optimal Build"; rampColor = "var(--green)"; }
+        else { rampStatus = "Tapering / Fresh"; rampColor = "var(--accent)"; }
+      }
+
+      // HRV Baseline & Z-Score (14-day rolling)
+      const hrvVals = wList.map(w => Number(w.hrv)).filter(v => Number.isFinite(v) && v > 0);
+      const lastHrv = hrvVals.length ? hrvVals[hrvVals.length - 1] : null;
+      let hrvMean = null, hrvSd = null, hrvZ = null;
+      let hrvStatus = "--";
+      let hrvColor = "var(--muted)";
+      if (hrvVals.length >= 3 && lastHrv != null) {
+        const baselineSlice = hrvVals.slice(0, -1).length >= 2 ? hrvVals.slice(0, -1) : hrvVals;
+        hrvMean = baselineSlice.reduce((a, b) => a + b, 0) / baselineSlice.length;
+        const variance = baselineSlice.reduce((s, v) => s + Math.pow(v - hrvMean, 2), 0) / baselineSlice.length;
+        hrvSd = Math.max(1.5, Math.sqrt(variance));
+        hrvZ = Number(((lastHrv - hrvMean) / hrvSd).toFixed(2));
+        if (hrvZ >= 0.5) { hrvStatus = "Elevated (Green)"; hrvColor = "var(--green)"; }
+        else if (hrvZ >= -0.75) { hrvStatus = "Normal Range"; hrvColor = "var(--accent)"; }
+        else if (hrvZ >= -1.5) { hrvStatus = "Suppressed"; hrvColor = "var(--amber)"; }
+        else { hrvStatus = "Red Alert"; hrvColor = "var(--red)"; }
+      }
+
+      // 2-Parameter Critical Power (CP) & W' (kJ) from 42d PDC (4m & 20m)
+      const wt = typeof getLatestWeight === "function" ? getLatestWeight() : 83.0;
+      const pdc = typeof get42dPowerProfile === "function" ? get42dPowerProfile(wt) : null;
+      const p4 = pdc?.peaks?.["4m"]?.watts || null;
+      const p20 = pdc?.peaks?.["20m"]?.watts || null;
+      let cpWatts = null, wPrimeKj = null;
+      if (p4 && p20 && p4 > p20) {
+        const t1 = 240, t2 = 1200;
+        const cpRaw = (p20 * t2 - p4 * t1) / (t2 - t1);
+        const wRaw = ((p4 - cpRaw) * t1) / 1000;
+        if (cpRaw > 100 && cpRaw < 600 && wRaw > 3 && wRaw < 50) {
+          cpWatts = Math.round(cpRaw);
+          wPrimeKj = Number(wRaw.toFixed(1));
+        }
+      }
+
+      // Latest Ride Efficiency Factor (NP / Avg HR)
+      const lastRide = (Array.isArray(cachedRides) && cachedRides.length) ? cachedRides[0] : null;
+      const lastNp = Number(lastRide?.icu_weighted_avg_watts || lastRide?.average_watts || 0);
+      const lastHr = Number(lastRide?.average_heartrate || 0);
+      const latestEf = (lastNp > 0 && lastHr > 0) ? Number((lastNp / lastHr).toFixed(2)) : null;
+
+      return {
+        ctl: ctl != null ? Math.round(ctl) : null,
+        atl: atl != null ? Math.round(atl) : null,
+        tsb: tsb != null ? Math.round(tsb) : null,
+        acwr, acwrStatus, acwrColor,
+        ctlRamp, rampStatus, rampColor,
+        lastHrv: lastHrv != null ? Math.round(lastHrv) : null,
+        hrvMean: hrvMean != null ? Math.round(hrvMean) : null,
+        hrvZ, hrvStatus, hrvColor,
+        cpWatts, wPrimeKj,
+        cpWkg: cpWatts ? Number((cpWatts / wt).toFixed(2)) : null,
+        latestEf
+      };
+    }
+
+    function renderScienceTelemetryCard() {
+      const host = document.getElementById("scienceTelemetryCard");
+      if (!host) return;
+      const m = computeScientificMetrics();
+      host.innerHTML = `
+        <div class="card science-card" style="padding:11px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
+            <div class="kpi-label" style="color:var(--accent);">Sports Science Telemetry</div>
+            <span class="sub" style="font-size:10.5px; color:var(--muted);">Banister · CP/W′ · Autonomic</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
+            <div style="padding:8px 7px; border-right:1px solid rgba(51,65,85,0.55);">
+              <div class="sub" style="font-size:10px; text-transform:uppercase;">ACWR</div>
+              <div style="font-size:17px; font-weight:800; color:${m.acwrColor}; font-variant-numeric:tabular-nums;">${m.acwr != null ? m.acwr.toFixed(2) : "--"}</div>
+              <div class="sub" style="font-size:10px; color:${m.acwrColor};">${m.acwrStatus}</div>
+            </div>
+            <div style="padding:8px 7px; border-right:1px solid rgba(51,65,85,0.55);">
+              <div class="sub" style="font-size:10px; text-transform:uppercase;">CTL Ramp</div>
+              <div style="font-size:17px; font-weight:800; color:${m.rampColor}; font-variant-numeric:tabular-nums;">${m.ctlRamp != null ? (m.ctlRamp > 0 ? "+" : "") + m.ctlRamp : "--"}</div>
+              <div class="sub" style="font-size:10px; color:${m.rampColor};">${m.rampStatus}</div>
+            </div>
+            <div style="padding:8px 7px; border-right:1px solid rgba(51,65,85,0.55);">
+              <div class="sub" style="font-size:10px; text-transform:uppercase;">Est. CP / W′</div>
+              <div style="font-size:15px; font-weight:800; color:var(--text); font-variant-numeric:tabular-nums;">${m.cpWatts != null ? m.cpWatts + "W" : "--"}</div>
+              <div class="sub" style="font-size:10px;">${m.wPrimeKj != null ? "W′ " + m.wPrimeKj + " kJ" : "Needs 4m+20m"}</div>
+            </div>
+            <div style="padding:8px 7px;">
+              <div class="sub" style="font-size:10px; text-transform:uppercase;">HRV Z-Score</div>
+              <div style="font-size:17px; font-weight:800; color:${m.hrvColor}; font-variant-numeric:tabular-nums;">${m.hrvZ != null ? (m.hrvZ > 0 ? "+" : "") + m.hrvZ.toFixed(2) : "--"}</div>
+              <div class="sub" style="font-size:10px; color:${m.hrvColor};">${m.hrvStatus}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     // MAIN RENDER PIPELINE
     // ============================================================
     function renderAll() {
       renderOverviewKpis();
+      renderScienceTelemetryCard();
       renderOverviewSnapshots();
       renderPowerProfileCard();
       renderYourZonesCard();
@@ -1734,6 +1866,9 @@ ${trkptsXml}
         gpxLine = `\n- Loaded GPX Route ("${g.name}"): ${g.distKm} km, ${g.gainM} m gain, ${g.climbSharePct}% climbing, ≥8% gradients ${g.steep8Km} km (max ~${g.maxGradePct}%), est. ~${fmtDur(g.estDurationSecs)} / ~${g.estTss} TSS @ ~${g.estAvgWatts}W (IF ${g.intensityFactor}), Focus: ${g.focusTag}. Climbs: ${topClimbs}.`;
       }
 
+      
+      const sci = computeScientificMetrics();
+      const sciLine = `\n- Sports Science Telemetry: ACWR ${sci.acwr != null ? sci.acwr.toFixed(2) + " (" + sci.acwrStatus + ")" : "N/A"}, CTL Ramp Rate ${sci.ctlRamp != null ? (sci.ctlRamp > 0 ? "+" : "") + sci.ctlRamp + " pts/wk (" + sci.rampStatus + ")" : "N/A"}, Est. CP/W′ ${sci.cpWatts != null ? sci.cpWatts + "W (" + sci.cpWkg + " W/kg), W′ " + sci.wPrimeKj + " kJ" : "N/A"}, HRV Z-Score ${sci.hrvZ != null ? (sci.hrvZ > 0 ? "+" : "") + sci.hrvZ.toFixed(2) + " vs " + sci.hrvMean + "ms baseline (" + sci.hrvStatus + ")" : "N/A"}, Latest Aerobic EF ${sci.latestEf != null ? sci.latestEf + " W/bpm" : "N/A"}.`;
       const pdc = get42dPowerProfile(wt);
       let pdcLine = "";
       if (pdc && pdc.peaks && Object.keys(pdc.peaks).length) {
@@ -1775,9 +1910,9 @@ ${trkptsXml}
 
       return `Athlete Profile & Telemetry:
 - Today's Local Date: ${todayStr} (always check ride dates against ${todayStr}—never call a ride from ${todayStr} "yesterday's ride").
-- Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
+- Coach Persona: Ana, an evidence-based cycling sports scientist (using Banister CTL/ATL/TSB, ACWR, CP/W′, HRV z-scores, polarized/pyramidal principles) coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
-- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${pdcLine}${archiveLine}${climbSimLine}${gpxLine}${periodizationLine}${upcomingLine}
+- Manual Feel: ${selectedFeelScore ? selectedFeelScore + "/10 (" + getFeelLabel(selectedFeelScore) + ")" : "Not set"} • Rest Day Override Today: ${restOverrideToday ? "YES" : "NO"}.${sciLine}${pdcLine}${archiveLine}${climbSimLine}${gpxLine}${periodizationLine}${upcomingLine}
 - Recent Rides:
 ${recentRidesSummary || "None"}`;
     }
