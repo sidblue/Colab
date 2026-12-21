@@ -3,72 +3,13 @@ if (typeof window.cachedPdc === 'undefined') window.cachedPdc = null;
 if (typeof window.pdcStatusMsg === 'undefined') window.pdcStatusMsg = '';
 if (typeof window.cachedFutureEvents === 'undefined') window.cachedFutureEvents = [];
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=416").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=415").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
     // CONFIG & STATE
     // ============================================================
     const DEFAULT_FTP = 280;
-
-    // ============================================================
-    // TRAINING PROTOCOLS & AI MODEL TRACKING (v416)
-    // ============================================================
-    let loadedProtocols = null;
-    let lastGeminiModel = localStorage.getItem("coach_ana_last_model") || "";
-
-    async function loadProtocolsConfig(force = false) {
-      if (loadedProtocols && !force) return loadedProtocols;
-      try {
-        const res = await fetch(`./protocols.json?v=${Date.now()}`, { cache: "no-store" });
-        if (res.ok) {
-          loadedProtocols = await res.json();
-          localStorage.setItem("coach_ana_protocols_cache", JSON.stringify(loadedProtocols));
-          updateAiModelBadge();
-          return loadedProtocols;
-        }
-      } catch (_) {}
-      const cached = safeJsonParse(localStorage.getItem("coach_ana_protocols_cache") || "null", null);
-      if (cached) {
-        loadedProtocols = cached;
-        updateAiModelBadge();
-      }
-      return loadedProtocols;
-    }
-
-    function updateAiModelBadge(modelName = null) {
-      if (modelName) {
-        lastGeminiModel = modelName;
-        localStorage.setItem("coach_ana_last_model", modelName);
-      }
-      const el = document.getElementById("aiModelBadge");
-      if (!el) return;
-      const ver = loadedProtocols?.metadata?.version ? ` · v${loadedProtocols.metadata.version}` : "";
-      el.textContent = lastGeminiModel ? `AI: ${lastGeminiModel}${ver}` : `AI: --${ver}`;
-    }
-
-    function buildProtocolSystemInstruction() {
-      const ftp = getEffectiveFtp();
-      const latest = cachedWellness[cachedWellness.length - 1] || {};
-      const tsb = (latest.ctl != null && latest.atl != null) ? Math.round(latest.ctl - latest.atl) : null;
-      const liveLines = [
-        `- Live Intervals.icu FTP/eFTP: ${ftp} W (do NOT hardcode 280W)`,
-        tsb !== null ? `- Current TSB (Form): ${tsb}` : `- Current TSB (Form): Unknown`
-      ].join("\n");
-      const protoJson = loadedProtocols ? JSON.stringify(loadedProtocols, null, 2) : "{}";
-      return [
-        "You are Coach Ana, an evidence-based cycling coach.",
-        "Follow the training protocols below strictly and do NOT invent coaching rules when a scenario is not covered.",
-        "For every prescribed workout, include a `protocolRef` citing the exact rule ID used (e.g., DIST-01, REC-01, REC-02, SES-01, SES-02, SES-03).",
-        "",
-        "LIVE ATHLETE METRICS:",
-        liveLines,
-        "",
-        `PROTOCOLS (v${loadedProtocols?.metadata?.version || "1.0.0"}):`,
-        protoJson
-      ].join("\n");
-    }
-
     let TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
     let TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
     const MAX_PAGE_IDX = 4;
@@ -111,7 +52,6 @@ if ("serviceWorker" in navigator) {
             type: "Ride",
             durationMins: isRest ? 0 : Math.max(15, Math.round(Number(item.durationMins) || 60)),
             tss: isRest ? 0 : Math.max(0, Math.round(Number(item.targetTSS ?? item.tss) || 50)),
-            protocolRef: String(item.protocolRef || "").trim(),
             rationale: String(item.rationale || "Recommended by Coach Ana based on your current readiness & 7-day calendar.").trim(),
             description: isRest ? "" : desc,
             updatedAt: new Date().toISOString()
@@ -477,12 +417,12 @@ if ("serviceWorker" in navigator) {
     }
 
     function getEffectiveFtp() {
-      const est42d = get42dEstimatedFtp();
-      if (est42d) return est42d;
-      const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
-      if (latestWithFtp) return Math.round(latestWithFtp.ftp);
       const manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
       if (manualFtp >= 100 && manualFtp <= 600) return Math.round(manualFtp);
+      const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
+      if (latestWithFtp) return Math.round(latestWithFtp.ftp);
+      const est42d = get42dEstimatedFtp();
+      if (est42d) return est42d;
       return DEFAULT_FTP;
     }
 
@@ -1736,17 +1676,11 @@ ${trkptsXml}
     // ============================================================
     // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
     // ============================================================
-    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
     async function callGemini(promptText) {
       const { geminiKey } = getCreds();
       if (!geminiKey) throw new Error("Missing Gemini API key. Tap the settings gear to configure.");
-      if (!loadedProtocols) await loadProtocolsConfig(false);
-
-      const payload = {
-        contents: [{ parts: [{ text: promptText }] }],
-        systemInstruction: { parts: [{ text: buildProtocolSystemInstruction() }] }
-      };
 
       let lastErr = null;
       for (const model of GEMINI_MODELS) {
@@ -1754,12 +1688,11 @@ ${trkptsXml}
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
         });
 
         if (res.ok) {
           const data = await res.json();
-          updateAiModelBadge(model);
           return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini.";
         }
 
