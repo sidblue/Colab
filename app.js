@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_11';
-const LEGACY_KEYS = ['coach_ana_state_v9_10', 'coach_ana_state_v9_9', 'coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_12';
+const LEGACY_KEYS = ['coach_ana_state_v9_11', 'coach_ana_state_v9_10', 'coach_ana_state_v9_9', 'coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -728,88 +728,142 @@ function renderTrends(weight, targetWeight, ftp) {
 }
 
 
-const LOCAL_ROUTES = [
+const TOP_LOCAL_CLIMBS = [
   {
     id: 'brockley-combe-tall-pine-pb',
-    name: 'Brockley Combe to Tall Pine Sign Climb',
+    group: 'local',
+    name: 'Brockley Combe to Tall Pine Sign',
     type: 'Climb',
-    distanceKm: 28.4,
-    elevM: 490,
-    pb: 'Personal Best · Brockley Combe → Tall Pine Sign (log exact PB time in notes)',
-    summary: 'Signature Bristol climb with steep ramps and a sustained push up to the Tall Pine sign.',
+    distanceKm: 1.4,
+    elevM: 104,
+    pb: 'Personal Best · Tall Pine Sign',
+    summary: 'Top local climb with steep ramps and a sustained push to the Tall Pine sign.',
     points: [
-      [51.4545, -2.5879, 25],
       [51.3840, -2.7390, 48],
       [51.3785, -2.7520, 138],
-      [51.3742, -2.7655, 178],
-      [51.4545, -2.5879, 25]
-    ]
-  },
-  {
-    id: 'avon-cycle-path-flush',
-    name: 'Bristol to Bath Railway Path Spin',
-    type: 'Easy',
-    distanceKm: 42.0,
-    elevM: 190,
-    pb: null,
-    summary: 'Flat, low-stress Z1/Z2 recovery flush along the traffic-free path.',
-    points: [
-      [51.4545, -2.5879, 25],
-      [51.4430, -2.5420, 28],
-      [51.4180, -2.4650, 32],
-      [51.3811, -2.3590, 24],
-      [51.4545, -2.5879, 25]
-    ]
-  },
-  {
-    id: 'severn-beach-loop',
-    name: 'Patchway · Severn Beach · Aust Loop',
-    type: 'Easy',
-    distanceKm: 48.5,
-    elevM: 260,
-    pb: null,
-    summary: 'Steady aerobic endurance loop with exposed estuary wind and gentle rollers.',
-    points: [
-      [51.5310, -2.5670, 58],
-      [51.5450, -2.6340, 12],
-      [51.5980, -2.6260, 15],
-      [51.5520, -2.5850, 42],
-      [51.5310, -2.5670, 58]
+      [51.3742, -2.7655, 178]
     ]
   },
   {
     id: 'cheddar-gorge-climb',
-    name: 'South Bristol to Cheddar Gorge Loop',
+    group: 'local',
+    name: 'Cheddar Gorge Climb',
     type: 'Climb',
-    distanceKm: 74.2,
-    elevM: 1120,
+    distanceKm: 4.3,
+    elevM: 205,
     pb: null,
-    summary: 'Sustained climbing day under 80 km with threshold and tempo pacing.',
+    summary: 'Sustained limestone gorge ascent for threshold and climbing pacing.',
     points: [
-      [51.4545, -2.5879, 25],
-      [51.3750, -2.6950, 75],
-      [51.2805, -2.7685, 225],
-      [51.3350, -2.6600, 110],
-      [51.4545, -2.5879, 25]
+      [51.2805, -2.7685, 45],
+      [51.2870, -2.7560, 145],
+      [51.2945, -2.7420, 250]
     ]
   },
   {
-    id: 'leigh-woods-repeats',
-    name: 'Clifton · Leigh Woods · Ashton Court Repeats',
+    id: 'leigh-woods-climb',
+    name: 'Leigh Woods / Bridge Valley Climb',
     type: 'Climb',
-    distanceKm: 31.4,
-    elevM: 580,
+    distanceKm: 1.6,
+    elevM: 86,
     pb: null,
-    summary: 'Punchy short-climb day suited for 4-minute VO2 efforts and openers.',
+    summary: 'Short punchy climb ideal for 4-minute VO2 repeats and openers.',
     points: [
-      [51.4545, -2.5879, 25],
-      [51.4550, -2.6280, 88],
-      [51.4410, -2.6480, 105],
-      [51.4480, -2.6150, 45],
-      [51.4545, -2.5879, 25]
+      [51.4545, -2.6280, 22],
+      [51.4550, -2.6360, 68],
+      [51.4530, -2.6460, 108]
     ]
   }
 ];
+
+const MALLORCA_RIDES = [
+  {
+    id: 'alcudia-pollenca-bay-loop',
+    group: 'mallorca',
+    name: 'Alcúdia · Pollença Bay Easy Loop',
+    type: 'Easy',
+    distanceKm: 34.2,
+    elevM: 210,
+    pb: null,
+    summary: 'Flat coastal spin and recovery flush starting from Port d\'Alcúdia.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8540, 3.1120, 8],
+      [39.8780, 3.0950, 12],
+      [39.9035, 3.0815, 6],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-sa-pobla-muro-spin',
+    group: 'mallorca',
+    name: 'Alcúdia · Sa Pobla · Muro Spin',
+    type: 'Easy',
+    distanceKm: 52.8,
+    elevM: 320,
+    pb: null,
+    summary: 'Aerobic Z1/Z2 loop under 80 km with gentle rollers.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8120, 3.0840, 18],
+      [39.7700, 3.0240, 32],
+      [39.7350, 3.0580, 48],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-ermita-victoria',
+    group: 'mallorca',
+    name: 'Alcúdia · Ermita de la Victòria',
+    type: 'Climb',
+    distanceKm: 26.5,
+    elevM: 640,
+    pb: null,
+    summary: 'Short peninsula climb starting from Alcúdia for VO2/threshold work.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8565, 3.1420, 55],
+      [39.8710, 3.1540, 185],
+      [39.8765, 3.1635, 345],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-cap-formentor',
+    group: 'mallorca',
+    name: 'Alcúdia · Cap de Formentor Out & Back',
+    type: 'Climb',
+    distanceKm: 66.4,
+    elevM: 1280,
+    pb: null,
+    summary: 'Coastal ridge climbing day under 80 km with exposed wind.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.9035, 3.0815, 10],
+      [39.9480, 3.1640, 275],
+      [39.9610, 3.2080, 220],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-femenia-lluc',
+    group: 'mallorca',
+    name: 'Alcúdia · Coll de Femenia / Lluc',
+    type: 'Climb',
+    distanceKm: 74.6,
+    elevM: 1420,
+    pb: null,
+    summary: 'Tramuntana climbing ride under 80 km from Alcúdia.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8820, 3.0180, 62],
+      [39.8650, 2.9520, 290],
+      [39.8250, 2.8850, 525],
+      [39.8395, 3.1214, 4]
+    ]
+  }
+];
+
+let routesFilter = 'all';
 
 function buildDetailedGpx(route) {
   const nowIso = new Date().toISOString();
@@ -819,7 +873,7 @@ function buildDetailedGpx(route) {
   }).join('\n');
   const pbLine = route.pb ? ` · ${route.pb}` : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Coach Ana PWA v9.11" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Coach Ana PWA v9.12" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escapeHtml(route.name)}</name>
     <desc>Distance: ${route.distanceKm} km · Elevation: ${route.elevM} m · Type: ${route.type}${escapeHtml(pbLine)}</desc>
@@ -848,37 +902,63 @@ function downloadRouteGpx(route) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function renderRouteCard(r, key) {
+  const tagCls = r.type === 'Climb' ? 'climb' : 'easy';
+  return `
+    <div class="route-card">
+      <div class="route-top">
+        <div class="route-name">${escapeHtml(r.name)}</div>
+        <span class="route-tag ${tagCls}">${escapeHtml(r.type)}</span>
+      </div>
+      <div class="route-meta">${r.distanceKm.toFixed(1)} km · ${r.elevM} m elev · ${r.points.length} track waypoints</div>
+      ${r.pb ? `<div class="route-pb">★ ${escapeHtml(r.pb)}</div>` : ''}
+      <div class="route-desc">${escapeHtml(r.summary)}</div>
+      <div class="route-actions">
+        <button type="button" class="gpx-btn" data-gpx-key="${escapeHtml(key)}">Export Detailed GPX</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderRoutesView() {
   const routesEl = $('routes-view');
   if (!routesEl) return;
+  const showLocal = routesFilter === 'all' || routesFilter === 'local';
+  const showMallorca = routesFilter === 'all' || routesFilter === 'mallorca';
+  const allByKey = {};
+  TOP_LOCAL_CLIMBS.forEach((r, i) => { allByKey[`local:${i}`] = r; });
+  MALLORCA_RIDES.forEach((r, i) => { allByKey[`mallorca:${i}`] = r; });
+
   routesEl.innerHTML = `
     <section class="card">
-      <div class="card-head"><span>Bristol Routes &amp; Climbs</span><span>5 Routes &lt; 80 km</span></div>
-      <div class="metric-sub" style="margin-bottom:10px;">Mix of easy recovery spins and local climbs under 80 km, including your Brockley Combe → Tall Pine sign PB, with detailed GPX export.</div>
-      ${LOCAL_ROUTES.map((r, idx) => {
-        const tagCls = r.type === 'Climb' ? 'climb' : 'easy';
-        return `
-          <div class="route-card">
-            <div class="route-top">
-              <div class="route-name">${escapeHtml(r.name)}</div>
-              <span class="route-tag ${tagCls}">${escapeHtml(r.type)}</span>
-            </div>
-            <div class="route-meta">${r.distanceKm.toFixed(1)} km · ${r.elevM} m elev · ${r.points.length} track waypoints</div>
-            ${r.pb ? `<div class="route-pb">★ ${escapeHtml(r.pb)}</div>` : ''}
-            <div class="route-desc">${escapeHtml(r.summary)}</div>
-            <div class="route-actions">
-              <button type="button" class="gpx-btn" data-gpx-idx="${idx}">Export Detailed GPX</button>
-            </div>
-          </div>
-        `;
-      }).join('')}
-      <div id="routes-gpx-status" class="metric-sub">Ready to export GPX files.</div>
+      <div class="card-head"><span>Mallorca &amp; Top Local Climbs</span><span>5 Mallorca Rides</span></div>
+      <div class="route-filters">
+        <button type="button" class="route-filter ${routesFilter === 'all' ? 'is-active' : ''}" data-rfilter="all">All</button>
+        <button type="button" class="route-filter ${routesFilter === 'mallorca' ? 'is-active' : ''}" data-rfilter="mallorca">Mallorca (5)</button>
+        <button type="button" class="route-filter ${routesFilter === 'local' ? 'is-active' : ''}" data-rfilter="local">Top Local Climbs</button>
+      </div>
+      ${showMallorca ? `
+        <div class="route-section-lbl">Mallorca Rides · Alcúdia (&lt; 80 km)</div>
+        ${MALLORCA_RIDES.map((r, i) => renderRouteCard(r, `mallorca:${i}`)).join('')}
+      ` : ''}
+      ${showLocal ? `
+        <div class="route-section-lbl">Top Local Climbs</div>
+        ${TOP_LOCAL_CLIMBS.map((r, i) => renderRouteCard(r, `local:${i}`)).join('')}
+      ` : ''}
+      <div id="routes-gpx-status" class="metric-sub">Ready to export detailed GPX files.</div>
     </section>
   `;
+
+  routesEl.querySelectorAll('.route-filter').forEach(btn => {
+    btn.addEventListener('click', () => {
+      routesFilter = btn.dataset.rfilter || 'all';
+      renderRoutesView();
+    });
+  });
+
   routesEl.querySelectorAll('.gpx-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const idx = parseInt(btn.dataset.gpxIdx, 10);
-      const route = LOCAL_ROUTES[idx];
+      const route = allByKey[btn.dataset.gpxKey || ''];
       if (!route) return;
       downloadRouteGpx(route);
       const st = $('routes-gpx-status');

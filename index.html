@@ -322,6 +322,13 @@
       font-size: 0.78rem; padding: 6px 10px; border-radius: 8px;
       background: #172b47; border-color: var(--accent); color: #e0f2fe;
     }
+    .route-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .route-filter { font-size: 0.76rem; padding: 5px 10px; border-radius: 8px; background: var(--surface-2); }
+    .route-filter.is-active { background: #172b47; border-color: var(--accent); color: #e0f2fe; }
+    .route-section-lbl {
+      font-size: 0.74rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+      color: var(--accent); margin: 10px 0 6px;
+    }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -374,7 +381,7 @@
       <button class="tab" data-tab="Coach" type="button">Coach</button>
       <button class="tab" data-tab="Debrief" type="button">Debrief</button>
       <button class="tab" data-tab="7-Day Plan" type="button">7-Day Plan</button>
-      <button class="tab" data-tab="Routes" type="button">Routes</button>
+      <button class="tab" data-tab="Routes" type="button">Mallorca Routes</button>
     </nav>
 
     <main id="overview-view">
@@ -577,6 +584,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=9.11"></script>
+  <script src="app.js?v=9.12"></script>
 </body>
 </html>
