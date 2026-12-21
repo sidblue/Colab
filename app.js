@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_8';
-const LEGACY_KEYS = ['coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_9';
+const LEGACY_KEYS = ['coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -727,16 +727,179 @@ function renderTrends(weight, targetWeight, ftp) {
   });
 }
 
+
+const MALLORCA_ROUTES = [
+  {
+    id: 'alcudia-pollenca-bay',
+    name: 'Port d\'Alcúdia to Pollença Bay Loop',
+    type: 'Easy',
+    distanceKm: 34.2,
+    elevM: 210,
+    summary: 'Flat coastal spin and recovery flush along the bay with minimal gradients.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8540, 3.1120, 8],
+      [39.8780, 3.0950, 12],
+      [39.9035, 3.0815, 6],
+      [39.8820, 3.0650, 26],
+      [39.8510, 3.0890, 14],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-sa-pobla-spin',
+    name: 'Alcúdia · Sa Pobla · Muro Flat Spin',
+    type: 'Easy',
+    distanceKm: 52.8,
+    elevM: 320,
+    summary: 'Aerobic Z1/Z2 agricultural loop with steady cadence and gentle rollers.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8120, 3.0840, 18],
+      [39.7700, 3.0240, 32],
+      [39.7350, 3.0580, 48],
+      [39.7820, 3.1280, 22],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-ermita-victoria',
+    name: 'Alcúdia to Ermita de la Victòria',
+    type: 'Climb',
+    distanceKm: 26.5,
+    elevM: 640,
+    summary: 'Short, punchy peninsula climb ideal for seated threshold or VO2 openers.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8565, 3.1420, 55],
+      [39.8710, 3.1540, 185],
+      [39.8765, 3.1635, 345],
+      [39.8565, 3.1420, 55],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-lluc-climb',
+    name: 'Alcúdia · Pollença · Coll de Femenia / Lluc',
+    type: 'Climb',
+    distanceKm: 74.6,
+    elevM: 1420,
+    summary: 'Classic Tramuntana climbing day under 80 km with sustained tempo/VO2 gradients.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.8820, 3.0180, 62],
+      [39.8650, 2.9520, 290],
+      [39.8420, 2.9050, 515],
+      [39.8250, 2.8850, 525],
+      [39.8650, 2.9520, 290],
+      [39.8395, 3.1214, 4]
+    ]
+  },
+  {
+    id: 'alcudia-cap-formentor',
+    name: 'Alcúdia to Cap de Formentor Out-and-Back',
+    type: 'Climb',
+    distanceKm: 66.4,
+    elevM: 1280,
+    summary: 'Rolling coastal ridge climb with sharp ramps, views, and exposed wind.',
+    points: [
+      [39.8395, 3.1214, 4],
+      [39.9035, 3.0815, 10],
+      [39.9260, 3.1180, 165],
+      [39.9480, 3.1640, 275],
+      [39.9610, 3.2080, 220],
+      [39.9035, 3.0815, 10],
+      [39.8395, 3.1214, 4]
+    ]
+  }
+];
+
+function buildDetailedGpx(route) {
+  const nowIso = new Date().toISOString();
+  const trkpts = route.points.map(([lat, lon, ele], idx) => {
+    const t = new Date(Date.now() + idx * 180000).toISOString();
+    return `        <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"><ele>${ele}</ele><time>${t}</time></trkpt>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Coach Ana PWA v9.9" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>${escapeHtml(route.name)}</name>
+    <desc>Start: Port d'Alcúdia · Distance: ${route.distanceKm} km · Elevation: ${route.elevM} m · Type: ${route.type}</desc>
+    <time>${nowIso}</time>
+  </metadata>
+  <trk>
+    <name>${escapeHtml(route.name)}</name>
+    <type>Cycling</type>
+    <trkseg>
+${trkpts}
+    </trkseg>
+  </trk>
+</gpx>`;
+}
+
+function downloadRouteGpx(route) {
+  const xml = buildDetailedGpx(route);
+  const blob = new Blob([xml], { type: 'application/gpx+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${route.id}.gpx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderRoutesView() {
+  const routesEl = $('routes-view');
+  if (!routesEl) return;
+  routesEl.innerHTML = `
+    <section class="card">
+      <div class="card-head"><span>Mallorca Routes · Alcúdia</span><span>5 Routes &lt; 80 km</span></div>
+      <div class="metric-sub" style="margin-bottom:10px;">Mix of flat/easy recovery loops and climbing days starting from Alcúdia, with detailed GPX track export.</div>
+      ${MALLORCA_ROUTES.map((r, idx) => {
+        const tagCls = r.type === 'Climb' ? 'climb' : 'easy';
+        return `
+          <div class="route-card">
+            <div class="route-top">
+              <div class="route-name">${escapeHtml(r.name)}</div>
+              <span class="route-tag ${tagCls}">${escapeHtml(r.type)}</span>
+            </div>
+            <div class="route-meta">${r.distanceKm.toFixed(1)} km · ${r.elevM} m elev · ${r.points.length} track waypoints</div>
+            <div class="route-desc">${escapeHtml(r.summary)}</div>
+            <div class="route-actions">
+              <button type="button" class="gpx-btn" data-gpx-idx="${idx}">Export Detailed GPX</button>
+            </div>
+          </div>
+        `;
+      }).join('')}
+      <div id="routes-gpx-status" class="metric-sub">Ready to export GPX files.</div>
+    </section>
+  `;
+  routesEl.querySelectorAll('.gpx-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.gpxIdx, 10);
+      const route = MALLORCA_ROUTES[idx];
+      if (!route) return;
+      downloadRouteGpx(route);
+      const st = $('routes-gpx-status');
+      if (st) st.textContent = `Downloaded ${route.id}.gpx (${route.distanceKm.toFixed(1)} km · ${route.elevM} m).`;
+    });
+  });
+}
+
 function renderSecondaryTabs(weight, targetWeight, ftp) {
   const trendsEl = $('trends-view');
   const coachEl = $('coach-view');
   const debriefEl = $('debrief-view');
   const planEl = $('plan-view');
+  const routesEl = $('routes-view');
 
   trendsEl?.classList.toggle('hidden', state.activeTab !== 'Trends');
   coachEl?.classList.toggle('hidden', state.activeTab !== 'Coach');
   debriefEl?.classList.toggle('hidden', state.activeTab !== 'Debrief');
   planEl?.classList.toggle('hidden', state.activeTab !== '7-Day Plan');
+  routesEl?.classList.toggle('hidden', state.activeTab !== 'Routes');
 
   if (state.activeTab === 'Trends') {
     renderTrends(weight, targetWeight, ftp);
@@ -976,6 +1139,8 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
         });
       });
     }
+  } else if (state.activeTab === 'Routes') {
+    renderRoutesView();
   }
 }
 
@@ -1238,7 +1403,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // Horizontal swipe between main tabs (ignores modals, tab bar, and chart scrub boxes)
-  const TAB_ORDER = ['Overview', 'Trends', 'Coach', 'Debrief', '7-Day Plan'];
+  const TAB_ORDER = ['Overview', 'Trends', 'Coach', 'Debrief', '7-Day Plan', 'Routes'];
   let swipeStartX = 0;
   let swipeStartY = 0;
   let swipeIgnored = false;

@@ -297,6 +297,25 @@
       font-size: 0.76rem; font-weight: 700; letter-spacing: 0.2em;
       text-transform: uppercase; color: #94a3b8;
     }
+    .route-card {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 11px 12px; margin-bottom: 9px;
+    }
+    .route-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .route-name { font-weight: 700; font-size: 0.96rem; }
+    .route-tag {
+      font-size: 0.68rem; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: rgba(56,189,248,0.18); color: #bae6fd; white-space: nowrap;
+    }
+    .route-tag.climb { background: rgba(249,115,22,0.22); color: #fed7aa; }
+    .route-tag.easy { background: rgba(34,197,94,0.20); color: #bbf7d0; }
+    .route-meta { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .route-desc { font-size: 0.82rem; color: #cbd5e1; margin-top: 6px; line-height: 1.4; }
+    .route-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+    .gpx-btn {
+      font-size: 0.78rem; padding: 6px 10px; border-radius: 8px;
+      background: #172b47; border-color: var(--accent); color: #e0f2fe;
+    }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -349,6 +368,7 @@
       <button class="tab" data-tab="Coach" type="button">Coach</button>
       <button class="tab" data-tab="Debrief" type="button">Debrief</button>
       <button class="tab" data-tab="7-Day Plan" type="button">7-Day Plan</button>
+      <button class="tab" data-tab="Routes" type="button">Mallorca Routes</button>
     </nav>
 
     <main id="overview-view">
@@ -458,6 +478,7 @@
       <div id="coach-view" class="hidden"></div>
       <div id="debrief-view" class="hidden"></div>
       <div id="plan-view" class="hidden"></div>
+      <div id="routes-view" class="hidden"></div>
     </section>
   </div>
 
@@ -550,6 +571,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=9.8"></script>
+  <script src="app.js?v=9.9"></script>
 </body>
 </html>
