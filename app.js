@@ -136,8 +136,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_7';
-const LEGACY_KEYS = ['coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_8';
+const LEGACY_KEYS = ['coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -438,73 +438,143 @@ function computeZones(ftp) {
   ];
 }
 
-function buildSparklineSvg(values, color, minOverride, maxOverride) {
-  const w = 320;
-  const h = 66;
-  const pad = 6;
-  const min = minOverride !== undefined ? minOverride : Math.min(...values);
-  const max = maxOverride !== undefined ? maxOverride : Math.max(...values);
+function buildMultiChartSvg(seriesList, labels, opts = {}) {
+  const w = 340;
+  const h = 92;
+  const padL = 34;
+  const padR = 10;
+  const padT = 10;
+  const padB = 18;
+  const allVals = seriesList.flatMap(s => s.values);
+  const min = opts.min !== undefined ? opts.min : Math.min(...allVals);
+  const max = opts.max !== undefined ? opts.max : Math.max(...allVals);
   const span = Math.max(1e-6, max - min);
-  const pts = values.map((v, i) => {
-    const x = pad + (i / Math.max(1, values.length - 1)) * (w - pad * 2);
-    const y = h - pad - ((v - min) / span) * (h - pad * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  const areaPts = [`${pad},${h - pad}`, ...pts, `${w - pad},${h - pad}`].join(' ');
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const toX = (i, len) => padL + (i / Math.max(1, len - 1)) * plotW;
+  const toY = (v) => padT + plotH - ((v - min) / span) * plotH;
+
+  const zeroLine = (min < 0 && max > 0)
+    ? `<line x1="${padL}" y1="${toY(0).toFixed(1)}" x2="${w - padR}" y2="${toY(0).toFixed(1)}" stroke="rgba(148,163,184,0.35)" stroke-width="1" stroke-dasharray="3,3"></line>`
+    : '';
+
+  const gridLines = [0, 0.5, 1].map(frac => {
+    const y = padT + plotH * (1 - frac);
+    const val = min + span * frac;
+    const fmt = opts.decimals !== undefined ? val.toFixed(opts.decimals) : Math.round(val);
+    return `
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${w - padR}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-width="1"></line>
+      <text x="${padL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="8.5" font-weight="600">${fmt}</text>
+    `;
+  }).join('');
+
+  const seriesSvg = seriesList.map(s => {
+    const vals = s.values;
+    const pts = vals.map((v, i) => `${toX(i, vals.length).toFixed(1)},${toY(v).toFixed(1)}`);
+    const area = s.fill
+      ? `<polygon points="${padL},${padT + plotH} ${pts.join(' ')} ${w - padR},${padT + plotH}" fill="${s.color}" fill-opacity="0.14"></polygon>`
+      : '';
+    const dots = vals.map((v, i) => {
+      const cx = toX(i, vals.length).toFixed(1);
+      const cy = toY(v).toFixed(1);
+      const isLast = i === vals.length - 1;
+      return `<circle cx="${cx}" cy="${cy}" r="${isLast ? 3.2 : 2}" fill="${s.color}" fill-opacity="${isLast ? 1 : 0.75}"></circle>`;
+    }).join('');
+    return `
+      ${area}
+      <polyline points="${pts.join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.1}" stroke-linecap="round" stroke-linejoin="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}></polyline>
+      ${dots}
+    `;
+  }).join('');
+
+  const xLabels = (labels || []).map((lbl, i) => {
+    if (i > 0 && i < labels.length - 1 && i % 2 === 1) return '';
+    const x = toX(i, labels.length).toFixed(1);
+    return `<text x="${x}" y="${h - 4}" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-weight="600">${escapeHtml(lbl)}</text>`;
+  }).join('');
+
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="spark" role="img" aria-label="Trend chart">
-      <polygon points="${areaPts}" fill="${color}" fill-opacity="0.14"></polygon>
-      <polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline>
+    <svg viewBox="0 0 ${w} ${h}" class="spark-multi" role="img" aria-label="${escapeHtml(opts.label || 'Trend chart')}">
+      ${gridLines}
+      ${zeroLine}
+      ${seriesSvg}
+      ${xLabels}
     </svg>
   `;
 }
 
+let trendsRange = 8;
+let trendsScrubIdx = null;
+
 function renderTrends(weight, targetWeight, ftp) {
   const t = state.trends;
-  const ctlLatest = state.ctl;
-  const atlLatest = state.atl;
-  const tsbLatest = state.tsb;
+  const labelsAll = t.labels || ['W-7', 'W-6', 'W-5', 'W-4', 'W-3', 'W-2', 'W-1', 'Now'];
+  const ctlAll = [...t.ctlSeries.slice(0, -1), state.ctl];
+  const atlAll = [...t.atlSeries.slice(0, -1), state.atl];
+  const tsbAll = [...t.tsbSeries.slice(0, -1), state.tsb];
+  const wtAll = [...t.weightSeries.slice(0, -1), weight];
+  const ftpAll = [...t.eFtpSeries.slice(0, -1), ftp];
+  const sleepAll = t.sleepSeries || [7.6, 8.1, 7.9, 8.5, 8.2, 8.8, 9.1, 9.6];
+  const hrvAll = t.hrvSeries || [38, 41, 39, 43, 42, 44, 46, 45];
+
+  const sliceLen = Math.min(trendsRange, labelsAll.length);
+  const start = labelsAll.length - sliceLen;
+  const labels = labelsAll.slice(start);
+  const ctlArr = ctlAll.slice(start);
+  const atlArr = atlAll.slice(start);
+  const tsbArr = tsbAll.slice(start);
+  const wtArr = wtAll.slice(start);
+  const ftpArr = ftpAll.slice(start);
+  const sleepArr = sleepAll.slice(start);
+  const hrvArr = hrvAll.slice(start);
+
+  const idx = trendsScrubIdx !== null && trendsScrubIdx < labels.length ? trendsScrubIdx : labels.length - 1;
+  const ctlVal = ctlArr[idx];
+  const atlVal = atlArr[idx];
+  const tsbVal = tsbArr[idx];
+  const wtVal = wtArr[idx];
+  const ftpVal = ftpArr[idx];
+  const sleepVal = sleepArr[idx];
+  const hrvVal = hrvArr[idx];
+
   const wPkgNow = (ftp / weight).toFixed(2);
   const wPkgTarget = (ftp / targetWeight).toFixed(2);
   const kgToGo = Math.max(0, weight - targetWeight).toFixed(1);
-
-  const ctlArr = [...t.ctlSeries.slice(0, -1), ctlLatest];
-  const atlArr = [...t.atlSeries.slice(0, -1), atlLatest];
-  const tsbArr = [...t.tsbSeries.slice(0, -1), tsbLatest];
-  const wtArr = [...t.weightSeries.slice(0, -1), weight];
-  const ftpArr = [...t.eFtpSeries.slice(0, -1), ftp];
-
-  const loadMin = Math.min(...ctlArr, ...atlArr, ...tsbArr);
-  const loadMax = Math.max(...ctlArr, ...atlArr, ...tsbArr);
+  const wtDelta = (wtArr[wtArr.length - 1] - wtArr[0]).toFixed(1);
+  const ftpDelta = ftpArr[ftpArr.length - 1] - ftpArr[0];
+  const mallorca4mTarget = Math.round((state.mallorcaWkg || 5.0) * targetWeight);
+  const est4mFromFtp = Math.round(ftp * 1.16);
+  const gapToMallorca = mallorca4mTarget - est4mFromFtp;
 
   const wrap = $('trends-view');
   if (!wrap) return;
   wrap.innerHTML = `
+    <div class="card" style="padding:9px 12px;">
+      <div class="trends-toolbar">
+        <div class="range-pills">
+          <button type="button" class="range-pill ${trendsRange === 4 ? 'is-active' : ''}" data-range="4">4W</button>
+          <button type="button" class="range-pill ${trendsRange === 8 ? 'is-active' : ''}" data-range="8">8W</button>
+        </div>
+        <div class="scrub-readout">Inspecting: <strong>${escapeHtml(labels[idx])}</strong>${trendsScrubIdx !== null ? ' · <button type="button" class="link-btn" id="trends-reset-scrub">Latest</button>' : ''}</div>
+      </div>
+    </div>
+
     <section class="card">
       <div class="card-head">
         <span>Fitness / Fatigue / Form</span>
-        <span>8-Week Model</span>
-      </div>
-      <div class="grid-3" style="margin-bottom:8px;">
-        <div class="metric">
-          <div class="metric-lbl">CTL</div>
-          <div class="metric-val">${ctlLatest}</div>
-        </div>
-        <div class="metric">
-          <div class="metric-lbl">ATL</div>
-          <div class="metric-val" style="color:#f59e0b;">${atlLatest}</div>
-        </div>
-        <div class="metric">
-          <div class="metric-lbl">TSB</div>
-          <div class="metric-val ok">${tsbLatest >= 0 ? '+' + tsbLatest : tsbLatest}</div>
-        </div>
+        <span>${escapeHtml(labels[idx])} · CTL ${ctlVal} · ATL ${atlVal} · TSB ${tsbVal >= 0 ? '+' + tsbVal : tsbVal}</span>
       </div>
       <div class="chart-box">
-        ${buildSparklineSvg(ctlArr, '#38bdf8', loadMin, loadMax)}
+        ${buildMultiChartSvg([
+          { values: ctlArr, color: '#38bdf8', width: 2.3, fill: true },
+          { values: atlArr, color: '#f59e0b', width: 2.0, dash: '4,2' },
+          { values: tsbArr, color: '#22c55e', width: 2.0 }
+        ], labels, { label: 'PMC chart' })}
         <div class="chart-legend">
-          <span style="color:#38bdf8;">● CTL</span>
-          <span style="color:#f59e0b;">● ATL</span>
-          <span style="color:#22c55e;">● TSB ${tsbLatest >= 0 ? '+' + tsbLatest : tsbLatest}</span>
+          <span style="color:#38bdf8;">● CTL ${ctlVal}</span>
+          <span style="color:#f59e0b;">┄ ATL ${atlVal}</span>
+          <span style="color:#22c55e;">● TSB ${tsbVal >= 0 ? '+' + tsbVal : tsbVal}</span>
         </div>
       </div>
     </section>
@@ -512,48 +582,89 @@ function renderTrends(weight, targetWeight, ftp) {
     <section class="card">
       <div class="card-head">
         <span>Weight &amp; W/kg Trajectory</span>
-        <span>${kgToGo} kg to go</span>
+        <span>${wtDelta <= 0 ? wtDelta : '+' + wtDelta} kg · ${kgToGo} kg to go</span>
       </div>
-      <div class="grid-2x2" style="margin-bottom:8px;">
+      <div class="grid-3" style="margin-bottom:8px;">
         <div class="metric">
-          <div class="metric-lbl">Current W/kg</div>
-          <div class="metric-val">${wPkgNow}</div>
-          <div class="metric-sub">at ${weight.toFixed(1)} kg</div>
+          <div class="metric-lbl">${escapeHtml(labels[idx])} Weight</div>
+          <div class="metric-val">${wtVal.toFixed(1)}</div>
+          <div class="metric-sub">${wPkgNow} W/kg now</div>
         </div>
         <div class="metric">
-          <div class="metric-lbl">At 78 kg Target</div>
+          <div class="metric-lbl">At ${targetWeight.toFixed(0)} kg</div>
           <div class="metric-val ok">${wPkgTarget}</div>
-          <div class="metric-sub">FTP ${ftp} W</div>
+          <div class="metric-sub">W/kg @ ${ftp} W</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">4m Gate Gap</div>
+          <div class="metric-val" style="color:${gapToMallorca <= 0 ? '#22c55e' : '#f59e0b'};">${gapToMallorca <= 0 ? 'On track' : '-' + gapToMallorca + ' W'}</div>
+          <div class="metric-sub">vs ${mallorca4mTarget} W goal</div>
         </div>
       </div>
       <div class="chart-box">
-        ${buildSparklineSvg(wtArr, '#22c55e', Math.min(...wtArr) - 0.5, Math.max(...wtArr) + 0.5)}
-        <div class="chart-labels">${t.labels.map(l => `<span>${l}</span>`).join('')}</div>
+        ${buildMultiChartSvg([
+          { values: wtArr, color: '#22c55e', width: 2.3, fill: true }
+        ], labels, { decimals: 1, min: Math.min(...wtArr) - 0.6, max: Math.max(...wtArr) + 0.6, label: 'Weight trend' })}
       </div>
     </section>
 
     <section class="card">
       <div class="card-head">
-        <span>42d eFTP &amp; Recovery</span>
-        <span>${state.ftpSource}</span>
+        <span>eFTP &amp; Recovery Trends</span>
+        <span>${ftpDelta >= 0 ? '+' + ftpDelta : ftpDelta} W (${sliceLen}W)</span>
       </div>
-      <div class="grid-2x2" style="margin-bottom:8px;">
+      <div class="grid-3" style="margin-bottom:8px;">
         <div class="metric">
-          <div class="metric-lbl">eFTP Trend</div>
-          <div class="metric-val">${ftp} W</div>
-          <div class="metric-sub">4m Peak: ${state.fourMinPeak ? state.fourMinPeak + ' W' : '--'}</div>
+          <div class="metric-lbl">eFTP</div>
+          <div class="metric-val">${ftpVal} W</div>
+          <div class="metric-sub">4m Peak: ${state.fourMinPeak ? state.fourMinPeak + ' W' : 'Log in ⚙'}</div>
         </div>
         <div class="metric">
-          <div class="metric-lbl">Sleep / HRV</div>
-          <div class="metric-val ok">${state.sleep}</div>
-          <div class="metric-sub">HRV ${state.hrv} ms</div>
+          <div class="metric-lbl">Sleep</div>
+          <div class="metric-val ok">${sleepVal.toFixed(1)}h</div>
+          <div class="metric-sub">Last: ${escapeHtml(state.sleep)}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-lbl">HRV</div>
+          <div class="metric-val">${hrvVal} ms</div>
+          <div class="metric-sub">Baseline ~42 ms</div>
         </div>
       </div>
       <div class="chart-box">
-        ${buildSparklineSvg(ftpArr, '#a855f7', Math.min(...ftpArr) - 4, Math.max(...ftpArr) + 4)}
+        ${buildMultiChartSvg([
+          { values: ftpArr, color: '#a855f7', width: 2.3, fill: true },
+          { values: hrvArr.map(v => Math.round(240 + (v - 35) * 4)), color: '#38bdf8', width: 1.6, dash: '3,3' }
+        ], labels, { label: 'eFTP and HRV index' })}
+        <div class="chart-legend">
+          <span style="color:#a855f7;">● eFTP (${ftpVal} W)</span>
+          <span style="color:#38bdf8;">┄ HRV Index (${hrvVal} ms)</span>
+        </div>
       </div>
     </section>
   `;
+
+  wrap.querySelectorAll('.range-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      trendsRange = parseInt(btn.dataset.range, 10) || 8;
+      trendsScrubIdx = null;
+      render();
+    });
+  });
+
+  $('trends-reset-scrub')?.addEventListener('click', () => {
+    trendsScrubIdx = null;
+    render();
+  });
+
+  wrap.querySelectorAll('.chart-box').forEach(box => {
+    const pickIdx = (clientX) => {
+      const rect = box.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(0.999, (clientX - rect.left) / Math.max(1, rect.width)));
+      trendsScrubIdx = Math.min(labels.length - 1, Math.floor(ratio * labels.length));
+      render();
+    };
+    box.addEventListener('click', (e) => pickIdx(e.clientX));
+  });
 }
 
 function renderSecondaryTabs(weight, targetWeight, ftp) {
