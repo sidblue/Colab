@@ -9,9 +9,9 @@
   <style>
     :root {
       --font-scale: 1;
-      --bg: #070d16;
-      --surface: #0e192b;
-      --surface-2: #132238;
+      --bg: #060b18;
+      --surface: #0f1b33;
+      --surface-2: #152544;
       --border: rgba(148, 163, 184, 0.16);
       --text: #f1f5f9;
       --muted: #94a3b8;
@@ -25,7 +25,7 @@
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       font-size: calc(15px * var(--font-scale));
-      background: var(--bg);
+      background: radial-gradient(circle at 12% 0%, rgba(56,189,248,0.16), transparent 42%), radial-gradient(circle at 88% 8%, rgba(168,85,247,0.14), transparent 40%), var(--bg);
       color: var(--text);
       -webkit-font-smoothing: antialiased;
     }
@@ -118,6 +118,42 @@
     .star-static { cursor: default; }
     .star-btn.is-filled, .star-static.is-filled { color: #f59e0b; }
     .field select { width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+    .plan-list { display: flex; flex-direction: column; gap: 8px; }
+    .plan-item {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--p-color) 14%, var(--surface-2)), var(--surface-2) 65%);
+      border: 1px solid color-mix(in srgb, var(--p-color) 35%, var(--border));
+      border-left: 4px solid var(--p-color);
+      border-radius: 12px;
+      padding: 10px 11px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .plan-item.is-open { border-color: var(--p-color); }
+    .plan-row-main { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .day-pill {
+      min-width: 40px; text-align: center; font-size: 0.78rem; font-weight: 800;
+      padding: 5px 6px; border-radius: 8px;
+      background: color-mix(in srgb, var(--p-color) 22%, transparent);
+      color: var(--p-color); flex-shrink: 0;
+    }
+    .plan-title { font-weight: 700; font-size: 0.92rem; }
+    .chev { color: var(--muted); font-size: 0.9rem; margin-left: 2px; }
+    .plan-details {
+      margin-top: 9px; padding-top: 9px;
+      border-top: 1px solid rgba(148,163,184,0.16);
+      font-size: 0.82rem; color: var(--muted); line-height: 1.45;
+    }
+    .detail-line { margin-bottom: 5px; }
+    .detail-line strong { color: var(--text); }
+    .plan-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .status-key { background: rgba(239,68,68,0.22); color: #fecaca; }
+    .status-ready { background: rgba(34,197,94,0.22); color: #bbf7d0; }
+    .status-optional { background: rgba(56,189,248,0.22); color: #bae6fd; }
+    .status-rest { background: rgba(168,85,247,0.22); color: #e9d5ff; }
+    .field textarea {
+      width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font: inherit; min-height: 64px; resize: vertical;
+    }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -312,13 +348,21 @@
         </select>
       </div>
       <div class="field">
-        <label for="plan-why-input">Rationale / Notes</label>
+        <label for="plan-why-input">Why (Rationale)</label>
         <input id="plan-why-input" type="text" />
+      </div>
+      <div class="field">
+        <label for="plan-details-input">Session Breakdown (warm-up, reps, cooldown)</label>
+        <textarea id="plan-details-input"></textarea>
+      </div>
+      <div class="field">
+        <label for="plan-fueling-input">Fueling Notes</label>
+        <input id="plan-fueling-input" type="text" />
       </div>
       <button class="primary" id="save-plan-workout" type="button" style="width:100%;">Save Workout</button>
     </div>
   </div>
 
-  <script src="app.js?v=7.2"></script>
+  <script src="app.js?v=7.3"></script>
 </body>
 </html>

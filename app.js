@@ -51,13 +51,83 @@ const DEFAULT_STATE = {
     ]
   },
   plan: [
-    { day: 'Tue', title: 'Sweet Spot / Threshold 3x10m', target: '260–280W · 75m', status: 'Ready', why: 'Heavy-domain stimulus for mitochondrial & threshold gains' },
-    { day: 'Wed', title: 'Z1/Z2 Spin or Rest', target: '150–190W · 45m', status: 'Optional', why: 'Low-cost aerobic flush; keep fatigue down for Thu' },
-    { day: 'Thu', title: '4-Min VO2 Climbing Repeats', target: '314–336W · 65m', status: 'Key', why: 'Protects VO2 max / CRF & 4m Mallorca power' },
-    { day: 'Fri', title: 'Recovery / Mobility', target: 'Off bike', status: 'Rest', why: 'Absorb high-intensity stress' },
-    { day: 'Sat', title: 'Bristol Gravel Endurance', target: '185–210W · 3h', status: 'Key', why: 'Durability & volume; Z3 drift on hills is fine' },
-    { day: 'Sun', title: 'Z2 Aerobic Flush', target: '165–205W · 90m', status: 'Ready', why: 'Easy volume & recovery support, not a rigid ceiling' },
-    { day: 'Mon', title: 'Rest / Cut Check-in', target: 'Weigh-in', status: 'Rest', why: 'Track 78 kg cut & protein floor' }
+    {
+      day: 'Tue',
+      title: 'Sweet Spot / Threshold 3x10m',
+      target: '260–280W · 75m',
+      status: 'Ready',
+      accent: '#f97316',
+      zone: 'Z3–Z4',
+      why: 'Heavy-domain stimulus for mitochondrial & threshold gains',
+      details: 'Warm up 15m progressive (150–210W). Main set: 3 × 10m at 260–280W (85–90 rpm) with 5m Z1 spin between reps. Cool down 15m easy.',
+      fueling: '60g carbs/hr in bottles; recovery protein shake within 45m.'
+    },
+    {
+      day: 'Wed',
+      title: 'Z1/Z2 Spin or Rest',
+      target: '150–190W · 45m',
+      status: 'Optional',
+      accent: '#38bdf8',
+      zone: 'Z1–Z2',
+      why: 'Low-cost aerobic flush; keep fatigue down for Thu',
+      details: 'Easy cadence spin (90–95 rpm). Keep heart rate low and skip any climbs above Z2. If legs feel heavy, take it completely off.',
+      fueling: 'Water + electrolytes only; normal deficit meals.'
+    },
+    {
+      day: 'Thu',
+      title: '4-Min VO2 Climbing Repeats',
+      target: '314–336W · 65m',
+      status: 'Key',
+      accent: '#ef4444',
+      zone: 'Z5 VO2',
+      why: 'Protects VO2 max / CRF & 4m Mallorca power',
+      details: 'Warm up 15m with 2 × 1m fast-spin openers. Main set: 4 × 4m at 314–336W (seated climbing cadence 75–85 rpm) with 4m very easy recovery. Cool down 10m.',
+      fueling: '30g quick carbs 20m pre-ride + 60–75g/hr during.'
+    },
+    {
+      day: 'Fri',
+      title: 'Recovery / Mobility',
+      target: 'Off bike',
+      status: 'Rest',
+      accent: '#a855f7',
+      zone: 'Rest',
+      why: 'Absorb high-intensity stress',
+      details: '20m hips/hamstrings/thoracic mobility and a light walk. No cycling load—let Thursday adapt.',
+      fueling: 'Hit 156g protein floor; prioritize sleep.'
+    },
+    {
+      day: 'Sat',
+      title: 'Bristol Gravel Endurance',
+      target: '185–210W · 3h',
+      status: 'Key',
+      accent: '#22c55e',
+      zone: 'Z2–Z3',
+      why: 'Durability & volume; Z3 drift on hills is fine',
+      details: 'Steady aerobic pacing on rolling gravel. Don\'t stress Z3 spikes on steep pitches—just settle back into Z2 on flats.',
+      fueling: '60–80g carbs/hr + sodium; start fueling in the first 30m.'
+    },
+    {
+      day: 'Sun',
+      title: 'Z2 Aerobic Flush',
+      target: '165–205W · 90m',
+      status: 'Ready',
+      accent: '#14b8a6',
+      zone: 'Z2 Base',
+      why: 'Easy volume & recovery support, not a rigid ceiling',
+      details: 'Relaxed endurance ride to stack weekly volume without spiking ATL before Tuesday.',
+      fueling: '1 bottle carb mix (~45–60g/hr) + water.'
+    },
+    {
+      day: 'Mon',
+      title: 'Rest / Cut Check-in',
+      target: 'Weigh-in',
+      status: 'Rest',
+      accent: '#eab308',
+      zone: 'Check-in',
+      why: 'Track 78 kg cut & protein floor',
+      details: 'Morning weigh-in, review weekly CTL/ATL/TSB trend, and adjust Tue–Sun targets if fatigue feels high.',
+      fueling: 'Stay consistent with protein floor and hydration.'
+    }
   ],
   fontScale: 1,
   activeTab: 'Overview',
@@ -65,8 +135,8 @@ const DEFAULT_STATE = {
   intervalsAthleteId: '0'
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_2';
-const LEGACY_KEYS = ['coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_3';
+const LEGACY_KEYS = ['coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -240,6 +310,19 @@ async function pushAllPlanToIntervals(statusElId) {
   }
 }
 
+
+let expandedPlanIdx = null;
+
+function getPlanAccent(item) {
+  if (item.accent) return item.accent;
+  const s = (item.status || '').toLowerCase();
+  if (s === 'key') return '#ef4444';
+  if (s === 'ready') return '#22c55e';
+  if (s === 'optional') return '#38bdf8';
+  if (s === 'rest') return '#a855f7';
+  return '#38bdf8';
+}
+
 let editingPlanIndex = null;
 
 function openPlanEditor(idx) {
@@ -253,6 +336,8 @@ function openPlanEditor(idx) {
   $('plan-target-input').value = item.target || '';
   $('plan-status-input').value = item.status || 'Ready';
   $('plan-why-input').value = item.why || '';
+  if ($('plan-details-input')) $('plan-details-input').value = item.details || '';
+  if ($('plan-fueling-input')) $('plan-fueling-input').value = item.fueling || '';
   modal.classList.remove('hidden');
 }
 
@@ -516,37 +601,64 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
             <a class="ext-link" href="${urls.workouts}" target="_blank" rel="noopener">Workouts Library</a>
           </div>
           <div id="plan-push-status" class="metric-sub" style="margin-bottom:8px;">Tap Push to send a session to Intervals.icu.</div>
-          <div class="zones-list">
-            ${state.plan.map((item, idx) => `
-              <div class="zone-row" style="--z-color:#38bdf8; --z-pct:0%">
-                <div class="zone-left">
-                  <strong style="min-width:34px;">${item.day}</strong>
-                  <div>
-                    <div style="font-weight:700;">${item.title}</div>
-                    <div class="metric-sub">${item.target}${item.why ? ' · ' + item.why : ''}</div>
+          <div class="plan-list">
+            ${state.plan.map((item, idx) => {
+              const color = getPlanAccent(item);
+              const isOpen = expandedPlanIdx === idx;
+              const statusCls = 'status-' + (item.status || 'ready').toLowerCase();
+              return `
+                <div class="plan-item ${isOpen ? 'is-open' : ''}" style="--p-color:${color};" data-toggle-idx="${idx}">
+                  <div class="plan-row-main">
+                    <div class="zone-left" style="min-width:0;flex:1;">
+                      <span class="day-pill">${item.day}</span>
+                      <div style="min-width:0;">
+                        <div class="plan-title">${escapeHtml(item.title)}</div>
+                        <div class="metric-sub">${escapeHtml(item.target)}${item.zone ? ` · <span style="color:${color};font-weight:700;">${escapeHtml(item.zone)}</span>` : ''}</div>
+                      </div>
+                    </div>
+                    <div class="zone-right">
+                      <span class="zone-badge ${statusCls}">${escapeHtml(item.status)}</span>
+                      <span class="chev" aria-hidden="true">${isOpen ? '▾' : '▸'}</span>
+                    </div>
                   </div>
+                  ${isOpen ? `
+                    <div class="plan-details">
+                      ${item.why ? `<div class="detail-line"><strong>Why:</strong> ${escapeHtml(item.why)}</div>` : ''}
+                      ${item.details ? `<div class="detail-line"><strong>Session:</strong> ${escapeHtml(item.details)}</div>` : `<div class="detail-line"><strong>Session:</strong> Tap Edit to add warm-up, main set, and cooldown notes.</div>`}
+                      ${item.fueling ? `<div class="detail-line"><strong>Fueling:</strong> ${escapeHtml(item.fueling)}</div>` : ''}
+                      <div class="plan-actions">
+                        <button type="button" class="edit-workout-btn" data-edit-idx="${idx}">Edit</button>
+                        <button type="button" class="push-workout-btn" data-plan-idx="${idx}">Push to Intervals</button>
+                      </div>
+                    </div>
+                  ` : ''}
                 </div>
-                <div class="zone-right">
-                  <span class="zone-badge">${item.status}</span>
-                  <button type="button" class="edit-workout-btn" data-edit-idx="${idx}">Edit</button>
-                  <button type="button" class="push-workout-btn" data-plan-idx="${idx}">Push</button>
-                </div>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </section>
       `;
       $('push-7day-btn')?.addEventListener('click', () => {
         pushAllPlanToIntervals('plan-push-status');
       });
+      planEl.querySelectorAll('.plan-item').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          const i = parseInt(card.dataset.toggleIdx, 10);
+          expandedPlanIdx = expandedPlanIdx === i ? null : i;
+          render();
+        });
+      });
       planEl.querySelectorAll('.edit-workout-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
           const i = parseInt(btn.dataset.editIdx, 10);
           openPlanEditor(i);
         });
       });
       planEl.querySelectorAll('.push-workout-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
           const i = parseInt(btn.dataset.planIdx, 10);
           const targetItem = state.plan[i];
           if (targetItem) pushWorkoutToIntervals(targetItem, 'plan-push-status');
@@ -719,7 +831,9 @@ document.addEventListener('DOMContentLoaded', () => {
       title: ($('plan-title-input')?.value || '').trim() || state.plan[editingPlanIndex].title,
       target: ($('plan-target-input')?.value || '').trim() || state.plan[editingPlanIndex].target,
       status: ($('plan-status-input')?.value || '').trim() || state.plan[editingPlanIndex].status,
-      why: ($('plan-why-input')?.value || '').trim()
+      why: ($('plan-why-input')?.value || '').trim(),
+      details: ($('plan-details-input')?.value || '').trim(),
+      fueling: ($('plan-fueling-input')?.value || '').trim()
     };
     editingPlanIndex = null;
     saveState(state);
