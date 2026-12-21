@@ -136,8 +136,8 @@ const DEFAULT_STATE = {
   coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_4';
-const LEGACY_KEYS = ['coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_5';
+const LEGACY_KEYS = ['coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -332,14 +332,31 @@ function openPlanEditor(idx) {
   editingPlanIndex = idx;
   const modal = $('plan-modal');
   if (!modal) return;
+  const fields = [
+    $('plan-title-input'),
+    $('plan-target-input'),
+    $('plan-status-input'),
+    $('plan-why-input'),
+    $('plan-details-input'),
+    $('plan-fueling-input')
+  ];
+  fields.forEach(el => {
+    if (!el) return;
+    el.disabled = false;
+    el.readOnly = false;
+  });
   $('plan-day-label').textContent = `Edit ${item.day} Workout`;
-  $('plan-title-input').value = item.title || '';
-  $('plan-target-input').value = item.target || '';
-  $('plan-status-input').value = item.status || 'Ready';
-  $('plan-why-input').value = item.why || '';
+  if ($('plan-title-input')) $('plan-title-input').value = item.title || '';
+  if ($('plan-target-input')) $('plan-target-input').value = item.target || '';
+  if ($('plan-status-input')) $('plan-status-input').value = item.status || 'Ready';
+  if ($('plan-why-input')) $('plan-why-input').value = item.why || '';
   if ($('plan-details-input')) $('plan-details-input').value = item.details || '';
   if ($('plan-fueling-input')) $('plan-fueling-input').value = item.fueling || '';
   modal.classList.remove('hidden');
+  setTimeout(() => {
+    const t = $('plan-title-input');
+    if (t) { t.focus(); }
+  }, 30);
 }
 
 
@@ -901,20 +918,37 @@ document.addEventListener('DOMContentLoaded', () => {
     editingPlanIndex = null;
     $('plan-modal')?.classList.add('hidden');
   });
-  $('save-plan-workout')?.addEventListener('click', () => {
+  const planModal = $('plan-modal');
+  planModal?.querySelector('.modal')?.addEventListener('click', (e) => e.stopPropagation());
+  planModal?.addEventListener('click', () => {
+    editingPlanIndex = null;
+    planModal.classList.add('hidden');
+  });
+  $('save-plan-workout')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     if (editingPlanIndex === null || !state.plan[editingPlanIndex]) return;
+    const prev = state.plan[editingPlanIndex];
+    const nextTitle = ($('plan-title-input')?.value ?? '').trim() || prev.title;
+    const nextTarget = ($('plan-target-input')?.value ?? '').trim() || prev.target;
+    const nextStatus = ($('plan-status-input')?.value ?? '').trim() || prev.status;
+    const nextWhy = ($('plan-why-input')?.value ?? '').trim();
+    const nextDetails = ($('plan-details-input')?.value ?? '').trim();
+    const nextFueling = ($('plan-fueling-input')?.value ?? '').trim();
     state.plan[editingPlanIndex] = {
-      ...state.plan[editingPlanIndex],
-      title: ($('plan-title-input')?.value || '').trim() || state.plan[editingPlanIndex].title,
-      target: ($('plan-target-input')?.value || '').trim() || state.plan[editingPlanIndex].target,
-      status: ($('plan-status-input')?.value || '').trim() || state.plan[editingPlanIndex].status,
-      why: ($('plan-why-input')?.value || '').trim(),
-      details: ($('plan-details-input')?.value || '').trim(),
-      fueling: ($('plan-fueling-input')?.value || '').trim()
+      ...prev,
+      title: nextTitle,
+      target: nextTarget,
+      status: nextStatus,
+      why: nextWhy,
+      details: nextDetails,
+      fueling: nextFueling
     };
+    const savedIdx = editingPlanIndex;
+    expandedPlanIdx = savedIdx;
     editingPlanIndex = null;
     saveState(state);
-    $('plan-modal')?.classList.add('hidden');
+    planModal?.classList.add('hidden');
     render();
   });
 
