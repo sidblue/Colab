@@ -64,7 +64,8 @@ const DEFAULT_STATE = {
   intervalsAthleteId: '0'
 };
 
-const STORAGE_KEY = 'coach_ana_state_v6';
+const STORAGE_KEY = 'coach_ana_state_v7';
+const LEGACY_KEYS = ['coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -72,7 +73,13 @@ function cloneDefault() {
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      for (const k of LEGACY_KEYS) {
+        const prev = localStorage.getItem(k);
+        if (prev) { raw = prev; break; }
+      }
+    }
     if (!raw) return cloneDefault();
     const parsed = JSON.parse(raw);
     const base = cloneDefault();
@@ -286,19 +293,45 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
     }
   } else if (state.activeTab === 'Debrief') {
     if (debriefEl) {
+      const ranges = computeZones(ftp);
+      const z1z2 = (state.latestRide.zones[0]?.pct || 0) + (state.latestRide.zones[1]?.pct || 0);
+      const z3plus = 100 - z1z2;
       debriefEl.innerHTML = `
         <section class="card">
           <div class="card-head"><span>${state.latestRide.date}</span><span>Debrief</span></div>
           <div class="ride-title">${state.latestRide.title}</div>
           <div class="ride-meta">${state.latestRide.meta}</div>
+          <div class="grid-3" style="margin-top:10px;">
+            <div class="metric">
+              <div class="metric-lbl">FTP Ref</div>
+              <div class="metric-val">${ftp} W</div>
+              <div class="metric-sub">${(ftp / weight).toFixed(2)} W/kg</div>
+            </div>
+            <div class="metric">
+              <div class="metric-lbl">Z1–Z2 Share</div>
+              <div class="metric-val ok">${z1z2}%</div>
+              <div class="metric-sub">Aerobic base</div>
+            </div>
+            <div class="metric">
+              <div class="metric-lbl">Z3+ Share</div>
+              <div class="metric-val">${z3plus}%</div>
+              <div class="metric-sub">Hills / surges</div>
+            </div>
+          </div>
           <div class="zones-list" style="margin-top:10px;">
-            ${state.latestRide.zones.map(z => `
+            ${state.latestRide.zones.map((z, i) => `
               <div class="zone-row" style="--z-color:${z.color}; --z-pct:${z.pct}%">
                 <div class="zone-bar-bg"></div>
                 <div class="zone-left"><span class="zone-bar-cap"></span><span class="zone-name">${z.id} · ${z.name}</span></div>
-                <div class="zone-right"><span class="zone-pct">${z.pct}%</span></div>
+                <div class="zone-right">
+                  <span class="zone-range">${ranges[i].range}</span>
+                  <span class="zone-pct">${z.pct}%</span>
+                </div>
               </div>
             `).join('')}
+          </div>
+          <div class="foot-meta" style="margin-top:10px;">
+            <span>Note: Easy volume stays durable; Z3+ surges on Bristol climbs are normal.</span>
           </div>
         </section>
       `;
