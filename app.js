@@ -670,15 +670,6 @@ if ("serviceWorker" in navigator) {
         cachedUpcoming = cachedAllUpcomingEvents
           .filter(e => e.category === "WORKOUT");
 
-        // Overwrite saved localStorage FTP with Intervals.icu FTP on sync
-        const latestIcuFtp = [...cachedWellness].reverse().find(w => Number(w.ftp) >= 100 && Number(w.ftp) <= 600);
-        if (latestIcuFtp) {
-          const syncedFtp = String(Math.round(Number(latestIcuFtp.ftp)));
-          localStorage.setItem("icu_manual_ftp_w", syncedFtp);
-          const ftpInputEl = document.getElementById("manualFtpInput");
-          if (ftpInputEl) ftpInputEl.value = syncedFtp;
-        }
-
         powerCurve = await fetchPowerCurves(42).catch(() => null);
         if (!powerCurve?.eftp) {
           try {
@@ -1685,7 +1676,7 @@ ${trkptsXml}
     // ============================================================
     // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
     // ============================================================
-    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash-latest"];
+    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
     async function callGemini(promptText) {
       const { geminiKey } = getCreds();
