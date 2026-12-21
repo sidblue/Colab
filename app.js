@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_0';
-const LEGACY_KEYS = ['coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_2';
+const LEGACY_KEYS = ['coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -769,15 +769,6 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
           <div class="ride-meta">4-min power target is ${Math.round(state.mallorcaWkg * targetWeight)} W at ${targetWeight.toFixed(1)} kg (currently ${Math.round(state.mallorcaWkg * weight)} W at ${weight.toFixed(1)} kg).</div>
         </section>
         <section class="card">
-          <div class="card-head"><span>Intervals.icu Links</span><span>Athlete ${getIntervalsAthleteId()}</span></div>
-          <div class="verdict-cta" style="flex-wrap:wrap;">
-            <a class="ext-link" href="${getIntervalsUrls().calendar}" target="_top">Open Calendar</a>
-            <a class="ext-link" href="${getIntervalsUrls().activities}" target="_top">Activities</a>
-            <a class="ext-link" href="${getIntervalsUrls().workouts}" target="_top">Workouts</a>
-          </div>
-          <div id="coach-push-status" class="metric-sub" style="margin-top:8px;">Ready to push workouts when API key is saved in ⚙.</div>
-        </section>
-        <section class="card">
           <div class="card-head"><span>Ask Coach Ana</span><span>Local Q&amp;A</span></div>
           <div class="metric-sub" style="margin-bottom:8px;">Ask about today's session, VO2 targets, Z2 pacing, TSB/recovery, or fueling.</div>
           <div class="qa-form">
@@ -986,6 +977,9 @@ function render() {
   const tsbSign = state.tsb >= 0 ? `+${state.tsb}` : `${state.tsb}`;
 
   setText('synced-label', `Synced ${state.syncedAt}`);
+  setText('welcome-tsb-pill', `TSB ${tsbSign}`);
+  setText('welcome-ftp-pill', `${ftp} W · ${wPkg} W/kg`);
+  setText('welcome-wt-pill', `${weight.toFixed(1)} kg → ${targetWeight.toFixed(0)} kg`);
   const welcomeOverlay = $('welcome-overlay');
   if (welcomeOverlay) {
     welcomeOverlay.classList.toggle('hidden', Boolean(state.welcomeDismissed));
