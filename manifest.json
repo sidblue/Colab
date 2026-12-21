@@ -3,8 +3,8 @@
   "short_name": "Coach Ana",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#070d16",
-  "theme_color": "#0b1422",
+  "background_color": "#060b18",
+  "theme_color": "#0f1b33",
   "icons": [
     {
       "src": "icon-192.png",

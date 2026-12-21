@@ -132,11 +132,12 @@ const DEFAULT_STATE = {
   fontScale: 1,
   activeTab: 'Overview',
   intervalsApiKey: '',
-  intervalsAthleteId: '0'
+  intervalsAthleteId: '0',
+  coachQaHistory: []
 };
 
-const STORAGE_KEY = 'coach_ana_state_v7_3';
-const LEGACY_KEYS = ['coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v7_4';
+const LEGACY_KEYS = ['coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -341,6 +342,34 @@ function openPlanEditor(idx) {
   modal.classList.remove('hidden');
 }
 
+
+function answerCoachQuestion(question, currentState) {
+  const q = (question || '').toLowerCase();
+  const ftp = Number(currentState.ftp) || 280;
+  const weight = Number(currentState.weightKg) || 86.5;
+  const targetWeight = Number(currentState.targetWeightKg) || 78.0;
+  const tsb = Number(currentState.tsb) || 0;
+  const ctl = Number(currentState.ctl) || 59;
+  const atl = Number(currentState.atl) || 49;
+  const proteinFloor = Math.round(targetWeight * 2.0);
+  const wPkg = (ftp / weight).toFixed(2);
+  const target4m = Math.round((currentState.mallorcaWkg || 5.0) * targetWeight);
+
+  if (q.includes('vo2') || q.includes('4-min') || q.includes('4 min') || q.includes('mallorca') || q.includes('climb')) {
+    return `VO2 target is ${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W (FTP ${ftp} W). For the ${currentState.mallorcaWkg || 5.0} W/kg Mallorca benchmark at ${targetWeight.toFixed(1)} kg, aim for ~${target4m} W on 4-minute climbing efforts while protecting recovery.`;
+  }
+  if (q.includes('z2') || q.includes('zone 2') || q.includes('endurance') || q.includes('aerob')) {
+    return `At ${ftp} W FTP, Z2 sits roughly around ${Math.round(ftp * 0.56)}–${Math.round(ftp * 0.75)} W. Keep easy rides durable, and don't sacrifice your 4-min VO2 or threshold sessions for pure Z2 compliance.`;
+  }
+  if (q.includes('sleep') || q.includes('hrv') || q.includes('recover') || q.includes('fatigue') || q.includes('tsb') || q.includes('tired')) {
+    return `Current form is TSB ${tsb >= 0 ? '+' + tsb : tsb} (CTL ${ctl}, ATL ${atl}) with ${currentState.sleep} sleep and HRV ${currentState.hrv} ms. ${tsb < -10 ? 'Dial back intensity and prioritise rest.' : 'You have room for planned work—watch late-session drift.'}`;
+  }
+  if (q.includes('weight') || q.includes('cut') || q.includes('protein') || q.includes('carb') || q.includes('fuel')) {
+    return `You are at ${weight.toFixed(1)} kg (${wPkg} W/kg) vs ${targetWeight.toFixed(1)} kg target. Keep daily protein around ${proteinFloor} g/day and fuel rides >75m with 60–80 g/hr carbs.`;
+  }
+  return `With FTP ${ftp} W, weight ${weight.toFixed(1)} kg (${wPkg} W/kg), and TSB ${tsb >= 0 ? '+' + tsb : tsb}: keep key VO2/threshold work protected, take easy spins genuinely easy, and hold ~${proteinFloor} g/day protein.`;
+}
+
 let state = loadState();
 
 function $(id) {
@@ -523,6 +552,28 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
           <div id="coach-push-status" class="metric-sub" style="margin-top:8px;">Ready to push workouts when API key is saved in ⚙.</div>
         </section>
         <section class="card">
+          <div class="card-head"><span>Ask Coach Ana</span><span>Local Q&amp;A</span></div>
+          <div class="metric-sub" style="margin-bottom:8px;">Ask about today's session, VO2 targets, Z2 pacing, TSB/recovery, or fueling.</div>
+          <div class="qa-form">
+            <input id="coach-qa-input" type="text" placeholder="e.g. Should I do VO2 repeats tomorrow?" />
+            <button type="button" class="primary" id="coach-qa-send">Ask</button>
+          </div>
+          <div class="qa-chips" style="margin-top:8px;">
+            <button type="button" class="qa-chip" data-qa="VO2 & Mallorca target?">VO2 target</button>
+            <button type="button" class="qa-chip" data-qa="How is my recovery & TSB?">Recovery</button>
+            <button type="button" class="qa-chip" data-qa="Fueling & protein check">Fueling</button>
+          </div>
+          <div id="coach-qa-log" class="qa-log" style="margin-top:10px;">
+            ${(Array.isArray(state.coachQaHistory) ? state.coachQaHistory : []).slice(-6).reverse().map(entry => `
+              <div class="qa-entry">
+                <div class="qa-q"><strong>You:</strong> ${escapeHtml(entry.q)}</div>
+                <div class="qa-a"><strong>Ana:</strong> ${escapeHtml(entry.a)}</div>
+              </div>
+            `).join('')}
+          </div>
+          ${(Array.isArray(state.coachQaHistory) && state.coachQaHistory.length) ? `<button type="button" class="link-btn" id="coach-qa-clear" style="margin-top:8px;">Clear history</button>` : ''}
+        </section>
+        <section class="card">
           <div class="card-head"><span>Science Notes · Evidence Guardrails</span><span>${note.shortTag}</span></div>
           <div class="ride-title" style="margin-bottom:4px;">${note.title}</div>
           <div class="metric-sub" style="margin-bottom:8px;">${note.citation} (narrative review)</div>
@@ -531,6 +582,32 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
           </ul>
         </section>
       `;
+      const submitQa = (presetText) => {
+        const input = $('coach-qa-input');
+        const question = (presetText !== undefined ? presetText : (input ? input.value : '')).trim();
+        if (!question) return;
+        const answer = answerCoachQuestion(question, state);
+        if (!Array.isArray(state.coachQaHistory)) state.coachQaHistory = [];
+        state.coachQaHistory.push({ q: question, a: answer, at: new Date().toISOString() });
+        saveState(state);
+        if (input) input.value = '';
+        render();
+      };
+      $('coach-qa-send')?.addEventListener('click', () => submitQa());
+      $('coach-qa-input')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitQa();
+        }
+      });
+      coachEl.querySelectorAll('.qa-chip').forEach(btn => {
+        btn.addEventListener('click', () => submitQa(btn.dataset.qa || ''));
+      });
+      $('coach-qa-clear')?.addEventListener('click', () => {
+        state.coachQaHistory = [];
+        saveState(state);
+        render();
+      });
     }
   } else if (state.activeTab === 'Debrief') {
     if (debriefEl) {

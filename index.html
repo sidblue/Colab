@@ -154,6 +154,17 @@
       width: 100%; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border);
       background: var(--surface-2); color: var(--text); font: inherit; min-height: 64px; resize: vertical;
     }
+    .qa-form { display: flex; gap: 8px; }
+    .qa-form input {
+      flex: 1; min-width: 0; padding: 9px 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit;
+    }
+    .qa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .qa-chip { font-size: 0.76rem; padding: 5px 9px; border-radius: 999px; background: var(--surface-2); }
+    .qa-log { display: flex; flex-direction: column; gap: 8px; }
+    .qa-entry { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; font-size: 0.82rem; line-height: 1.4; }
+    .qa-q { color: var(--text); margin-bottom: 4px; }
+    .qa-a { color: #bae6fd; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -363,6 +374,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=7.3"></script>
+  <script src="app.js?v=7.4"></script>
 </body>
 </html>
