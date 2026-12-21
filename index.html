@@ -310,6 +310,12 @@
     .route-tag.climb { background: rgba(249,115,22,0.22); color: #fed7aa; }
     .route-tag.easy { background: rgba(34,197,94,0.20); color: #bbf7d0; }
     .route-meta { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .route-pb {
+      margin-top: 6px; padding: 6px 9px; border-radius: 8px;
+      background: rgba(245,158,11,0.12); border-left: 3px solid #f59e0b;
+      color: #fde68a; font-size: 0.78rem; font-weight: 600;
+    }
+
     .route-desc { font-size: 0.82rem; color: #cbd5e1; margin-top: 6px; line-height: 1.4; }
     .route-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
     .gpx-btn {
@@ -368,7 +374,7 @@
       <button class="tab" data-tab="Coach" type="button">Coach</button>
       <button class="tab" data-tab="Debrief" type="button">Debrief</button>
       <button class="tab" data-tab="7-Day Plan" type="button">7-Day Plan</button>
-      <button class="tab" data-tab="Routes" type="button">Mallorca Routes</button>
+      <button class="tab" data-tab="Routes" type="button">Routes</button>
     </nav>
 
     <main id="overview-view">
@@ -428,7 +434,7 @@
 
       <section class="card">
         <div class="card-head">
-          <span>Mallorca Climbing Target</span>
+          <span>Climbing Target</span>
           <span id="mallorca-goal">5.0 W/kg 4-Min Goal</span>
         </div>
         <div class="grid-3">
@@ -571,6 +577,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=9.9"></script>
+  <script src="app.js?v=9.11"></script>
 </body>
 </html>

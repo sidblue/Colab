@@ -25,7 +25,7 @@ const DEFAULT_STATE = {
   sleep: '9h 37m',
   hrv: 45,
   fourMinPeak: null,
-  mallorcaWkg: 5.0,
+  climbTargetWkg: 5.0,
   trends: {
     ctlSeries: [46, 48, 50, 52, 54, 56, 58, 59],
     atlSeries: [41, 52, 58, 47, 55, 61, 53, 49],
@@ -139,8 +139,8 @@ const DEFAULT_STATE = {
   welcomeDismissed: false
 };
 
-const STORAGE_KEY = 'coach_ana_state_v9_9';
-const LEGACY_KEYS = ['coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
+const STORAGE_KEY = 'coach_ana_state_v9_11';
+const LEGACY_KEYS = ['coach_ana_state_v9_10', 'coach_ana_state_v9_9', 'coach_ana_state_v9_8', 'coach_ana_state_v9_7', 'coach_ana_state_v9_6', 'coach_ana_state_v9_5', 'coach_ana_state_v9_4', 'coach_ana_state_v9_3', 'coach_ana_state_v9_2', 'coach_ana_state_v9_1', 'coach_ana_state_v9_0', 'coach_ana_state_v8_9', 'coach_ana_state_v8_8', 'coach_ana_state_v8_7', 'coach_ana_state_v8_6', 'coach_ana_state_v8_5', 'coach_ana_state_v8_4', 'coach_ana_state_v8_3', 'coach_ana_state_v8_2', 'coach_ana_state_v8_1', 'coach_ana_state_v8_0', 'coach_ana_state_v7_9', 'coach_ana_state_v7_8', 'coach_ana_state_v7_7', 'coach_ana_state_v7_6', 'coach_ana_state_v7_5', 'coach_ana_state_v7_4', 'coach_ana_state_v7_3', 'coach_ana_state_v7_2', 'coach_ana_state_v7_1', 'coach_ana_state_v7', 'coach_ana_state_v6', 'coach_ana_state_v5', 'coach_ana_state_v4'];
 
 function cloneDefault() {
   return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -397,10 +397,10 @@ function answerCoachQuestion(question, currentState) {
   const atl = Number(currentState.atl) || 49;
   const proteinFloor = Math.round(targetWeight * 2.0);
   const wPkg = (ftp / weight).toFixed(2);
-  const target4m = Math.round((currentState.mallorcaWkg || 5.0) * targetWeight);
+  const target4m = Math.round((currentState.climbTargetWkg || 5.0) * targetWeight);
 
   if (q.includes('vo2') || q.includes('4-min') || q.includes('4 min') || q.includes('mallorca') || q.includes('climb')) {
-    return `VO2 target is ${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W (FTP ${ftp} W). For the ${currentState.mallorcaWkg || 5.0} W/kg Mallorca benchmark at ${targetWeight.toFixed(1)} kg, aim for ~${target4m} W on 4-minute climbing efforts while protecting recovery.`;
+    return `VO2 target is ${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W (FTP ${ftp} W). For the ${currentState.climbTargetWkg || 5.0} W/kg 4-min climbing benchmark at ${targetWeight.toFixed(1)} kg, aim for ~${target4m} W on 4-minute climbing efforts while protecting recovery.`;
   }
   if (q.includes('z2') || q.includes('zone 2') || q.includes('endurance') || q.includes('aerob')) {
     return `At ${ftp} W FTP, Z2 sits roughly around ${Math.round(ftp * 0.56)}–${Math.round(ftp * 0.75)} W. Keep easy rides durable, and don't sacrifice your 4-min VO2 or threshold sessions for pure Z2 compliance.`;
@@ -569,7 +569,7 @@ function renderTrends(weight, targetWeight, ftp) {
   const kgToGo = Math.max(0, weight - targetWeight).toFixed(1);
   const wtDelta = (wtArr[wtArr.length - 1] - wtArr[0]).toFixed(1);
   const ftpDelta = ftpArr[ftpArr.length - 1] - ftpArr[0];
-  const mallorca4mTarget = Math.round((state.mallorcaWkg || 5.0) * targetWeight);
+  const mallorca4mTarget = Math.round((state.climbTargetWkg || 5.0) * targetWeight);
   const est4mFromFtp = Math.round(ftp * 1.16);
   const gapToMallorca = mallorca4mTarget - est4mFromFtp;
 
@@ -728,88 +728,85 @@ function renderTrends(weight, targetWeight, ftp) {
 }
 
 
-const MALLORCA_ROUTES = [
+const LOCAL_ROUTES = [
   {
-    id: 'alcudia-pollenca-bay',
-    name: 'Port d\'Alcúdia to Pollença Bay Loop',
+    id: 'brockley-combe-tall-pine-pb',
+    name: 'Brockley Combe to Tall Pine Sign Climb',
+    type: 'Climb',
+    distanceKm: 28.4,
+    elevM: 490,
+    pb: 'Personal Best · Brockley Combe → Tall Pine Sign (log exact PB time in notes)',
+    summary: 'Signature Bristol climb with steep ramps and a sustained push up to the Tall Pine sign.',
+    points: [
+      [51.4545, -2.5879, 25],
+      [51.3840, -2.7390, 48],
+      [51.3785, -2.7520, 138],
+      [51.3742, -2.7655, 178],
+      [51.4545, -2.5879, 25]
+    ]
+  },
+  {
+    id: 'avon-cycle-path-flush',
+    name: 'Bristol to Bath Railway Path Spin',
     type: 'Easy',
-    distanceKm: 34.2,
-    elevM: 210,
-    summary: 'Flat coastal spin and recovery flush along the bay with minimal gradients.',
+    distanceKm: 42.0,
+    elevM: 190,
+    pb: null,
+    summary: 'Flat, low-stress Z1/Z2 recovery flush along the traffic-free path.',
     points: [
-      [39.8395, 3.1214, 4],
-      [39.8540, 3.1120, 8],
-      [39.8780, 3.0950, 12],
-      [39.9035, 3.0815, 6],
-      [39.8820, 3.0650, 26],
-      [39.8510, 3.0890, 14],
-      [39.8395, 3.1214, 4]
+      [51.4545, -2.5879, 25],
+      [51.4430, -2.5420, 28],
+      [51.4180, -2.4650, 32],
+      [51.3811, -2.3590, 24],
+      [51.4545, -2.5879, 25]
     ]
   },
   {
-    id: 'alcudia-sa-pobla-spin',
-    name: 'Alcúdia · Sa Pobla · Muro Flat Spin',
+    id: 'severn-beach-loop',
+    name: 'Patchway · Severn Beach · Aust Loop',
     type: 'Easy',
-    distanceKm: 52.8,
-    elevM: 320,
-    summary: 'Aerobic Z1/Z2 agricultural loop with steady cadence and gentle rollers.',
+    distanceKm: 48.5,
+    elevM: 260,
+    pb: null,
+    summary: 'Steady aerobic endurance loop with exposed estuary wind and gentle rollers.',
     points: [
-      [39.8395, 3.1214, 4],
-      [39.8120, 3.0840, 18],
-      [39.7700, 3.0240, 32],
-      [39.7350, 3.0580, 48],
-      [39.7820, 3.1280, 22],
-      [39.8395, 3.1214, 4]
+      [51.5310, -2.5670, 58],
+      [51.5450, -2.6340, 12],
+      [51.5980, -2.6260, 15],
+      [51.5520, -2.5850, 42],
+      [51.5310, -2.5670, 58]
     ]
   },
   {
-    id: 'alcudia-ermita-victoria',
-    name: 'Alcúdia to Ermita de la Victòria',
+    id: 'cheddar-gorge-climb',
+    name: 'South Bristol to Cheddar Gorge Loop',
     type: 'Climb',
-    distanceKm: 26.5,
-    elevM: 640,
-    summary: 'Short, punchy peninsula climb ideal for seated threshold or VO2 openers.',
+    distanceKm: 74.2,
+    elevM: 1120,
+    pb: null,
+    summary: 'Sustained climbing day under 80 km with threshold and tempo pacing.',
     points: [
-      [39.8395, 3.1214, 4],
-      [39.8565, 3.1420, 55],
-      [39.8710, 3.1540, 185],
-      [39.8765, 3.1635, 345],
-      [39.8565, 3.1420, 55],
-      [39.8395, 3.1214, 4]
+      [51.4545, -2.5879, 25],
+      [51.3750, -2.6950, 75],
+      [51.2805, -2.7685, 225],
+      [51.3350, -2.6600, 110],
+      [51.4545, -2.5879, 25]
     ]
   },
   {
-    id: 'alcudia-lluc-climb',
-    name: 'Alcúdia · Pollença · Coll de Femenia / Lluc',
+    id: 'leigh-woods-repeats',
+    name: 'Clifton · Leigh Woods · Ashton Court Repeats',
     type: 'Climb',
-    distanceKm: 74.6,
-    elevM: 1420,
-    summary: 'Classic Tramuntana climbing day under 80 km with sustained tempo/VO2 gradients.',
+    distanceKm: 31.4,
+    elevM: 580,
+    pb: null,
+    summary: 'Punchy short-climb day suited for 4-minute VO2 efforts and openers.',
     points: [
-      [39.8395, 3.1214, 4],
-      [39.8820, 3.0180, 62],
-      [39.8650, 2.9520, 290],
-      [39.8420, 2.9050, 515],
-      [39.8250, 2.8850, 525],
-      [39.8650, 2.9520, 290],
-      [39.8395, 3.1214, 4]
-    ]
-  },
-  {
-    id: 'alcudia-cap-formentor',
-    name: 'Alcúdia to Cap de Formentor Out-and-Back',
-    type: 'Climb',
-    distanceKm: 66.4,
-    elevM: 1280,
-    summary: 'Rolling coastal ridge climb with sharp ramps, views, and exposed wind.',
-    points: [
-      [39.8395, 3.1214, 4],
-      [39.9035, 3.0815, 10],
-      [39.9260, 3.1180, 165],
-      [39.9480, 3.1640, 275],
-      [39.9610, 3.2080, 220],
-      [39.9035, 3.0815, 10],
-      [39.8395, 3.1214, 4]
+      [51.4545, -2.5879, 25],
+      [51.4550, -2.6280, 88],
+      [51.4410, -2.6480, 105],
+      [51.4480, -2.6150, 45],
+      [51.4545, -2.5879, 25]
     ]
   }
 ];
@@ -820,11 +817,12 @@ function buildDetailedGpx(route) {
     const t = new Date(Date.now() + idx * 180000).toISOString();
     return `        <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"><ele>${ele}</ele><time>${t}</time></trkpt>`;
   }).join('\n');
+  const pbLine = route.pb ? ` · ${route.pb}` : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Coach Ana PWA v9.9" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Coach Ana PWA v9.11" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escapeHtml(route.name)}</name>
-    <desc>Start: Port d'Alcúdia · Distance: ${route.distanceKm} km · Elevation: ${route.elevM} m · Type: ${route.type}</desc>
+    <desc>Distance: ${route.distanceKm} km · Elevation: ${route.elevM} m · Type: ${route.type}${escapeHtml(pbLine)}</desc>
     <time>${nowIso}</time>
   </metadata>
   <trk>
@@ -855,9 +853,9 @@ function renderRoutesView() {
   if (!routesEl) return;
   routesEl.innerHTML = `
     <section class="card">
-      <div class="card-head"><span>Mallorca Routes · Alcúdia</span><span>5 Routes &lt; 80 km</span></div>
-      <div class="metric-sub" style="margin-bottom:10px;">Mix of flat/easy recovery loops and climbing days starting from Alcúdia, with detailed GPX track export.</div>
-      ${MALLORCA_ROUTES.map((r, idx) => {
+      <div class="card-head"><span>Bristol Routes &amp; Climbs</span><span>5 Routes &lt; 80 km</span></div>
+      <div class="metric-sub" style="margin-bottom:10px;">Mix of easy recovery spins and local climbs under 80 km, including your Brockley Combe → Tall Pine sign PB, with detailed GPX export.</div>
+      ${LOCAL_ROUTES.map((r, idx) => {
         const tagCls = r.type === 'Climb' ? 'climb' : 'easy';
         return `
           <div class="route-card">
@@ -866,6 +864,7 @@ function renderRoutesView() {
               <span class="route-tag ${tagCls}">${escapeHtml(r.type)}</span>
             </div>
             <div class="route-meta">${r.distanceKm.toFixed(1)} km · ${r.elevM} m elev · ${r.points.length} track waypoints</div>
+            ${r.pb ? `<div class="route-pb">★ ${escapeHtml(r.pb)}</div>` : ''}
             <div class="route-desc">${escapeHtml(r.summary)}</div>
             <div class="route-actions">
               <button type="button" class="gpx-btn" data-gpx-idx="${idx}">Export Detailed GPX</button>
@@ -879,7 +878,7 @@ function renderRoutesView() {
   routesEl.querySelectorAll('.gpx-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const idx = parseInt(btn.dataset.gpxIdx, 10);
-      const route = MALLORCA_ROUTES[idx];
+      const route = LOCAL_ROUTES[idx];
       if (!route) return;
       downloadRouteGpx(route);
       const st = $('routes-gpx-status');
@@ -928,8 +927,8 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
           <div class="ride-meta">${escapeHtml(rxNote)}</div>
         </section>
         <section class="card">
-          <div class="card-head"><span>Mallorca Gate</span><span>${state.mallorcaWkg.toFixed(1)} W/kg</span></div>
-          <div class="ride-meta">4-min power target is ${Math.round(state.mallorcaWkg * targetWeight)} W at ${targetWeight.toFixed(1)} kg (currently ${Math.round(state.mallorcaWkg * weight)} W at ${weight.toFixed(1)} kg).</div>
+          <div class="card-head"><span>4-Min Climbing Gate</span><span>${state.climbTargetWkg.toFixed(1)} W/kg</span></div>
+          <div class="ride-meta">4-min power target is ${Math.round(state.climbTargetWkg * targetWeight)} W at ${targetWeight.toFixed(1)} kg (currently ${Math.round(state.climbTargetWkg * weight)} W at ${weight.toFixed(1)} kg).</div>
         </section>
         <section class="card">
           <div class="card-head"><span>Ask Coach Ana</span><span>Local Q&amp;A</span></div>
@@ -939,7 +938,7 @@ function renderSecondaryTabs(weight, targetWeight, ftp) {
             <button type="button" class="primary" id="coach-qa-send">Ask</button>
           </div>
           <div class="qa-chips" style="margin-top:8px;">
-            <button type="button" class="qa-chip" data-qa="VO2 & Mallorca target?">VO2 target</button>
+            <button type="button" class="qa-chip" data-qa="VO2 & climbing target?">VO2 target</button>
             <button type="button" class="qa-chip" data-qa="How is my recovery & TSB?">Recovery</button>
             <button type="button" class="qa-chip" data-qa="Fueling & protein check">Fueling</button>
           </div>
@@ -1151,8 +1150,8 @@ function render() {
   const ftp = Number(state.ftp) || 280;
   const wPkg = (ftp / weight).toFixed(2);
   const kgToGo = Math.max(0, weight - targetWeight).toFixed(1);
-  const w4mNow = Math.round(state.mallorcaWkg * weight);
-  const w4mTarget = Math.round(state.mallorcaWkg * targetWeight);
+  const w4mNow = Math.round(state.climbTargetWkg * weight);
+  const w4mTarget = Math.round(state.climbTargetWkg * targetWeight);
   const vo2Low = Math.round(ftp * 1.12);
   const vo2High = Math.round(ftp * 1.20);
   const proteinFloor = Math.round(targetWeight * 2.0);
@@ -1183,7 +1182,7 @@ function render() {
   const ovStars = $('overview-stars');
   if (ovStars) ovStars.innerHTML = renderStarsHtml(state.latestRide.rating, false);
 
-  setText('mallorca-goal', `${state.mallorcaWkg.toFixed(1)} W/kg 4-Min Goal`);
+  setText('mallorca-goal', `${state.climbTargetWkg.toFixed(1)} W/kg 4-Min Goal`);
   setText('m-now', `${w4mNow} W`);
   setText('m-now-lbl', `4m @ ${weight.toFixed(1)}kg`);
   setText('m-target', `${w4mTarget} W`);
