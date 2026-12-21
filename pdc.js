@@ -8,7 +8,7 @@ try {
   if (savedClimbs) userClimbs = JSON.parse(savedClimbs) || {};
 } catch (_) {}
 
-const CLIMB_PRESETS = window.__COACH_ANA_CLIMB_PRESETS || (window.__COACH_ANA_CLIMB_PRESETS = {
+const CLIMB_PRESETS = {
   sacalobra: {
     label: "Sa Calobra (Mallorca)",
     title: "Sa Calobra (Coll dels Reis)",
@@ -139,7 +139,7 @@ const CLIMB_PRESETS = window.__COACH_ANA_CLIMB_PRESETS || (window.__COACH_ANA_CL
     goalSec: 1800,
     goalLabel: "Sub-30:00 Target"
   }
-}));
+};
 
 function safeEscapeHtml(str) {
   if (typeof escapeHtml === "function") return escapeHtml(str);
@@ -322,7 +322,7 @@ function parsePowerCurves(raw) {
   return targets.map(t => ({ ...t, w42: c42[t.sec] || null, wAll: cAll[t.sec] || null }));
 }
 
-async function fetchPdcPowerCurves(athleteId, headers) {
+async function fetchPowerCurves(athleteId, headers) {
   const urls = [
     `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/power-curves.json?curves=r.42d,r.all&type=Ride`,
     `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}/power-curves.json?curves=42d,0&type=Ride`,

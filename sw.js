@@ -1,19 +1,19 @@
-const CACHE_NAME = "coach-ana-v421";
-const STATIC_ASSETS = [
+const CACHE_NAME = "coach-ana-v414";
+const ASSETS = [
   "./",
   "./index.html",
   "./app.js",
-  "./pdc.js",
-  "./protocols.json",
+  "./app.js?v=414",
   "./manifest.json",
   "./icon.jpg",
   "./colab-logo.png",
-  "./ana-avatar.gif"
+  "./ana-avatar.gif",
+  "./ana-avatar.gif?v=2"
 ];
 
 self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
@@ -28,22 +28,37 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("fetch", event => {
-  const req = event.request;
-  if (req.method !== "GET") return;
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
-  const url = new URL(req.url);
-  if (url.pathname.endsWith("/protocols.json") || url.pathname.endsWith("protocols.json")) {
+  const isStaticMedia = /\.(png|jpg|jpeg|gif|webp|svg|woff2?)$/i.test(url.pathname);
+
+  if (isStaticMedia) {
     event.respondWith(
-      fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
-        return res;
-      }).catch(() => caches.match(req))
+      caches.match(event.request).then(cached => {
+        if (cached) return cached;
+        return fetch(event.request).then(res => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
+          }
+          return res;
+        });
+      })
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(cached => cached || fetch(req))
+    fetch(event.request)
+      .then(res => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });

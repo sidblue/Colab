@@ -1,9 +1,5 @@
-// --- Shared PDC / Goal state globals (used by pdc.js) ---
-if (typeof window.cachedPdc === 'undefined') window.cachedPdc = null;
-if (typeof window.pdcStatusMsg === 'undefined') window.pdcStatusMsg = '';
-if (typeof window.cachedFutureEvents === 'undefined') window.cachedFutureEvents = [];
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=421").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=411").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -1676,7 +1672,7 @@ ${trkptsXml}
     // ============================================================
     // GEMINI AI COACH (UNIFIED BRIEF, CHAT & RIDE REVIEW)
     // ============================================================
-    const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 
     async function callGemini(promptText) {
       const { geminiKey } = getCreds();
@@ -1692,8 +1688,6 @@ ${trkptsXml}
         });
 
         if (res.ok) {
-          const badge = document.getElementById("aiModelBadge");
-          if (badge) badge.textContent = `AI: ${model}`;
           const data = await res.json();
           return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini.";
         }
@@ -3107,7 +3101,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
     // ============================================================
     // TEXT-TO-SPEECH (NATURAL GEMINI NEURAL VOICE + SMART FALLBACK)
     // ============================================================
-    const GEMINI_TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-2.5-flash"];
+    const GEMINI_TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
     const FEMALE_TTS_VOICES = [
       { id: "Leda", label: "Leda (Warm & Natural)" },
       { id: "Kore", label: "Kore (Clear & Engaging)" },
