@@ -3,13 +3,21 @@ if (typeof window.cachedPdc === 'undefined') window.cachedPdc = null;
 if (typeof window.pdcStatusMsg === 'undefined') window.pdcStatusMsg = '';
 if (typeof window.cachedFutureEvents === 'undefined') window.cachedFutureEvents = [];
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=420").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=421").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
     // CONFIG & STATE
     // ============================================================
     const DEFAULT_FTP = null;
+    const FALLBACK_FTP_CALC = 250;
+    function getSafeCalcFtp(ftp) {
+      const n = Number(ftp);
+      if (Number.isFinite(n) && n >= 100) return n;
+      const stored = Number(localStorage.getItem("icu_ftp") || localStorage.getItem("icu_eftp") || 0);
+      if (Number.isFinite(stored) && stored >= 100) return stored;
+      return FALLBACK_FTP_CALC;
+    }
     let TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
     let TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
     const MAX_PAGE_IDX = 4;
@@ -773,7 +781,7 @@ if ("serviceWorker" in navigator) {
       const wt = getLatestWeight();
       const wkg = (ftp && wt > 0) ? (ftp / wt).toFixed(2) : "--";
       const est42d = get42dEstimatedFtp();
-      const p4m = get42dPowerProfile(wt)?.best4mW || null;
+      const p4m = get42dPowerProfile(wt)?.peaks?.["4m"]?.watts || get42dPowerProfile(wt)?.best4mW || null;
       const wkg4m = p4m && wt > 0 ? (p4m / wt).toFixed(2) : "--";
       const latest = cachedWellness[cachedWellness.length - 1] || {};
       const ctl = Math.round(latest.ctl || 0);
@@ -1010,7 +1018,7 @@ if ("serviceWorker" in navigator) {
     // YOUR ZONES & NUTRITION CARDS
     // ============================================================
     function getPowerZoneDefs(ftp) {
-      const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      const safeFtp = getSafeCalcFtp(ftp);
       const z1Max = Math.round(safeFtp * 0.55);
       const z2Min = z1Max + 1;
       const z2Max = Math.round(safeFtp * 0.75);
@@ -1925,7 +1933,7 @@ Today Scheduled: ${eventSummary}
 ${guardInstruction}
 ${rideDebriefInstruction}
 
-Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's call, give a proper debrief of today's ride if one was done today, and give one 78 kg fueling/climbing cue.`;
+Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's call, give a proper debrief of today's ride if one was done today, and give one ${TARGET_WEIGHT} kg fueling/climbing cue.`;
         const reply = await callGemini(prompt);
         out.textContent = reply;
         localStorage.setItem("icu_cached_brief", reply);
@@ -3902,7 +3910,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       const out = document.getElementById("climbOutput");
       if (!out) return;
       const g = lastParsedGpx;
-      out.textContent = `Ana is analysing ${g.name} against your current fitness & 78 kg cut...`;
+      out.textContent = `Ana is analysing ${g.name} against your current fitness & ${TARGET_WEIGHT} kg cut...`;
 
       try {
         const climbDetails = g.climbs.length
@@ -3919,7 +3927,7 @@ Analyse this planned GPX route ("${g.name}"):
 Give 3 concise, high-impact coaching bullets (under 85 words total):
 1. Target pacing watts/Wkg on the key climb(s) vs flats to avoid early glycogen burn.
 2. Specific training benefit this route delivers toward my Mallorca 5.0 W/kg 4-min climbing goal.
-3. Exact carb/hydration fueling target for this ride while protecting my 78 kg weight cut.`;
+3. Exact carb/hydration fueling target for this ride while protecting my ${TARGET_WEIGHT} kg weight cut.`;
         const reply = await callGemini(prompt);
         out.textContent = reply;
         if (typeof speakAnaPhrase === "function") {
@@ -4434,7 +4442,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
     // 7-DAY TRAINING CALENDAR & INTERVALS.ICU WORKOUT PLANNER
     // ============================================================
     function formatKarooSafeSteps(steps, ftp) {
-      const f = Number(ftp) || DEFAULT_FTP;
+      const f = getSafeCalcFtp(ftp);
       const pctToW = p => Math.round((p / 100) * f);
       return steps.map(s => {
         if (s.header) return `\n${s.header}`;
@@ -4449,7 +4457,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
     }
 
     function sanitizeIcuWorkoutForKaroo(rawDesc, ftp) {
-      const f = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      const f = getSafeCalcFtp(ftp);
       const pctToW = p => Math.round((p / 100) * f);
       const lines = String(rawDesc || "").split(/\r?\n/);
       const out = [];
@@ -4752,7 +4760,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         };
       }
 
-      // Wednesday = Z2 Aerobic Endurance (fat-oxidation / 78 kg cut support)
+      // Wednesday = Z2 Aerobic Endurance (fat-oxidation / ${TARGET_WEIGHT} kg cut support)
       if (dow === 3) {
         const dur = isRecWeek ? 45 : 65;
         return {
@@ -4762,7 +4770,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           type: "Ride",
           durationMins: dur,
           tss: Math.round(dur * 0.72),
-          rationale: `Steady Zone 2 (${Math.round(ftp * 0.62)}–${Math.round(ftp * 0.74)}W) builds mitochondrial density and supports the 78 kg cut without excess cortisol.`,
+          rationale: `Steady Zone 2 (${Math.round(ftp * 0.62)}–${Math.round(ftp * 0.74)}W) builds mitochondrial density and supports the ${TARGET_WEIGHT} kg cut without excess cortisol.`,
           description: formatKarooSafeSteps([
             { header: "Warmup" },
             { dur: "10m", ramp: true, fromPct: 50, toPct: 65 },
@@ -5540,7 +5548,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
     }
 
     function parseIcuWorkoutText(rawText, ftp) {
-      const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+      const safeFtp = getSafeCalcFtp(ftp);
       const lines = String(rawText || "").split(/\r?\n/);
       const sections = [];
       let curSection = { title: "Session Structure", repeats: 1, steps: [] };
