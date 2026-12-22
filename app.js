@@ -5,7 +5,7 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     // CONFIG & STATE
     // ============================================================
-    const DEFAULT_FTP = 280;
+    const DEFAULT_FTP = 255;
     let TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
     let TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
     const MAX_PAGE_IDX = 4;
@@ -2045,10 +2045,11 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
 Task: Build a 7-day Mallorca climbing block starting ${startStr} through ${isoDate(6)}.
 Rules:
 1. Respect [COMPLETED] rides and [SCHEDULED IN ICU] events unless readiness flags or TSB require a swap.
-2. Schedule constraints: Keep Mon–Fri sessions <= 75–90m (full-time work window); place longer endurance/climbing rides on Sat/Sun.
-3. Mallorca specificity: Include at most 2 quality climbing days/week (progressing toward 4-min VO2 repeats or sustained threshold/CP work as TSB allows), keep easy days truly Z1/Z2 (no grey-zone drift), and honor any rest override.
-4. Citations & honesty: Include "protocolRef" (e.g. "DIST-01", "REC-01") on every day object, and note any missing telemetry in "rationale" instead of guessing.
-5. Output: First 3–4 concise bullets on the block's TSB forecast and climbing focus, then <PLAN_JSON>[ ... ]</PLAN_JSON> with all 7 days.
+2. Winter Commute Baseline (Mon–Fri): 30m AM + 30m PM easy commute (Z1–Z2, ~35–50 TSS/day, ~175–250 TSS/week already spoken for). Do NOT add junk miles.
+3. Quality Extension Pattern: Keep Mon, Wed, Fri strictly easy Z1–Z2 commutes. Use a 15–20m extension on the PM commute (45–50m total evening leg) for Tue (Key Session #1: 4×4m VO2max/climbing @ ${ftp}W eFTP) and Thu (Key Session #2: 2×12m or 3×8m Sweet Spot/Threshold). Auto-downgrade Thursday to 30m easy if TSB < -12.
+4. Weekend Structure: Saturday is Rest (or optional 30m easy) to protect freshness; Sunday is the locked Group Ride anchor with mates.
+5. Citations & honesty: Include "protocolRef" (e.g. "DIST-01", "REC-01") on every day object, and note any missing telemetry in "rationale" instead of guessing.
+6. Output: First 3–4 concise bullets on the block's TSB forecast and climbing focus, then <PLAN_JSON>[ ... ]</PLAN_JSON> with all 7 days.
 Schema per day:
 {"date":"YYYY-MM-DD","title":"Workout Title","protocolRef":"DIST-01","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"...","description":"Warmup\n- 15m 60% ${Math.round(ftp * 0.60)}w\n\nMain Set 4x\n- 4m 110% ${Math.round(ftp * 1.10)}w\n- 3m 50% ${Math.round(ftp * 0.50)}w\n\nCooldown\n- 10m 55% ${Math.round(ftp * 0.55)}w"}
 6. KAROO RULE: Never use inline repeats like "2x20m ... (5m ...)" or parenthesized watts. Put "Main Set Nx" on its own line, keep step durations summing to durationMins, and use isRest:true / durationMins:0 / targetTSS:0 / description:"" for rest days.`;
@@ -4595,12 +4596,13 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
     }
 
     function buildDefaultRecommendedWorkoutForDay(dayOffset, dateStr, readiness) {
-      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
+      const ftp = Number(getEffectiveFtp()) || 255;
       const d = new Date(`${dateStr}T12:00:00`);
       const dow = d.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
       const phaseInfo = get12WeekPhaseForDate(dateStr);
       const wk = phaseInfo.weekNum;
       const isRecWeek = phaseInfo.isRecoveryWeek;
+      const tsb = readiness?.tsb != null ? Number(readiness.tsb) : null;
 
       const completedOnDate = (cachedRides || []).filter(r => String(r.start_date_local || "").startsWith(dateStr));
       if (completedOnDate.length > 0) {
@@ -4636,43 +4638,48 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         return {
           source: `Wk ${wk}/12 · Readiness Guardrail`,
           isRest: false,
-          name: "Active Recovery Spin (Z1)",
+          name: "Easy Commute Only (Z1–Z2)",
           type: "Ride",
-          durationMins: 40,
+          durationMins: 30,
           tss: 22,
-          rationale: `Recovery flags elevated (${readiness.reasons.join(", ") || "fatigue"}). Keep power easy under ${Math.round(ftp * 0.55)}W.`,
+          rationale: `Recovery flags elevated (${readiness.reasons.join(", ") || "fatigue"}). Keep power easy under ${Math.round(ftp * 0.60)}W.`,
           description: formatKarooSafeSteps([
-            { header: "Easy Spin" },
-            { dur: "40m", pct: 52 }
+            { header: "Easy Commute" },
+            { dur: "30m", pct: 55 }
           ], ftp)
         };
       }
 
-      // Monday = Rest Day across all 12 weeks
+      // Monday = 30 + 30 min Easy Commute (Z1-Z2) — recovery flush after Sunday's group ride
       if (dow === 1) {
         return {
-          source: `Wk ${wk}/12 · ${phaseInfo.phase}`,
-          isRest: true,
-          name: "Full Rest & Mobility Day",
+          source: `Wk ${wk}/12 · Commute Baseline`,
+          isRest: false,
+          name: "Easy Commute (30m + 30m Z1–Z2)",
           type: "Ride",
-          durationMins: 0,
-          tss: 0,
-          rationale: `Scheduled Monday off-bike recovery during ${phaseInfo.phase} so Tuesday's key session hits full quality.`,
-          description: ""
+          durationMins: 60,
+          tss: 40,
+          rationale: "Recovery flush after Sunday's group ride. Strict Z1–Z2 both ways (~20 TSS each leg).",
+          description: formatKarooSafeSteps([
+            { header: "AM Commute" },
+            { dur: "30m", pct: 58 },
+            { header: "PM Commute" },
+            { dur: "30m", pct: 58 }
+          ], ftp)
         };
       }
 
-      // Tuesday = Primary Key Session (evolves across Base -> Build 1 -> Build 2 4m VO2 -> Taper)
+      // Tuesday = 30m AM Easy + 45-50m PM Extended Key Session #1 (4x4m VO2max / Climbing)
       if (dow === 2) {
-        if (wk === 4 || wk === 8) {
+        if (isRecWeek) {
           return {
-            source: `Wk ${wk}/12 · Deload Openers`,
+            source: `Wk ${wk}/12 · Deload PM Extension`,
             isRest: false,
-            name: `Wk ${wk} Deload: Aerobic + Openers`,
+            name: `Wk ${wk} Deload: Commute + Openers`,
             type: "Ride",
-            durationMins: 50,
-            tss: 36,
-            rationale: `${phaseInfo.phase}: short cadence & neuromuscular primers without adding fatigue.`,
+            durationMins: 75,
+            tss: 55,
+            rationale: `${phaseInfo.phase}: 30m AM easy + 45m PM commute with short openers (no extra fatigue).`,
             description: formatKarooSafeSteps([
               { header: "Warmup" },
               { dur: "15m", ramp: true, fromPct: 50, toPct: 68 },
@@ -4680,237 +4687,138 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
               { dur: "30s", pct: 112 },
               { dur: "3m", pct: 55 },
               { header: "Steady Aerobic" },
-              { dur: "15m", pct: 66 },
+              { dur: "12m", pct: 64 },
               { header: "Cooldown" },
-              { dur: "9m", pct: 50 }
-            ], ftp)
-          };
-        }
-        if (wk <= 3) {
-          const reps = wk === 1 ? 2 : 3;
-          const repMins = wk === 3 ? 12 : 10;
-          return {
-            source: `Wk ${wk}/12 · Base 1 Climb`,
-            isRest: false,
-            name: `Wk ${wk} Base: ${reps}×${repMins}m Sweet Spot Climb`,
-            type: "Ride",
-            durationMins: 60 + (wk * 3),
-            tss: 54 + (wk * 4),
-            rationale: `Base 1 progression: build sustained muscular endurance at 88–92% FTP (${Math.round(ftp * 0.90)}W) with smooth 85+ rpm cadence.`,
-            description: formatKarooSafeSteps([
-              { header: "Warmup" },
-              { dur: "14m", ramp: true, fromPct: 50, toPct: 72 },
-              { header: `Main Set ${reps}x` },
-              { dur: `${repMins}m`, pct: 90 },
-              { dur: "4m", pct: 55 },
-              { header: "Cooldown" },
-              { dur: "10m", pct: 50 }
-            ], ftp)
-          };
-        }
-        if (wk <= 7) {
-          const reps = wk === 7 ? 4 : 3;
-          return {
-            source: `Wk ${wk}/12 · Build 1 Threshold`,
-            isRest: false,
-            name: `Wk ${wk} Build: ${reps}×8m Climb Threshold`,
-            type: "Ride",
-            durationMins: 65,
-            tss: 62 + ((wk - 4) * 3),
-            rationale: `Build 1 threshold progression: hold ${Math.round(ftp * 0.97)}W (97% FTP) to lift sustainable climbing power before Week 9 VO2 work.`,
-            description: formatKarooSafeSteps([
-              { header: "Warmup" },
-              { dur: "14m", ramp: true, fromPct: 50, toPct: 75 },
-              { header: `Main Set ${reps}x` },
-              { dur: "8m", pct: 97 },
-              { dur: "4m", pct: 55 },
-              { header: "Cooldown" },
-              { dur: "10m", pct: 50 }
-            ], ftp)
-          };
-        }
-        if (wk <= 11) {
-          const reps = wk === 9 ? 4 : 5;
-          const pct = wk === 11 ? 116 : 114;
-          return {
-            source: `Wk ${wk}/12 · Build 2 VO2 Peak`,
-            isRest: false,
-            name: `Wk ${wk} Peak: ${reps}×4m VO2 Climb Repeats`,
-            type: "Ride",
-            durationMins: 65,
-            tss: 66 + ((wk - 8) * 3),
-            rationale: `Peak 4-min block toward 5.0 W/kg: hit ${Math.round(ftp * (pct / 100))}W (${pct}% FTP) across ${reps}×4m with full 4m Z1 recoveries.`,
-            description: formatKarooSafeSteps([
-              { header: "Warmup" },
-              { dur: "14m", ramp: true, fromPct: 50, toPct: 75 },
-              { header: `Main Set ${reps}x` },
-              { dur: "4m", pct },
-              { dur: "4m", pct: 55 },
-              { header: "Cooldown" },
-              { dur: "10m", pct: 50 }
+              { dur: "8m", pct: 50 }
             ], ftp)
           };
         }
         return {
-          source: "Wk 12/12 · Taper Sharpener",
+          source: `Wk ${wk}/12 · Key Session #1 (PM Ext)`,
           isRest: false,
-          name: "Wk 12 Taper: 3×3m Sharp VO2 Openers",
+          name: `AM Easy + PM 4×4m VO2max Climb`,
           type: "Ride",
-          durationMins: 50,
-          tss: 44,
-          rationale: "Race/camp taper week: keep 4-min leg speed primed at 115% FTP while shedding fatigue.",
+          durationMins: 80,
+          tss: 76,
+          rationale: `AM: 30m easy commute. PM (45–50m extended leg): 15m warm-up + 4×4m VO2max / climbing intervals scaled to ${ftp}W eFTP (${Math.round(ftp * 1.14)}W) + cool-down.`,
           description: formatKarooSafeSteps([
             { header: "Warmup" },
-            { dur: "15m", ramp: true, fromPct: 50, toPct: 72 },
-            { header: "Main Set 3x" },
-            { dur: "3m", pct: 115 },
-            { dur: "4m", pct: 55 },
-            { header: "Cooldown" },
-            { dur: "12m", pct: 50 }
-          ], ftp)
-        };
-      }
-
-      // Wednesday = Z2 Aerobic Endurance (fat-oxidation / 78 kg cut support)
-      if (dow === 3) {
-        const dur = isRecWeek ? 45 : 65;
-        return {
-          source: `Wk ${wk}/12 · Aerobic Base`,
-          isRest: false,
-          name: `Wk ${wk}: Z2 Aerobic Endurance (${dur}m)`,
-          type: "Ride",
-          durationMins: dur,
-          tss: Math.round(dur * 0.72),
-          rationale: `Steady Zone 2 (${Math.round(ftp * 0.62)}–${Math.round(ftp * 0.74)}W) builds mitochondrial density and supports the 78 kg cut without excess cortisol.`,
-          description: formatKarooSafeSteps([
-            { header: "Warmup" },
-            { dur: "10m", ramp: true, fromPct: 50, toPct: 65 },
-            { header: "Main Set" },
-            { dur: `${dur - 18}m`, pct: 68 },
-            { header: "Cooldown" },
-            { dur: "8m", pct: 52 }
-          ], ftp)
-        };
-      }
-
-      // Thursday = Secondary Quality Session (Over-Unders / Low-Cadence Climb Torque)
-      if (dow === 4) {
-        if (isRecWeek) {
-          return {
-            source: `Wk ${wk}/12 · Recovery Spin`,
-            isRest: false,
-            name: `Wk ${wk} Deload: Easy Z1/Z2 Spin`,
-            type: "Ride",
-            durationMins: 45,
-            tss: 28,
-            rationale: "Recovery week Thursday spin — keep cadence light and heart rate low.",
-            description: formatKarooSafeSteps([
-              { header: "Steady Easy" },
-              { dur: "45m", pct: 58 }
-            ], ftp)
-          };
-        }
-        if (wk <= 3) {
-          return {
-            source: `Wk ${wk}/12 · Climb Torque`,
-            isRest: false,
-            name: `Wk ${wk} Base: 3×8m Low-Cadence Climb Torque`,
-            type: "Ride",
-            durationMins: 60,
-            tss: 52,
-            rationale: "Seated 60–65 rpm climbing efforts at 86% FTP build specific Mallorcan gradient strength.",
-            description: formatKarooSafeSteps([
-              { header: "Warmup" },
-              { dur: "14m", ramp: true, fromPct: 50, toPct: 70 },
-              { header: "Main Set 3x" },
-              { dur: "8m", pct: 86 },
-              { dur: "4m", pct: 55 },
-              { header: "Cooldown" },
-              { dur: "10m", pct: 50 }
-            ], ftp)
-          };
-        }
-        return {
-          source: `Wk ${wk}/12 · Over-Unders`,
-          isRest: false,
-          name: `Wk ${wk} Build: 3×9m Lactate Over-Unders`,
-          type: "Ride",
-          durationMins: 60,
-          tss: 60,
-          rationale: "Alternating 2m @ 92% FTP and 1m @ 105% FTP teaches your legs to clear lactate on steep gradient kicks.",
-          description: formatKarooSafeSteps([
-            { header: "Warmup" },
-            { dur: "14m", ramp: true, fromPct: 50, toPct: 74 },
-            { header: "Main Set 3x" },
-            { dur: "2m", pct: 92 },
-            { dur: "1m", pct: 105 },
-            { dur: "2m", pct: 92 },
-            { dur: "1m", pct: 105 },
-            { dur: "2m", pct: 92 },
-            { dur: "1m", pct: 105 },
-            { dur: "4m", pct: 55 },
+            { dur: "15m", ramp: true, fromPct: 50, toPct: 75 },
+            { header: "Main Set 4x" },
+            { dur: "4m", pct: 114 },
+            { dur: "3m", pct: 52 },
             { header: "Cooldown" },
             { dur: "7m", pct: 50 }
           ], ftp)
         };
       }
 
-      // Friday = Pre-Weekend Rest or Easy Flush
-      if (dow === 5) {
+      // Wednesday = 30 + 30 min Easy Commute (Z1-Z2) — strict aerobic recovery
+      if (dow === 3) {
         return {
-          source: `Wk ${wk}/12 · Pre-Weekend Freshness`,
-          isRest: true,
-          name: "Rest / Easy Off-Bike Day",
-          type: "Ride",
-          durationMins: 0,
-          tss: 0,
-          rationale: "Friday rest ensures fresh legs for Saturday's long endurance and climbing ride.",
-          description: ""
-        };
-      }
-
-      // Saturday = Long Endurance + Climb Simulation Ride
-      if (dow === 6) {
-        const satMins = isRecWeek ? 90 : (wk <= 3 ? 120 : wk <= 7 ? 135 : 150);
-        const climbBlockMins = isRecWeek ? 15 : 25;
-        return {
-          source: `Wk ${wk}/12 · Weekend Long Climb`,
+          source: `Wk ${wk}/12 · Commute Baseline`,
           isRest: false,
-          name: `Wk ${wk}: Long Endurance + ${climbBlockMins}m Tempo Climb`,
+          name: "Easy Commute (30m + 30m Z1–Z2)",
           type: "Ride",
-          durationMins: satMins,
-          tss: Math.round(satMins * (isRecWeek ? 0.68 : 0.78)),
-          rationale: `Key weekend aerobic & climbing volume (${satMins}m). Fuel 60–75 g carbs/hr on the bike and keep deficit off the bike.`,
+          durationMins: 60,
+          tss: 40,
+          rationale: "Strict aerobic recovery between key sessions. Keep cadence smooth and avoid surging on hills.",
           description: formatKarooSafeSteps([
-            { header: "Warmup" },
-            { dur: "20m", ramp: true, fromPct: 50, toPct: 68 },
-            { header: "Aerobic Cruise" },
-            { dur: `${Math.max(20, satMins - climbBlockMins - 50)}m`, pct: 70 },
-            { header: "Sustained Climb Block" },
-            { dur: `${climbBlockMins}m`, pct: isRecWeek ? 78 : 88 },
-            { header: "Cooldown" },
-            { dur: "15m", pct: 55 }
+            { header: "AM Commute" },
+            { dur: "30m", pct: 58 },
+            { header: "PM Commute" },
+            { dur: "30m", pct: 58 }
           ], ftp)
         };
       }
 
-      // Sunday (dow === 0) = Steady Z2 Endurance Ride
-      const sunMins = isRecWeek ? 60 : 90;
+      // Thursday = 30m AM Easy + 45-50m PM Key Session #2 (Sweet Spot / Threshold, Fatigue-Gated at TSB < -12)
+      if (dow === 4) {
+        const isFatigueGated = (tsb != null && tsb < -12) || isRecWeek;
+        if (isFatigueGated) {
+          return {
+            source: `Wk ${wk}/12 · Fatigue-Gated (TSB ${tsb ?? "—"})`,
+            isRest: false,
+            name: "Easy Commute Only (Auto-Downgrade)",
+            type: "Ride",
+            durationMins: 60,
+            tss: 38,
+            rationale: isRecWeek
+              ? "Recovery week: skipping Thursday intensity to absorb load."
+              : `Auto-downgraded from Sweet Spot because TSB (${tsb}) is below -12. Stick to 30m easy each way.`,
+            description: formatKarooSafeSteps([
+              { header: "AM Commute" },
+              { dur: "30m", pct: 56 },
+              { header: "PM Commute (Easy)" },
+              { dur: "30m", pct: 56 }
+            ], ftp)
+          };
+        }
+        return {
+          source: `Wk ${wk}/12 · Key Session #2 (PM Ext)`,
+          isRest: false,
+          name: "AM Easy + PM 2×12m Sweet Spot",
+          type: "Ride",
+          durationMins: 80,
+          tss: 72,
+          rationale: `AM: 30m easy commute. PM (45–50m extended leg): 2×12m Sweet Spot / Threshold @ ${Math.round(ftp * 0.90)}W (or 3×8m). Auto-downgrades if TSB < -12.`,
+          description: formatKarooSafeSteps([
+            { header: "Warmup" },
+            { dur: "12m", ramp: true, fromPct: 50, toPct: 72 },
+            { header: "Main Set 2x" },
+            { dur: "12m", pct: 90 },
+            { dur: "4m", pct: 55 },
+            { header: "Cooldown" },
+            { dur: "6m", pct: 50 }
+          ], ftp)
+        };
+      }
+
+      // Friday = 30 + 30 min Easy Commute (Z1-Z2) — spin out the legs
+      if (dow === 5) {
+        return {
+          source: `Wk ${wk}/12 · Commute Baseline`,
+          isRest: false,
+          name: "Easy Commute (30m + 30m Z1–Z2)",
+          type: "Ride",
+          durationMins: 60,
+          tss: 40,
+          rationale: "Spin out the legs heading into the weekend. Keep power easy (~20 TSS each way).",
+          description: formatKarooSafeSteps([
+            { header: "AM Commute" },
+            { dur: "30m", pct: 58 },
+            { header: "PM Commute" },
+            { dur: "30m", pct: 58 }
+          ], ftp)
+        };
+      }
+
+      // Saturday = Rest / optional 30m easy (huge for Sunday's group ride)
+      if (dow === 6) {
+        return {
+          source: `Wk ${wk}/12 · Pre-Group Ride Rest`,
+          isRest: true,
+          name: "Rest Day (or Optional 30m Easy)",
+          type: "Ride",
+          durationMins: 0,
+          tss: 0,
+          rationale: "With 5h of commuting already in the legs, Saturday rest protects your freshness for Sunday's group ride.",
+          description: ""
+        };
+      }
+
+      // Sunday = Group Ride (locked anchor with mates)
       return {
-        source: `Wk ${wk}/12 · Sunday Aerobic`,
+        source: `Wk ${wk}/12 · Locked Weekend Anchor`,
         isRest: false,
-        name: `Wk ${wk}: Sunday Steady Z2 (${sunMins}m)`,
+        name: "Sunday Group Ride",
         type: "Ride",
-        durationMins: sunMins,
-        tss: Math.round(sunMins * 0.70),
-        rationale: "Consolidate weekend aerobic volume at conversational Zone 2 effort.",
+        durationMins: 150,
+        tss: 135,
+        rationale: "Locked anchor ride with your mates. Fuel 60–75 g carbs/hr and enjoy the aerobic volume.",
         description: formatKarooSafeSteps([
-          { header: "Warmup" },
-          { dur: "12m", ramp: true, fromPct: 50, toPct: 66 },
-          { header: "Main Set" },
-          { dur: `${sunMins - 22}m`, pct: 69 },
-          { header: "Cooldown" },
-          { dur: "10m", pct: 52 }
+          { header: "Group Ride (Open)" },
+          { dur: "150m", pct: 74 }
         ], ftp)
       };
     }
