@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=429").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=430").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -552,18 +552,30 @@ if ("serviceWorker" in navigator) {
     function extractEstimatedFtpFromCurve(curveObj) {
       if (!curveObj || typeof curveObj !== "object") return null;
 
-      for (const k of ["eftp", "icu_eftp", "estimated_ftp", "ftp", "mftp"]) {
+      for (const k of ["eftp", "icu_eftp", "estimated_ftp", "ftp", "mftp", "indoor_ftp", "icu_pm_ftp"]) {
         const val = Number(curveObj[k]);
-        if (Number.isFinite(val) && val > 50 && val < 900) return Math.round(val);
+        if (Number.isFinite(val) && val >= 80 && val <= 650) return Math.round(val);
       }
 
+      // Intervals.icu power-curves response often stores models inside powerModels[] or list[]
+      if (Array.isArray(curveObj.powerModels)) {
+        for (const pm of curveObj.powerModels) {
+          const pmFtp = Number(pm?.ftp ?? pm?.eftp ?? pm?.cp);
+          if (Number.isFinite(pmFtp) && pmFtp >= 80 && pmFtp <= 650) return Math.round(pmFtp);
+        }
+      }
+      if (Array.isArray(curveObj.list) && curveObj.list.length) {
+        const first = curveObj.list[0];
+        const nested = extractEstimatedFtpFromCurve(first);
+        if (nested) return nested;
+      }
       if (curveObj.curve && typeof curveObj.curve === "object") {
         const nested = extractEstimatedFtpFromCurve(curveObj.curve);
         if (nested) return nested;
       }
 
       const p1200 = getWattsAtDurationFromCurve(curveObj, 1200);
-      if (Number.isFinite(p1200) && p1200 > 50 && p1200 < 900) return Math.round(p1200 * 0.95);
+      if (Number.isFinite(p1200) && p1200 >= 80 && p1200 <= 650) return Math.round(p1200 * 0.95);
 
       return null;
     }
@@ -571,6 +583,8 @@ if ("serviceWorker" in navigator) {
     async function fetchPowerCurves(days = 42) {
       const safeDays = Math.max(7, Math.min(365, Number(days) || 42));
       const candidates = [
+        `/athlete-power-curves?type=Ride&curves=${safeDays}d`,
+        `/power-curves?type=Ride&curves=${safeDays}d`,
         `/power-curves?type=Ride&days=${safeDays}`,
         `/power-curves?days=${safeDays}`,
         `/power-curve?type=Ride&days=${safeDays}`,
@@ -581,8 +595,9 @@ if ("serviceWorker" in navigator) {
         try {
           const data = await icuFetch(path);
           if (!data) continue;
-          const curveObj = Array.isArray(data)
-            ? (data.find(item => item && (item.days === safeDays || item.period === `${safeDays}d`)) || data[0] || null)
+          const arr = Array.isArray(data) ? data : (Array.isArray(data.list) ? data.list : null);
+          const curveObj = arr
+            ? (arr.find(item => item && (item.days === safeDays || item.id === `${safeDays}d` || item.period === `${safeDays}d`)) || arr[0] || null)
             : data;
           if (curveObj) {
             const parsed = { days: safeDays, raw: curveObj, eftp: extractEstimatedFtpFromCurve(curveObj) };
