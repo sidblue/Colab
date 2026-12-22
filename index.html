@@ -16,13 +16,14 @@
       --card: #1e293b;
       --border: #334155;
       --text: #f8fafc;
-      --muted: #94a3b8;
+      --muted: #b8c7dc;
       --accent: #38bdf8;
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
       --purple: #a78bfa;
       --pink: #f472b6;
+      --header-h: 62px;
     }
 
     *, *::before, *::after {
@@ -40,7 +41,8 @@
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.45;
+      font-size: 15.5px;
+      line-height: 1.52;
       overflow-x: hidden;
     }
 
@@ -65,7 +67,7 @@
     }
 
     .sub {
-      font-size: 12px;
+      font-size: 13px;
       color: var(--muted);
     }
 
@@ -76,7 +78,6 @@
     }
 
     @media (min-width: 1024px) {
-      /* Shell alignment: keep header, nav, and container cohesive on wide screens */
       header {
         padding: 12px max(28px, calc((100% - 1340px) / 2 + 28px));
       }
@@ -99,8 +100,7 @@
         padding: 20px 28px 36px;
       }
 
-
-      /* PAGE 0: OVERVIEW — Symmetric 2-column desktop layout */
+      /* PAGE 0: OVERVIEW */
       #page0.active {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -108,13 +108,11 @@
         align-items: start;
       }
 
-      /* Top: full-width Readiness & Fitness KPI bar */
       #page0.active > .card:first-child {
         grid-column: 1 / -1;
         margin-bottom: 0;
       }
 
-      /* Left column: Weather + Mallorca Target + Latest Ride + Zones */
       #page0.active > #weatherCard,
       #page0.active > #overviewSnapshotCards {
         grid-column: 1;
@@ -124,7 +122,6 @@
         gap: 14px;
       }
 
-      /* Right column: Power Curve + Nutrition Cut */
       #page0.active > #powerProfileCard,
       #page0.active > #nutritionPlanCard {
         grid-column: 2;
@@ -141,15 +138,7 @@
         margin-bottom: 0;
       }
 
-      /* Keep internal stat grids evenly proportioned across both columns */
-      #page0.active #weatherCard .card > div:last-child,
-      #page0.active #overviewSnapshotCards .card > div:last-child,
-      #page0.active #powerProfileCard .card > div:last-child,
-      #page0.active #nutritionPlanCard .card > div:last-child {
-        gap: 8px;
-      }
-
-      /* PAGE 1: TRENDS — Side-by-side equal-height charts & bottom cards */
+      /* PAGE 1: TRENDS */
       #page1.active {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -168,15 +157,12 @@
         min-width: 0;
       }
 
-      #trendCanvas {
-        height: 270px !important;
-      }
-
+      #trendCanvas,
       #dailyLoadCanvas {
         height: 270px !important;
       }
 
-      /* PAGE 2: COACH ANA — Constrained reading width + cleaner sub-tab layout */
+      /* PAGE 2: COACH ANA */
       #page2.active > .card {
         max-width: 1120px;
         margin: 0 auto 14px;
@@ -188,15 +174,11 @@
         max-width: 82ch;
       }
 
-      #coachChatThread {
-        padding-right: 4px;
-      }
-
       #climbView {
         max-width: 980px;
       }
 
-      /* PAGE 3: DEBRIEF — Split debrief (60%) + scrollable recent rides (40%), full-width archive */
+      /* PAGE 3: DEBRIEF */
       #page3.active {
         display: grid;
         grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
@@ -230,15 +212,12 @@
         margin-bottom: 0;
       }
 
-      #postRideZoneCanvas {
-        height: 190px !important;
-      }
-
+      #postRideZoneCanvas,
       #stravaYearlyCanvas {
         height: 190px !important;
       }
 
-      /* PAGE 4: 7-DAY PLAN — Side-by-side headers + multi-column weekly board */
+      /* PAGE 4: 7-DAY PLAN */
       #page4.active {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -249,7 +228,6 @@
       #page4.active > #periodization12wCard,
       #page4.active > .card:nth-of-type(2) {
         margin-bottom: 0;
-        height: 100%;
       }
 
       #page4.active > #sevenDayCalendarList {
@@ -269,7 +247,6 @@
         margin-bottom: 0;
       }
 
-      /* Slightly wider modals on desktop */
       #metricsHelpModal > div,
       #workoutDetailModal > div {
         max-width: 680px;
@@ -284,39 +261,12 @@
       margin-bottom: 12px;
     }
 
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .kpi-grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .kpi-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 11px;
-    }
-
     .kpi-label {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--muted);
-    }
-
-    .kpi-val {
-      font-size: 22px;
-      font-weight: 800;
-      margin-top: 2px;
     }
 
     button {
@@ -520,6 +470,7 @@
     .pages-viewport {
       overflow: hidden;
       width: 100%;
+      position: relative;
     }
 
     .pages-track {
@@ -533,12 +484,6 @@
 
     .pages-track.dragging {
       transition: none;
-    }
-
-    .pages-viewport {
-      overflow: hidden;
-      width: 100%;
-      position: relative;
     }
 
     .page-section {
@@ -564,7 +509,7 @@
 
     nav.top-nav {
       position: sticky;
-      top: 58px;
+      top: var(--header-h);
       z-index: 29;
       background: rgba(11, 17, 32, 0.94);
       backdrop-filter: blur(10px);
@@ -635,14 +580,8 @@
 
     .splash-header-label {
       width: 100%;
-      font-size: clamp(32px, 8.5vw, 44px);
-      font-weight: 900;
-      letter-spacing: 0.24em;
-      text-transform: uppercase;
-      color: var(--accent);
       text-align: center;
       margin: 0;
-      line-height: 1.05;
       flex-shrink: 0;
     }
 
@@ -666,17 +605,11 @@
     @keyframes colabOrangePulse {
       0%, 100% {
         border-color: #431407;
-        box-shadow:
-          0 0 0 4px rgba(124, 45, 18, 0.25),
-          0 0 10px rgba(124, 45, 18, 0.35),
-          0 18px 42px rgba(0, 0, 0, 0.75);
+        box-shadow: 0 0 0 4px rgba(124, 45, 18, 0.25), 0 18px 42px rgba(0, 0, 0, 0.75);
       }
       50% {
         border-color: #fb923c;
-        box-shadow:
-          0 0 0 10px rgba(249, 115, 22, 0.35),
-          0 0 38px rgba(249, 115, 22, 0.85),
-          0 18px 42px rgba(0, 0, 0, 0.6);
+        box-shadow: 0 0 0 10px rgba(249, 115, 22, 0.35), 0 0 38px rgba(249, 115, 22, 0.85);
       }
     }
 
@@ -725,8 +658,6 @@
       letter-spacing: 0.14em;
       text-transform: uppercase;
       color: #f8fafc;
-      text-align: center;
-      margin: 0;
       line-height: 1.1;
     }
 
@@ -744,7 +675,7 @@
       background: rgba(30, 41, 59, 0.85);
       border: 1px solid rgba(56, 189, 248, 0.42);
       border-radius: 18px;
-      padding: 18px 18px;
+      padding: 18px;
       text-align: center;
       box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5);
       flex-shrink: 0;
@@ -754,7 +685,6 @@
       display: flex;
       gap: 12px;
       justify-content: center;
-      margin: 0;
       flex-wrap: wrap;
     }
 
@@ -769,7 +699,6 @@
       width: 100%;
       flex-shrink: 0;
       padding: 0 2px;
-      overflow: visible;
     }
 
     .splash-bike-track {
@@ -781,45 +710,25 @@
     }
 
     @keyframes pencilBikeRide {
-      0% {
-        left: -105px;
-      }
-      100% {
-        left: calc(100% + 20px);
-      }
+      0% { left: -105px; }
+      100% { left: calc(100% + 20px); }
     }
 
     @keyframes funnyBikeBounce {
-      0%, 100% {
-        transform: translateY(0px) rotate(-1deg);
-      }
-      25% {
-        transform: translateY(-2.5px) rotate(-4deg);
-      }
-      50% {
-        transform: translateY(0px) rotate(1deg);
-      }
-      75% {
-        transform: translateY(-2px) rotate(-3deg);
-      }
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      25% { transform: translateY(-2.5px) rotate(-4deg); }
+      50% { transform: translateY(0px) rotate(1deg); }
+      75% { transform: translateY(-2px) rotate(-3deg); }
     }
 
     @keyframes capeFlap {
-      0%, 100% {
-        transform: skewY(0deg) scaleX(1);
-      }
-      50% {
-        transform: skewY(-8deg) scaleX(0.92);
-      }
+      0%, 100% { transform: skewY(0deg) scaleX(1); }
+      50% { transform: skewY(-8deg) scaleX(0.92); }
     }
 
     @keyframes wheelSpin {
-      0% {
-        transform: rotate(0deg);
-      }
-      100% {
-        transform: rotate(360deg);
-      }
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
     }
 
     .pencil-bike-rider {
@@ -861,53 +770,14 @@
       color: var(--muted);
       text-align: center;
       opacity: 0.85;
-      flex-shrink: 0;
       margin-top: 6px;
     }
-  
-    /* ============================================================
-       EASY READ / HIGH-CONTRAST LEGIBILITY MODE (NON-BREAKING)
-       ============================================================ */
-    :root {
-      --muted: #b8c7dc;
-    }
 
-    body {
-      font-size: 15.5px;
-      line-height: 1.52;
-    }
-
-    .sub {
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .kpi-label {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    #coachOutput,
-    #debriefInlineAnalysis {
-      font-size: 15.5px !important;
-      line-height: 1.62 !important;
-    }
-
-    #climbOutput {
-      font-size: 14.5px !important;
-      line-height: 1.58 !important;
-    }
-
-    /* Extra-Large Easy Read Toggle State (Aa+) */
+    /* Easy Read Mode */
     body.easy-read {
       --muted: #cbd5e1;
       font-size: 17px;
       line-height: 1.6;
-    }
-
-    body.easy-read .container {
-      max-width: 780px;
-      padding: 14px 14px;
     }
 
     body.easy-read .card {
@@ -917,20 +787,6 @@
 
     body.easy-read .brand-title {
       font-size: 18px;
-    }
-
-    body.easy-read .sub {
-      font-size: 14.5px !important;
-      line-height: 1.48 !important;
-    }
-
-    body.easy-read .kpi-label {
-      font-size: 13px !important;
-      letter-spacing: 0.03em;
-    }
-
-    body.easy-read .kpi-val {
-      font-size: 25px !important;
     }
 
     body.easy-read #coachOutput,
@@ -976,10 +832,7 @@
       border-color: var(--accent);
     }
 
-  
-    /* ============================================================
-       COLOURFUL WORKOUT EFFECTIVENESS RATING
-       ============================================================ */
+    /* Workout Effectiveness Rating */
     .eff-card {
       border-radius: 12px;
       padding: 12px 13px;
@@ -1058,13 +911,12 @@
     .eff-bar-load { background: linear-gradient(90deg, #06b6d4, #38bdf8, #818cf8); }
     .eff-bar-int  { background: linear-gradient(90deg, #f59e0b, #fb923c, #f43f5e); }
     .eff-bar-exec { background: linear-gradient(90deg, #10b981, #34d399, #22d3ee); }
-
   </style>
 </head>
 <body>
   <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
     <div class="splash-stack">
-      <div class="splash-header-label" aria-label="COLAB">
+      <div class="splash-header-label">
         <img src="./colab-logo.png" alt="COLAB · Connected Athlete Lab" class="splash-logo-img" />
       </div>
       <div class="splash-hero-wrap">
@@ -1073,7 +925,7 @@
             src="./ana-avatar.gif?v=2"
             alt="Ana Coach"
             class="splash-avatar"
-            onerror="document.getElementById('anaStage').style.display='none'; document.getElementById('splashFallback').style.display='flex';"
+            onerror="var s=document.getElementById('anaStage'),f=document.getElementById('splashFallback');if(s)s.style.display='none';if(f)f.style.display='flex';"
           />
         </div>
         <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
@@ -1084,61 +936,43 @@
       </div>
       <div class="splash-card">
         <div class="splash-actions">
-          <button id="enterAppBtn" type="button" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(0);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(0);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(0);}">Overview</button>
-          <button type="button" class="secondary" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(2);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(2);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(2);}">Coach Ana</button>
-          <button type="button" class="secondary" onclick="if(typeof enterCoachApp==='function'){try{enterCoachApp(4);}catch(e){window.__dismissSplashFallback&&window.__dismissSplashFallback(4);}}else if(window.__dismissSplashFallback){window.__dismissSplashFallback(4);}">7-Day Plan</button>
+          <button id="enterAppBtn" type="button" data-splash-page="0">Overview</button>
+          <button type="button" class="secondary" data-splash-page="2">Coach Ana</button>
+          <button type="button" class="secondary" data-splash-page="4">7-Day Plan</button>
         </div>
       </div>
       <div class="splash-bike-track-wrap" aria-hidden="true">
         <div class="splash-bike-track">
           <div class="pencil-bike-rider">
             <svg class="pencil-bike-svg" viewBox="0 0 64 38" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <!-- Comical speed lines & exhaust puffs -->
               <line x1="1" y1="22" x2="9" y2="22" stroke-width="1.2" opacity="0.7" />
               <line x1="3" y1="26" x2="11" y2="26" stroke-width="1.2" opacity="0.55" />
               <circle cx="7" cy="30" r="1.5" stroke-width="1.1" opacity="0.6" />
               <circle cx="3" cy="29" r="2.2" stroke-width="1.1" opacity="0.45" />
-
-              <!-- Fluttering superhero cape -->
               <path class="pencil-bike-cape" d="M29 13 C22 10, 14 14, 7 11 C11 16, 17 17, 27 16 Z" fill="rgba(251, 146, 60, 0.25)" stroke="#fb923c" stroke-width="1.35" />
-
-              <!-- Rear Wheel -->
               <g class="pencil-bike-wheel">
                 <circle cx="21" cy="29" r="6.8" />
                 <line x1="21" y1="22.2" x2="21" y2="35.8" stroke-width="1" opacity="0.8" />
                 <line x1="14.2" y1="29" x2="27.8" y2="29" stroke-width="1" opacity="0.8" />
               </g>
-
-              <!-- Front Wheel -->
               <g class="pencil-bike-wheel">
                 <circle cx="48" cy="29" r="6.8" />
                 <line x1="48" y1="22.2" x2="48" y2="35.8" stroke-width="1" opacity="0.8" />
                 <line x1="41.2" y1="29" x2="54.8" y2="29" stroke-width="1" opacity="0.8" />
               </g>
-
-              <!-- Bike Frame & Drop Bars -->
               <path d="M21 29 L31.5 29 L41.5 19.5 L28.5 19.5 Z" />
               <path d="M31.5 29 L27.5 16" />
               <path d="M24.5 16 L30.5 16" />
               <path d="M41.5 19.5 L48 29" />
               <path d="M41.5 19.5 L43.5 16.5 C46 16.5, 46.5 19.5, 44.5 20.5" />
-
-              <!-- Comically huge quad / leg pumping -->
               <path d="M28.5 16.5 C25 18, 24.5 23, 28 24.5 L31.5 28.5" stroke-width="2.1" />
               <path d="M30 28.5 L33.5 28.5" stroke-width="1.8" />
-
-              <!-- Hunched super-aero torso & outstretched arms -->
               <path d="M28.5 16.5 C32 13.5, 36.5 13.5, 40 15.5" stroke-width="1.9" />
               <path d="M39.5 15.5 L43.5 18.5" stroke-width="1.5" />
-
-              <!-- Oversized cartoon head + aero pointy helmet + big grin & flying sweat drops -->
               <circle cx="43.5" cy="10.5" r="4.2" fill="#0b1120" stroke="#ffffff" stroke-width="1.5" />
-              <!-- Pointy aero TT helmet tail -->
               <path d="M34 9.5 L41 6.2 C44.5 6, 47.5 7.5, 48 9.8 L39.5 10 Z" fill="rgba(56, 189, 248, 0.3)" stroke="#38bdf8" stroke-width="1.3" />
-              <!-- Big cartoon eye & huge toothy grin -->
               <circle cx="45.2" cy="9.8" r="0.8" fill="#ffffff" />
               <path d="M44 12.2 Q45.8 13.8 47.2 11.8" stroke-width="1.3" />
-              <!-- Flying sweat drops -->
               <path d="M37 4.5 Q35.5 3.5 36.5 2.5" stroke="#38bdf8" stroke-width="1.2" />
               <path d="M34.5 6.8 Q33 6 33.8 5" stroke="#38bdf8" stroke-width="1.2" />
             </svg>
@@ -1151,27 +985,6 @@
 
   <script>
     (function () {
-      function dismissSplashFallback(targetPage) {
-        var pageIdx = Number(targetPage) || 0;
-        var splash = document.getElementById("anaSplash");
-        if (splash) {
-          splash.classList.add("hidden");
-          splash.style.display = "none";
-          splash.style.pointerEvents = "none";
-        }
-        var track = document.getElementById("pagesTrack");
-        if (track) {
-          track.style.transform = "translate3d(-" + (pageIdx * 100) + "%, 0, 0)";
-        }
-        for (var i = 0; i <= 4; i++) {
-          var sec = document.getElementById("page" + i);
-          if (sec) sec.classList.toggle("active", i === pageIdx);
-          var nav = document.getElementById("navBtn" + i);
-          if (nav) nav.classList.toggle("active", i === pageIdx);
-        }
-      }
-      window.__dismissSplashFallback = dismissSplashFallback;
-
       function snapToPage(targetPage) {
         var pageIdx = Math.max(0, Math.min(4, Number(targetPage) || 0));
         var track = document.getElementById("pagesTrack");
@@ -1186,19 +999,39 @@
           if (nav) nav.classList.toggle("active", i === pageIdx);
         }
       }
-      window.__snapToPage = snapToPage;
 
-
-
-      var prevEnter = window.enterCoachApp;
-      if (typeof prevEnter !== "function") {
-        window.enterCoachApp = function (targetPage) {
-          dismissSplashFallback(targetPage);
-          if (typeof window.goToPage === "function") {
-            window.goToPage(targetPage);
-          }
-        };
+      function dismissSplashFallback(targetPage) {
+        var pageIdx = Number(targetPage) || 0;
+        var splash = document.getElementById("anaSplash");
+        if (splash) {
+          splash.classList.add("hidden");
+          splash.style.display = "none";
+          splash.style.pointerEvents = "none";
+        }
+        snapToPage(pageIdx);
       }
+
+      window.__snapToPage = snapToPage;
+      window.__dismissSplashFallback = dismissSplashFallback;
+
+      document.addEventListener("DOMContentLoaded", function () {
+        var header = document.querySelector("header");
+        if (header) {
+          document.documentElement.style.setProperty("--header-h", header.offsetHeight + "px");
+        }
+        var splash = document.getElementById("anaSplash");
+        if (splash) {
+          splash.addEventListener("click", function (e) {
+            var btn = e.target.closest("[data-splash-page]");
+            var pageIdx = btn ? Number(btn.getAttribute("data-splash-page")) : 0;
+            if (typeof window.enterCoachApp === "function") {
+              try { window.enterCoachApp(pageIdx); return; } catch (_) {}
+            }
+            dismissSplashFallback(pageIdx);
+            if (typeof window.goToPage === "function") window.goToPage(pageIdx);
+          });
+        }
+      });
     })();
   </script>
 
@@ -1220,7 +1053,7 @@
     </div>
   </header>
 
-  <nav class="top-nav">
+  <nav class="top-nav" aria-label="Main sections">
     <button type="button" id="navBtn0" class="active" onclick="goToPage(0)">Overview</button>
     <button type="button" id="navBtn1" onclick="goToPage(1)">Trends</button>
     <button type="button" id="navBtn2" onclick="goToPage(2)">Coach</button>
@@ -1305,31 +1138,30 @@
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
-        <span class="sub" style="font-size:11px;">Coach Ana v412 • PWA Cache</span>
+        <span class="sub" style="font-size:11px;">Coach Ana v434 • PWA Cache</span>
         <button type="button" class="secondary" onclick="clearAppCacheAndReload()" style="padding:5px 10px; font-size:11.5px; color:var(--amber); border-color:rgba(245,158,11,0.45);">Reset Cache &amp; Reload</button>
       </div>
     </div>
 
-    <div id="errorBox"></div>
-  <script>
-    window.addEventListener("error", function (e) {
-      var box = document.getElementById("errorBox");
-      var msg = e && e.message ? String(e.message) : "";
-      if (box && msg) {
-        box.textContent = "Error: " + msg + (e.lineno ? " (line " + e.lineno + ")" : "");
-        box.style.display = "block";
-      }
-    });
-    window.addEventListener("unhandledrejection", function (e) {
-      var box = document.getElementById("errorBox");
-      var msg = e && e.reason ? (e.reason.message ? String(e.reason.message) : String(e.reason)) : "";
-      if (box && msg) {
-        box.textContent = "Async error: " + msg;
-        box.style.display = "block";
-      }
-    });
-  </script>
-
+    <div id="errorBox" role="alert" aria-live="polite"></div>
+    <script>
+      window.addEventListener("error", function (e) {
+        var box = document.getElementById("errorBox");
+        var msg = e && e.message ? String(e.message) : "";
+        if (box && msg) {
+          box.textContent = "Error: " + msg + (e.lineno ? " (line " + e.lineno + ")" : "");
+          box.style.display = "block";
+        }
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        var box = document.getElementById("errorBox");
+        var msg = e && e.reason ? (e.reason.message ? String(e.reason.message) : String(e.reason)) : "";
+        if (box && msg) {
+          box.textContent = "Async error: " + msg;
+          box.style.display = "block";
+        }
+      });
+    </script>
 
     <div class="pages-viewport">
       <div id="pagesTrack" class="pages-track">
@@ -1475,7 +1307,7 @@
                   <div class="kpi-label">Workout Builder</div>
                   <div class="sub" style="font-size:11.5px;">Create a session &amp; push to Intervals.icu</div>
                 </div>
-                <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:800; font-size:12px;">FTP 280W</span>
+                <span id="workoutFtpBadge" class="sub" style="color:var(--accent); font-weight:800; font-size:12px;">FTP 255W</span>
               </div>
 
               <div id="workoutReadinessBody" style="margin-bottom:10px;"></div>
@@ -1563,7 +1395,7 @@
               </div>
             </div>
 
-            <!-- SUB-TAB: STREAMLINED CLIMB SIMULATOR & COLLAPSIBLE GPX ANALYSER -->
+            <!-- SUB-TAB: CLIMB SIMULATOR & GPX ANALYSER -->
             <div id="climbView" style="display:none;">
               <div id="climbSummaryBox"></div>
               <div id="climbSimPanel" style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:14px;">
@@ -1639,9 +1471,9 @@
                     <button type="button" class="secondary" style="padding:4px 8px; font-size:11px; border-radius:6px;" onclick="toggleGpxPanel(false)">Hide</button>
                   </div>
                 </div>
-                <div id="gpxDropZone" onclick="document.getElementById('gpxFileInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--accent)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleGpxDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:9px; text-align:center; cursor:pointer; margin-bottom:8px;">
+                <button type="button" id="gpxDropZone" class="secondary" onclick="document.getElementById('gpxFileInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--accent)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleGpxDrop(event)" style="width:100%; border:1px dashed var(--border); border-radius:8px; padding:9px; text-align:center; margin-bottom:8px;">
                   <div id="gpxFileLabel" class="sub" style="color:var(--text); font-weight:600;">Drop or choose a .gpx route file</div>
-                </div>
+                </button>
                 <div id="gpxAnalysisBody" style="display:none;">
                   <div id="gpxStatsGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:8px;"></div>
                   <canvas id="gpxProfileCanvas" style="width:100%; height:110px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:8px;"></canvas>
@@ -1661,7 +1493,6 @@
 
         <!-- PAGE 3: RIDES & LAST RIDE ZONES -->
         <section id="page3" class="page-section">
-          <!-- 1. Selected Ride Debrief (defaults to latest ride, updates when any recent ride is tapped) -->
           <div class="card" id="rideDebriefCard">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
               <div>
@@ -1698,7 +1529,6 @@
             </div>
           </div>
 
-          <!-- 2. Recent Block Volume (7d / 14d toggle) -->
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
               <div style="display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;">
@@ -1713,7 +1543,6 @@
             <div id="ridesSummaryGrid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center;"></div>
           </div>
 
-          <!-- 3. Recent Rides Log (14d) — tap any ride to inspect it in the Debrief card above -->
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <div class="kpi-label">Recent Rides (Last 14 Days)</div>
@@ -1722,7 +1551,6 @@
             <div id="ridesList" class="sub">No rides recorded in the last 14 days.</div>
           </div>
 
-          <!-- 4. All-Time Strava Archive & PRs (moved here from Trends so all ride stats live in one place) -->
           <div class="card" id="stravaArchiveCard">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
               <div class="kpi-label" style="color:var(--amber); white-space:nowrap;">All-Time Archive · PRs &amp; History</div>
@@ -1732,10 +1560,10 @@
                 <input id="stravaCsvInput" type="file" accept=".csv,text/csv" style="display:none;" onchange="handleStravaCsvUpload(this)" />
               </div>
             </div>
-            <div id="stravaArchiveDropZone" onclick="document.getElementById('stravaCsvInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--amber)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleStravaCsvDrop(event)" style="border:1px dashed var(--border); border-radius:8px; padding:10px; text-align:center; cursor:pointer;">
+            <button type="button" id="stravaArchiveDropZone" class="secondary" onclick="document.getElementById('stravaCsvInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--amber)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleStravaCsvDrop(event)" style="width:100%; border:1px dashed var(--border); border-radius:8px; padding:10px; text-align:center;">
               <div id="stravaArchiveStatus" class="sub" style="color:var(--text); font-weight:600;">Drop or upload Strava activities.csv to unlock all-time PRs &amp; yearly volume</div>
               <div class="sub" style="margin-top:2px;">Saved locally in your browser &amp; shared with Coach Ana for long-term context</div>
-            </div>
+            </button>
             <div id="stravaArchiveBody" style="display:none; margin-top:10px;">
               <div id="stravaCareerGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;"></div>
               <div class="kpi-label" style="margin-bottom:6px;">Annual Ride Distance</div>
@@ -1820,7 +1648,6 @@
     </div>
   </div>
 
-
   <div id="workoutDetailModal" role="dialog" aria-modal="true" aria-labelledby="workoutDetailTitle" onclick="if(event.target===this)closeWorkoutDetail()" style="display:none; position:fixed; inset:0; z-index:9998; background:rgba(2,6,23,0.82); backdrop-filter:blur(4px); padding:14px; overflow-y:auto; align-items:center; justify-content:center;">
     <div style="background:var(--card); border:1px solid var(--border); border-radius:14px; max-width:560px; width:100%; max-height:88dvh; overflow-y:auto; padding:16px; box-shadow:0 20px 50px rgba(0,0,0,0.7);">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px; position:sticky; top:0; background:var(--card); padding-bottom:8px; border-bottom:1px solid var(--border); z-index:2;">
@@ -1836,6 +1663,5 @@
   </div>
 
   <script src="./app.js?v=434" defer></script>
-
 </body>
 </html>
