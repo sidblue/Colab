@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=427").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=428").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -5662,6 +5662,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         metaEl.textContent = `${item.type || "Ride"}${durSecs ? " • " + fmtDur(durSecs) : ""}${tssVal ? " • ~" + tssVal + " TSS" : ""}${ifStr} • FTP ${ftp}W`;
       }
 
+      const profileHtml = renderWorkoutProfileSvg(parsed, ftp);
       const rationaleHtml = item.rationale
         ? `<div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px; color:#cbd5e1; font-size:12.5px;"><strong style="color:var(--accent);">Coach Note:</strong> ${escapeHtml(item.rationale)}</div>`
         : "";
@@ -5705,7 +5706,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         stepsHtml = `<div class="sub" style="padding:8px 0;">No structured interval steps attached to this item.</div>`;
       }
 
-      bodyEl.innerHTML = `${rationaleHtml}${stepsHtml}${actionHtml}`;
+      bodyEl.innerHTML = `${profileHtml}${rationaleHtml}${stepsHtml}${actionHtml}`;
       modal.style.display = "flex";
     }
 
@@ -6238,4 +6239,92 @@ function formatWorkoutDescriptionReadable(rawText, ftp) {
   });
 
   return `<div style="display:flex; flex-direction:column; gap:8px;">${htmlBlocks.join("")}</div>`;
+}
+
+
+function renderWorkoutProfileSvg(parsed, ftp) {
+  if (!parsed || !Array.isArray(parsed.sections) || !parsed.sections.length) return "";
+  const blocks = [];
+  for (const sec of parsed.sections) {
+    const reps = Math.max(1, Number(sec.repeats) || 1);
+    for (let r = 0; r < reps; r++) {
+      for (const st of (sec.steps || [])) {
+        let secs = Number(st.secs || st.durationSecs || 0);
+        if (!secs && st.durToken) {
+          const m = String(st.durToken).match(/(\d+)\s*([smh])/i);
+          if (m) {
+            const v = Number(m[1]) || 0;
+            const u = m[2].toLowerCase();
+            secs = u === "h" ? v * 3600 : (u === "m" ? v * 60 : v);
+          }
+        }
+        if (!(secs > 0)) continue;
+        let pctLow = Number(st.pctLow);
+        let pctHigh = Number(st.pctHigh);
+        if (!Number.isFinite(pctLow) || pctLow <= 0) {
+          const pm = String(st.pctText || "").match(/(\d+)(?:\D+(\d+))?/);
+          pctLow = pm ? Number(pm[1]) : 60;
+          pctHigh = (pm && pm[2]) ? Number(pm[2]) : pctLow;
+        }
+        if (!Number.isFinite(pctHigh) || pctHigh <= 0) pctHigh = pctLow;
+        blocks.push({
+          secs,
+          pctLow,
+          pctHigh,
+          color: st.zone?.color || "#38bdf8",
+          zoneKey: st.zone?.key || ""
+        });
+      }
+    }
+  }
+  if (!blocks.length) return "";
+
+  const totalSecs = blocks.reduce((s, b) => s + b.secs, 0);
+  const maxPct = Math.max(115, ...blocks.map(b => b.pctHigh)) + 10;
+  const W = 360, H = 128;
+  const padL = 6, padR = 6, padT = 14, padB = 20;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const yForPct = p => padT + plotH - Math.max(0, Math.min(1, p / maxPct)) * plotH;
+
+  let x = padL;
+  const shapes = [];
+  for (const b of blocks) {
+    const bw = Math.max(2, (b.secs / totalSecs) * plotW);
+    const x1 = x;
+    const x2 = Math.min(W - padR, x + bw - 0.8);
+    const yBase = padT + plotH;
+    if (Math.abs(b.pctHigh - b.pctLow) >= 3) {
+      const y1 = yForPct(b.pctLow);
+      const y2 = yForPct(b.pctHigh);
+      shapes.push(`<polygon points="${x1.toFixed(1)},${yBase} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${yBase}" fill="${b.color}" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.6"/>`);
+    } else {
+      const yTop = yForPct(b.pctHigh);
+      const bh = Math.max(2, yBase - yTop);
+      shapes.push(`<rect x="${x1.toFixed(1)}" y="${yTop.toFixed(1)}" width="${Math.max(1.5, x2 - x1).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${b.color}" fill-opacity="0.88"/>`);
+    }
+    x += bw;
+  }
+
+  const ftpY = yForPct(100);
+  const totalMins = Math.round(totalSecs / 60);
+  const midMins = Math.round(totalMins / 2);
+
+  return `
+    <div style="background:#0b1220; border:1px solid var(--border); border-radius:10px; padding:10px 10px 6px; margin-bottom:2px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <span style="font-size:11px; font-weight:800; color:var(--accent); letter-spacing:0.04em; text-transform:uppercase;">Workout Profile</span>
+        <span style="font-size:11px; color:#94a3b8; font-weight:600;">FTP ${Math.round(Number(ftp) || DEFAULT_FTP)}W (dashed line)</span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Workout intensity profile chart">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.28)" stroke-width="1"/>
+        <line x1="${padL}" y1="${ftpY.toFixed(1)}" x2="${W - padR}" y2="${ftpY.toFixed(1)}" stroke="rgba(248,250,252,0.45)" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="${W - padR - 2}" y="${(ftpY - 3).toFixed(1)}" text-anchor="end" fill="#cbd5e1" font-size="8.5" font-weight="700">100% FTP</text>
+        ${shapes.join("")}
+        <text x="${padL}" y="${H - 5}" text-anchor="start" fill="#94a3b8" font-size="8.5">0m</text>
+        <text x="${(W / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="#94a3b8" font-size="8.5">${midMins}m</text>
+        <text x="${W - padR}" y="${H - 5}" text-anchor="end" fill="#94a3b8" font-size="8.5">${totalMins}m</text>
+      </svg>
+    </div>
+  `;
 }
