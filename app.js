@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=430").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=431").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -615,14 +615,19 @@ if ("serviceWorker" in navigator) {
     }
 
     function get42dEstimatedFtp() {
-      const fromCurve = powerCurve?.eftp ?? extractEstimatedFtpFromCurve(powerCurve?.raw || powerCurve);
-      if (Number.isFinite(Number(fromCurve)) && Number(fromCurve) > 50) return Math.round(Number(fromCurve));
+      const rawCurve = powerCurve?.raw || powerCurve;
+      const curveEftp = Number(rawCurve?.eftp ?? rawCurve?.icu_eftp ?? rawCurve?.estimated_ftp ?? powerCurve?.eftp);
+      if (Number.isFinite(curveEftp) && curveEftp >= 100 && curveEftp <= 650) return Math.round(curveEftp);
+
       try {
         const cached = safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
-        const cachedEftp = cached?.eftp ?? extractEstimatedFtpFromCurve(cached?.raw || cached);
-        if (Number.isFinite(Number(cachedEftp)) && Number(cachedEftp) > 50) return Math.round(Number(cachedEftp));
+        const cRaw = cached?.raw || cached;
+        const cEftp = Number(cRaw?.eftp ?? cRaw?.icu_eftp ?? cRaw?.estimated_ftp ?? cached?.eftp);
+        if (Number.isFinite(cEftp) && cEftp >= 100 && cEftp <= 650) return Math.round(cEftp);
       } catch {}
-      return null;
+
+      const fallback = extractEstimatedFtpFromCurve(rawCurve);
+      return Number.isFinite(Number(fallback)) && Number(fallback) >= 100 ? Math.round(Number(fallback)) : null;
     }
 
     // ============================================================
@@ -5853,9 +5858,13 @@ function computeCpAndWPrimeFromCurve(curveObj) {
   const cp = num / den;
   const wPrimeJ = meanWork - cp * meanT;
   if (!(cp > 80 && cp < 700 && wPrimeJ > 2000 && wPrimeJ < 80000)) return null;
+  const directWPrime = Number(curveObj?.w_prime ?? curveObj?.wPrime ?? curveObj?.icu_w_prime);
+  const finalWPrimeKj = (Number.isFinite(directWPrime) && directWPrime > 1000 && directWPrime < 120000)
+    ? Number((directWPrime / 1000).toFixed(1))
+    : Number((wPrimeJ / 1000).toFixed(1));
   return {
     cpWatts: Math.round(cp),
-    wPrimeKj: Number((wPrimeJ / 1000).toFixed(1)),
+    wPrimeKj: finalWPrimeKj,
     pointsUsed: n
   };
 }
@@ -6003,7 +6012,7 @@ var lastGeminiModelUsed = window.lastGeminiModelUsed || null;
 
 function getFtpSourceLabel() {
   const liveEftp = typeof get42dEstimatedFtp === "function" ? Number(get42dEstimatedFtp()) : 0;
-  if (Number.isFinite(liveEftp) && liveEftp >= 100 && liveEftp <= 600) {
+  if (Number.isFinite(liveEftp) && liveEftp >= 100 && liveEftp <= 650) {
     return `eFTP ${Math.round(liveEftp)}W (Live ICU)`;
   }
   const latestWithFtp = Array.isArray(cachedWellness)
