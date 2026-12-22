@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=432").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=433").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -1462,7 +1462,16 @@ function extractEstimatedFtpFromCurve(curveObj) {
       }
     ];
 
-    function buildDetailedGpxXml(route) {
+    function escapeXml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
+function buildDetailedGpxXml(route) {
       const pts = [];
       const wps = route.waypoints || [];
       for (let i = 0; i < wps.length - 1; i++) {
@@ -1490,14 +1499,16 @@ function extractEstimatedFtpFromCurve(curveObj) {
         return `      <trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele><time>${ts}</time></trkpt>`;
       }).join("\n");
 
+      const safeTitle = escapeXml(route.title || "Mallorca Route");
+      const safeDesc = escapeXml(route.meta || route.simMeta || "");
       return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Coach Ana - Connected Athlete Lab" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Coach Ana - Connected Athlete Lab" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
   <metadata>
-    <name>${escapeHtml(route.title)}</name>
-    <desc>${escapeHtml(route.meta)}</desc>
+    <name>${safeTitle}</name>
+    <desc>${safeDesc}</desc>
   </metadata>
   <trk>
-    <name>${escapeHtml(route.title)}</name>
+    <name>${safeTitle}</name>
     <type>cycling</type>
     <trkseg>
 ${trkptsXml}
@@ -1602,14 +1613,16 @@ ${trkptsXml}
         return `      <trkpt lat="${p.lat}" lon="${p.lon}"><ele>${p.ele}</ele><time>${ts}</time></trkpt>`;
       }).join("\n");
 
+      const safeTitle = escapeXml(route.title || "Mallorca Route");
+      const safeDesc = escapeXml((route.meta || route.simMeta || "") + " (Road-routed track)");
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Coach Ana - Road Routed GPX" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Coach Ana - Road Routed GPX" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
   <metadata>
-    <name>${escapeHtml(route.title)}</name>
-    <desc>${escapeHtml(route.meta + " (Road-routed track)")}</desc>
+    <name>${safeTitle}</name>
+    <desc>${safeDesc}</desc>
   </metadata>
   <trk>
-    <name>${escapeHtml(route.title)}</name>
+    <name>${safeTitle}</name>
     <type>cycling</type>
     <trkseg>
 ${trkptsXml}
@@ -1639,7 +1652,7 @@ ${trkptsXml}
         lastParsedGpx = parseGpxXml(xml, fileName);
       } catch {}
 
-      const blob = new Blob([xml], { type: "application/gpx+xml;charset=utf-8" });
+      const blob = new Blob([xml], { type: "application/octet-stream" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
