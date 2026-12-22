@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=422").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=423").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -745,6 +745,7 @@ if ("serviceWorker" in navigator) {
       renderOverviewSnapshots();
       renderPowerProfileCard();
       renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       renderNutritionCard();
       drawTrendChart();
       drawDailyLoadChart();
@@ -1845,7 +1846,8 @@ ${recentRidesSummary || "None"}`;
       const currentSig = `${todayStr}|rest=${isRestScheduled}|ovr=${restOverrideToday}|feel=${selectedFeelScore ?? ""}|flag=${readiness.fatigueFlag}|ev=${todayEvents.map(e => e.name).join(",")}|tsb=${readiness.tsb ?? ""}|hrv=${readiness.hrv ?? ""}|slp=${readiness.sleepHours ?? ""}|ride=${rideSig}|gpx=${gpxSig}`;
 
       if (!force && localStorage.getItem("icu_brief_date") === todayStr && localStorage.getItem("icu_brief_sig") === currentSig && localStorage.getItem("icu_cached_brief")) {
-        out.textContent = localStorage.getItem("icu_cached_brief");
+        out.innerHTML = formatCoachMarkdown(localStorage.getItem("icu_cached_brief"));
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
         return;
       }
 
@@ -1871,7 +1873,7 @@ Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5
 3. Debrief: If a ride occurred today (${todayStr}), evaluate pacing/load and recovery; otherwise note the latest ride with its true date.
 4. Fueling/Climb cue: One specific carb/protein or cadence/gradient cue.`;
         const reply = await callGemini(prompt);
-        out.textContent = reply;
+        out.innerHTML = formatCoachMarkdown(reply);
         localStorage.setItem("icu_cached_brief", reply);
         localStorage.setItem("icu_brief_date", todayStr);
         localStorage.setItem("icu_brief_sig", currentSig);
@@ -1895,6 +1897,7 @@ Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5
         localStorage.setItem("icu_rest_override_val", "1");
         renderFeedbackWidget();
         renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
         render7DayCalendar();
         generateDailyBrief(true);
       }
@@ -3088,6 +3091,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       }
       renderFeedbackWidget();
       renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       generateDailyBrief(true);
     }
 
@@ -3097,6 +3101,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
       renderFeedbackWidget();
       renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       render7DayCalendar();
       generateDailyBrief(true);
     }
@@ -3107,6 +3112,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
         localStorage.getItem("icu_rest_override_val") === "1";
       renderFeedbackWidget();
       renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       render7DayCalendar();
       if (getCreds().icuKey) {
         syncAll(false);
@@ -3867,7 +3873,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
 2. Specific training benefit this route delivers toward my Mallorca 5.0 W/kg 4-min climbing goal.
 3. Exact carb/hydration fueling target for this ride while protecting my 78 kg weight cut.`;
         const reply = await callGemini(prompt);
-        out.textContent = reply;
+        out.innerHTML = formatCoachMarkdown(reply);
         if (typeof speakAnaPhrase === "function") {
           speakAnaPhrase(reply, { target: "coach" });
         }
@@ -5137,6 +5143,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
         renderFeedbackWidget();
         renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
         generateDailyBrief(true);
       }
       render7DayCalendar();
@@ -5192,6 +5199,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           localStorage.setItem("icu_rest_override_val", "1");
           renderFeedbackWidget();
           renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
         }
         await syncAll(false);
         setStatus(`Added Rest Day note on ${dateStr}`);
@@ -5771,6 +5779,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       hydrateCachedData();
       renderFeedbackWidget();
       renderYourZonesCard();
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       syncClimbSimDefaults();
       fetchWeather();
 
@@ -5797,6 +5806,7 @@ async function loadCoachProtocols() {
     const res = await fetch("./protocols.json?v=420", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
+      if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       return coachProtocolsCache;
     }
   } catch {}
@@ -6046,4 +6056,27 @@ function renderScienceAiBar() {
   if (preEl && typeof buildScienceTelemetrySnapshot === "function") {
     preEl.textContent = buildScienceTelemetrySnapshot() || "No science telemetry available yet.";
   }
+}
+
+
+function formatCoachMarkdown(text) {
+  const safe = String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof loadCoachProtocols === "function") loadCoachProtocols();
+      if (typeof renderScienceAiBar === "function") renderScienceAiBar();
+    }, 300);
+  });
+} else {
+  setTimeout(() => {
+    if (typeof loadCoachProtocols === "function") loadCoachProtocols();
+    if (typeof renderScienceAiBar === "function") renderScienceAiBar();
+  }, 300);
 }
