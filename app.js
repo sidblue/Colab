@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=426").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=427").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -6122,50 +6122,120 @@ function getEstimatedHrRangeForPct(pct) {
   return "";
 }
 
+function getZonePillStyle(pct) {
+  const p = Number(pct) || 0;
+  if (p <= 55) return "background:rgba(148,163,184,0.16); color:#cbd5e1; border-color:rgba(148,163,184,0.3);";
+  if (p <= 75) return "background:rgba(56,189,248,0.15); color:#7dd3fc; border-color:rgba(56,189,248,0.35);";
+  if (p <= 90) return "background:rgba(34,197,94,0.15); color:#86efac; border-color:rgba(34,197,94,0.35);";
+  if (p <= 105) return "background:rgba(251,191,36,0.16); color:#fde68a; border-color:rgba(251,191,36,0.38);";
+  if (p <= 120) return "background:rgba(249,115,22,0.18); color:#fdba74; border-color:rgba(249,115,22,0.4);";
+  return "background:rgba(239,68,68,0.18); color:#fca5a5; border-color:rgba(239,68,68,0.4);";
+}
+
+function parseStepDurMins(durStr) {
+  const m = String(durStr || "").trim().match(/^(\d+)([smh])$/i);
+  if (!m) return 0;
+  const val = Number(m[1]) || 0;
+  const unit = m[2].toLowerCase();
+  if (unit === "h") return val * 60;
+  if (unit === "s") return val / 60;
+  return val;
+}
+
 function formatWorkoutDescriptionReadable(rawText, ftp) {
   const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
   const text = String(rawText || "").trim();
   if (!text) return "";
 
   const lines = text.split(/\r?\n/);
-  const out = [];
-  let repeatCount = 1;
+  const blocks = [];
+  let current = { title: "Session", reps: 1, steps: [] };
+
+  const flushCurrent = () => {
+    if (current.steps.length || blocks.length === 0 && current.title !== "Session") {
+      blocks.push(current);
+    }
+  };
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line) {
-      out.push("");
-      continue;
-    }
+    if (!line) continue;
+
     const repMatch = line.match(/^Main Set\s+(\d+)x$/i);
     if (repMatch) {
-      repeatCount = Math.max(1, Number(repMatch[1]) || 1);
-      out.push(`<strong>${escapeHtml(line)}</strong> <span style="color:var(--sub); font-size:11.5px;">(repeat ${repeatCount}×)</span>`);
-      continue;
-    }
-    if (/^(Warmup|Main Set|Cooldown)$/i.test(line)) {
-      repeatCount = 1;
-      out.push(`<strong>${escapeHtml(line)}</strong>`);
+      if (current.steps.length) flushCurrent();
+      current = { title: "Main Set", reps: Math.max(1, Number(repMatch[1]) || 1), steps: [] };
       continue;
     }
 
-    const stepMatch = line.match(/^-\s*([0-9]+(?:[sm]|h))\s+(\d+)%(?:\s+(\d+)w)?(.*)$/i);
+    if (/^(Warmup|Main Set|Cooldown)$/i.test(line)) {
+      if (current.steps.length) flushCurrent();
+      current = { title: line, reps: 1, steps: [] };
+      continue;
+    }
+
+    const stepMatch = line.match(/^-\s*([0-9]+(?:[smh]))\s+(\d+)%(?:\s+(\d+)w)?(.*)$/i);
     if (stepMatch) {
       const dur = stepMatch[1];
       const pct = Number(stepMatch[2]);
       const watts = stepMatch[3] ? Number(stepMatch[3]) : Math.round((pct / 100) * safeFtp);
       const zone = getWorkoutZoneLabel(pct);
       const hrRange = getEstimatedHrRangeForPct(pct);
-      const extra = stepMatch[4] ? ` ${escapeHtml(stepMatch[4].trim())}` : "";
-      const hrPart = hrRange ? ` · <span style="color:#fda4af;">~${hrRange}</span>` : "";
-      out.push(
-        `• <strong>${escapeHtml(dur)}</strong> @ <span style="color:#7dd3fc; font-weight:700;">${pct}% FTP</span> (${watts} W) <span style="color:#cbd5e1;">[${zone}]</span>${hrPart}${extra}`
-      );
+      const extra = stepMatch[4] ? stepMatch[4].trim() : "";
+      current.steps.push({ dur, pct, watts, zone, hrRange, extra });
       continue;
     }
 
-    out.push(escapeHtml(line));
+    current.steps.push({ raw: line });
   }
+  if (current.steps.length) flushCurrent();
 
-  return out.join("<br>");
+  if (!blocks.length) return escapeHtml(text);
+
+  const htmlBlocks = blocks.map(blk => {
+    const stepMinsSum = blk.steps.reduce((acc, s) => acc + (s.dur ? parseStepDurMins(s.dur) : 0), 0);
+    const totalBlkMins = Math.round(stepMinsSum * blk.reps);
+    const headerMeta = blk.reps > 1
+      ? `${blk.reps}× repeat · ${totalBlkMins}m total`
+      : (totalBlkMins > 0 ? `${totalBlkMins}m` : "");
+
+    const rowsHtml = blk.steps.map(s => {
+      if (s.raw) {
+        return `<div style="padding:5px 8px; font-size:12px; color:#cbd5e1;">${escapeHtml(s.raw)}</div>`;
+      }
+      const pillStyle = getZonePillStyle(s.pct);
+      const hrHtml = s.hrRange
+        ? `<span style="color:#fda4af; font-size:11.5px; white-space:nowrap;">♥ ${escapeHtml(s.hrRange)}</span>`
+        : "";
+      const extraHtml = s.extra
+        ? `<span style="color:#94a3b8; font-size:11.5px; margin-left:4px;">${escapeHtml(s.extra)}</span>`
+        : "";
+
+      return `
+        <div style="display:grid; grid-template-columns:54px minmax(0,1fr) auto; align-items:center; gap:8px; padding:6px 9px; border-radius:7px; background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.14);">
+          <span style="font-weight:800; color:#f8fafc; font-size:13px; font-variant-numeric:tabular-nums;">${escapeHtml(s.dur)}</span>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0;">
+            <span style="display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; border:1px solid; font-size:11px; font-weight:700; ${pillStyle}">${s.pct}% FTP · ${s.watts}W</span>
+            <span style="color:#94a3b8; font-size:11.5px; font-weight:600;">${escapeHtml(s.zone)}</span>
+            ${extraHtml}
+          </div>
+          ${hrHtml}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div style="background:rgba(2,6,23,0.45); border:1px solid rgba(148,163,184,0.18); border-radius:9px; padding:8px 9px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <span style="font-size:12px; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; color:#e2e8f0;">${escapeHtml(blk.title)}</span>
+          ${headerMeta ? `<span style="font-size:11px; color:#94a3b8; font-weight:600;">${escapeHtml(headerMeta)}</span>` : ""}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px;">
+          ${rowsHtml}
+        </div>
+      </div>
+    `;
+  });
+
+  return `<div style="display:flex; flex-direction:column; gap:8px;">${htmlBlocks.join("")}</div>`;
 }
