@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=433").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=434").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -1652,7 +1652,16 @@ ${trkptsXml}
         lastParsedGpx = parseGpxXml(xml, fileName);
       } catch {}
 
-      const blob = new Blob([xml], { type: "application/octet-stream" });
+      const blob = new Blob([xml], { type: "application/gpx+xml" });
+      const fileObj = typeof File === "function" ? new File([blob], fileName, { type: "application/gpx+xml" }) : null;
+      const canShareFile = !!(
+        fileObj &&
+        typeof navigator !== "undefined" &&
+        typeof navigator.share === "function" &&
+        (!navigator.canShare || navigator.canShare({ files: [fileObj] }))
+      );
+
+      // Always trigger the standard download first so it lands in Downloads
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -1660,7 +1669,18 @@ ${trkptsXml}
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setTimeout(() => URL.revokeObjectURL(url), 2500);
+
+      // On mobile PWAs where Android hides downloaded .gpx in file pickers, open Share Sheet when triggered by tap
+      if (canShareFile && event && event.isTrusted) {
+        try {
+          await navigator.share({ files: [fileObj], title: route.title });
+        } catch (shareErr) {
+          if (shareErr && shareErr.name !== "AbortError") {
+            console.warn("GPX share fallback skipped:", shareErr);
+          }
+        }
+      }
 
       if (typeof setStatus === "function") {
         if (!result.roadSnapped) {
