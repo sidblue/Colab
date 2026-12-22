@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=431").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=432").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -549,7 +549,23 @@ if ("serviceWorker" in navigator) {
       return null;
     }
 
-    function extractEstimatedFtpFromCurve(curveObj) {
+    function pickPreferredPowerModel(curveObj) {
+      if (!curveObj || !Array.isArray(curveObj.powerModels) || !curveObj.powerModels.length) return null;
+      const models = curveObj.powerModels.filter(m => m && typeof m === "object");
+      // Intervals.icu UI eFTP uses FastFitness.Tips (FFT_CURVES) or Morton 3-param (MORTON_3P / MS_3P)
+      // rather than MS_2P (which gave 215W instead of 255W).
+      const preferredOrder = [/FFT_CURVES/i, /MORTON_?3P/i, /MS_?3P/i, /3P/i, /EFTP/i];
+      for (const rx of preferredOrder) {
+        const hit = models.find(m => rx.test(String(m.type || "")));
+        if (hit && Number(hit.ftp ?? hit.eftp ?? hit.criticalPower ?? hit.cp) >= 80) return hit;
+      }
+      // Otherwise prefer any non-MS_2P model with a valid ftp
+      const non2p = models.find(m => !/MS_?2P/i.test(String(m.type || "")) && Number(m.ftp ?? m.eftp ?? m.criticalPower ?? m.cp) >= 80);
+      if (non2p) return non2p;
+      return models[0] || null;
+    }
+
+function extractEstimatedFtpFromCurve(curveObj) {
       if (!curveObj || typeof curveObj !== "object") return null;
 
       for (const k of ["eftp", "icu_eftp", "estimated_ftp", "ftp", "mftp", "indoor_ftp", "icu_pm_ftp"]) {
@@ -557,16 +573,15 @@ if ("serviceWorker" in navigator) {
         if (Number.isFinite(val) && val >= 80 && val <= 650) return Math.round(val);
       }
 
-      // Intervals.icu power-curves response often stores models inside powerModels[] or list[]
-      if (Array.isArray(curveObj.powerModels)) {
-        for (const pm of curveObj.powerModels) {
-          const pmFtp = Number(pm?.ftp ?? pm?.eftp ?? pm?.cp);
-          if (Number.isFinite(pmFtp) && pmFtp >= 80 && pmFtp <= 650) return Math.round(pmFtp);
-        }
+      // Pick Intervals.icu's preferred power model (FFT_CURVES / Morton 3P) over MS_2P
+      const bestModel = pickPreferredPowerModel(curveObj);
+      if (bestModel) {
+        const pmFtp = Number(bestModel.ftp ?? bestModel.eftp ?? bestModel.criticalPower ?? bestModel.cp);
+        if (Number.isFinite(pmFtp) && pmFtp >= 80 && pmFtp <= 650) return Math.round(pmFtp);
       }
+
       if (Array.isArray(curveObj.list) && curveObj.list.length) {
-        const first = curveObj.list[0];
-        const nested = extractEstimatedFtpFromCurve(first);
+        const nested = extractEstimatedFtpFromCurve(curveObj.list[0]);
         if (nested) return nested;
       }
       if (curveObj.curve && typeof curveObj.curve === "object") {
@@ -583,7 +598,6 @@ if ("serviceWorker" in navigator) {
     async function fetchPowerCurves(days = 42) {
       const safeDays = Math.max(7, Math.min(365, Number(days) || 42));
       const candidates = [
-        `/athlete-power-curves?type=Ride&curves=${safeDays}d`,
         `/power-curves?type=Ride&curves=${safeDays}d`,
         `/power-curves?type=Ride&days=${safeDays}`,
         `/power-curves?days=${safeDays}`,
@@ -5835,6 +5849,19 @@ async function loadCoachProtocols() {
 }
 
 function computeCpAndWPrimeFromCurve(curveObj) {
+  if (curveObj && typeof curveObj === "object" && typeof pickPreferredPowerModel === "function") {
+    const pm = pickPreferredPowerModel(curveObj);
+    const pmCp = Number(pm?.criticalPower ?? pm?.cp ?? pm?.ftp);
+    const pmW = Number(pm?.wPrime ?? pm?.w_prime);
+    if (Number.isFinite(pmCp) && pmCp >= 80 && pmCp <= 650 && Number.isFinite(pmW) && pmW > 1000 && pmW < 120000) {
+      return {
+        cpWatts: Math.round(pmCp),
+        wPrimeKj: Number((pmW / 1000).toFixed(1)),
+        pointsUsed: pm?.inputPointIndexes?.length || 2,
+        modelType: pm?.type || "ICU"
+      };
+    }
+  }
   const durations = [180, 240, 480, 720, 1200, 1800, 3600];
   const pairs = [];
   for (const t of durations) {
