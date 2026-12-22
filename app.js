@@ -2047,7 +2047,7 @@ Rules:
 1. Respect [COMPLETED] rides and [SCHEDULED IN ICU] events unless readiness flags or TSB require a swap.
 2. Winter Commute Baseline (Mon–Fri): 30m AM + 30m PM easy commute (Z1–Z2, ~35–50 TSS/day, ~175–250 TSS/week already spoken for). Do NOT add junk miles.
 3. Quality Extension Pattern: Keep Mon, Wed, Fri strictly easy Z1–Z2 commutes. Use a 15–20m extension on the PM commute (45–50m total evening leg) for Tue (Key Session #1: 4×4m VO2max/climbing @ ${ftp}W eFTP) and Thu (Key Session #2: 2×12m or 3×8m Sweet Spot/Threshold). Auto-downgrade Thursday to 30m easy if TSB < -12.
-4. Weekend Structure: Saturday is Rest (or optional 30m easy) to protect freshness; Sunday is the locked Group Ride anchor with mates.
+4. Weekend Structure: Saturday is Rest (or optional 30m easy) to protect freshness; Sunday is the locked Hard Group Ride anchor with mates (~160–185 TSS, Tempo/Sweet Spot/VO2 spikes). Treat Monday's commute strictly as a Z1–Z2 recovery flush to absorb Sunday's load before Tuesday's VO2max session.
 5. Citations & honesty: Include "protocolRef" (e.g. "DIST-01", "REC-01") on every day object, and note any missing telemetry in "rationale" instead of guessing.
 6. Output: First 3–4 concise bullets on the block's TSB forecast and climbing focus, then <PLAN_JSON>[ ... ]</PLAN_JSON> with all 7 days.
 Schema per day:
@@ -4807,18 +4807,18 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         };
       }
 
-      // Sunday = Group Ride (locked anchor with mates)
+      // Sunday = Hard Group Ride (locked anchor with mates — high TSS)
       return {
         source: `Wk ${wk}/12 · Locked Weekend Anchor`,
         isRest: false,
-        name: "Sunday Group Ride",
+        name: "Sunday Group Ride (Hard)",
         type: "Ride",
         durationMins: 150,
-        tss: 135,
-        rationale: "Locked anchor ride with your mates. Fuel 60–75 g carbs/hr and enjoy the aerobic volume.",
+        tss: 170,
+        rationale: "Hard locked anchor ride with your mates (Tempo/Sweet Spot/VO2 surges). Fuel 75–90 g carbs/hr; expect higher fatigue going into Monday's Z1–Z2 recovery commute.",
         description: formatKarooSafeSteps([
-          { header: "Group Ride (Open)" },
-          { dur: "150m", pct: 74 }
+          { header: "Hard Group Ride (Open)" },
+          { dur: "150m", pct: 84 }
         ], ftp)
       };
     }
