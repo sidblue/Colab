@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=428").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=429").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -6325,6 +6325,14 @@ function renderWorkoutProfileSvg(parsed, ftp) {
         <text x="${(W / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="#94a3b8" font-size="8.5">${midMins}m</text>
         <text x="${W - padR}" y="${H - 5}" text-anchor="end" fill="#94a3b8" font-size="8.5">${totalMins}m</text>
       </svg>
+      <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:4px; font-size:10px; color:#94a3b8;">
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#94a3b8; display:inline-block;"></span>Z1 Rec</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#38bdf8; display:inline-block;"></span>Z2 End</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#22c55e; display:inline-block;"></span>Z3 Temp</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#f59e0b; display:inline-block;"></span>Z4 Thr</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#ef4444; display:inline-block;"></span>Z5 VO2</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#a78bfa; display:inline-block;"></span>Z6+ Ana</span>
+      </div>
     </div>
   `;
 }
