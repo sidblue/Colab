@@ -2442,23 +2442,38 @@ Cooldown
     // ============================================================
     // COLOURFUL WORKOUT EFFECTIVENESS RATING ENGINE
     // ============================================================
-    function findMatchedPlannedEventForRide(ride) {
+    function findMatchedPlannedEventForRide(ride, usedEventIds = null) {
       if (!ride) return null;
       const rDate = (ride.start_date_local || "").slice(0, 10);
       const allEvents = []
         .concat(Array.isArray(window.cachedEvents) ? window.cachedEvents : [])
+        .concat(Array.isArray(typeof cachedAllUpcomingEvents !== "undefined" ? cachedAllUpcomingEvents : null) ? cachedAllUpcomingEvents : [])
         .concat(Array.isArray(typeof cachedUpcoming !== "undefined" ? cachedUpcoming : null) ? cachedUpcoming : []);
       if (!allEvents.length) return null;
 
+      const isUsable = ev => ev && (!usedEventIds || !usedEventIds.has(String(ev.id)));
+
       if (ride.paired_event_id != null) {
-        const direct = allEvents.find(e => e && String(e.id) === String(ride.paired_event_id));
+        const direct = allEvents.find(e => isUsable(e) && String(e.id) === String(ride.paired_event_id));
         if (direct) return direct;
       }
-      return allEvents.find(e => {
-        if (!e) return false;
+
+      const sameDayWorkouts = allEvents.filter(e => {
+        if (!isUsable(e)) return false;
         const eDate = (e.start_date_local || e.date || "").slice(0, 10);
         return eDate === rDate && (e.category === "WORKOUT" || e.workout_doc || e.icu_training_load > 0 || e.moving_time > 0);
-      }) || null;
+      });
+      if (!sameDayWorkouts.length) return null;
+
+      const rideMs = Date.parse(ride.start_date_local || "");
+      if (!Number.isFinite(rideMs)) return sameDayWorkouts[0];
+
+      sameDayWorkouts.sort((a, b) => {
+        const aMs = Date.parse(a.start_date_local || `${rDate}T09:00:00`);
+        const bMs = Date.parse(b.start_date_local || `${rDate}T09:00:00`);
+        return Math.abs(aMs - rideMs) - Math.abs(bMs - rideMs);
+      });
+      return sameDayWorkouts[0];
     }
 
     function computeWorkoutEffectiveness(ride, planned) {
@@ -2742,13 +2757,28 @@ Cooldown
         return;
       }
 
+      const usedPlannedIds = new Set();
+      const matchedEventByRideId = new Map();
+      const ridesByPriority = cachedRides.slice(0, 14).slice().sort((a, b) => {
+        const aScore = Number(a.icu_training_load || 0) * 10 + Number(a.icu_weighted_avg_watts || a.average_watts || 0);
+        const bScore = Number(b.icu_training_load || 0) * 10 + Number(b.icu_weighted_avg_watts || b.average_watts || 0);
+        return bScore - aScore;
+      });
+      for (const pr of ridesByPriority) {
+        const ev = findMatchedPlannedEventForRide(pr, usedPlannedIds);
+        if (ev && ev.id != null) {
+          usedPlannedIds.add(String(ev.id));
+          matchedEventByRideId.set(String(pr.id), ev);
+        }
+      }
+
       const activeIdStr = activeRide ? String(activeRide.id) : "";
       list.innerHTML = cachedRides.slice(0, 14).map(r => {
         const isSelected = String(r.id) === activeIdStr;
         const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
         const rowNp = Math.round(r.icu_weighted_avg_watts || r.average_watts || 0);
         const rowTss = Math.round(r.icu_training_load || 0);
-        const rowEff = computeWorkoutEffectiveness(r, findMatchedPlannedEventForRide(r));
+        const rowEff = computeWorkoutEffectiveness(r, matchedEventByRideId.get(String(r.id)) || null);
         const rowEffBadge = rowEff ? `<span class="eff-pill eff-pill-${rowEff.tier}" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">${rowEff.grade} ${rowEff.total}</span>` : "";
         return `
           <div class="ride-row" style="padding:8px 0; ${isSelected ? "background:rgba(56,189,248,0.09); margin:0 -8px; padding:8px 8px; border-radius:8px; border-bottom-color:transparent;" : ""}" onclick="selectDebriefRide('${escapeHtml(String(r.id))}')">
