@@ -2464,15 +2464,43 @@ Cooldown
         return eDate === rDate && (e.category === "WORKOUT" || e.workout_doc || e.icu_training_load > 0 || e.moving_time > 0);
       });
       if (!sameDayWorkouts.length) return null;
+      if (sameDayWorkouts.length === 1) return sameDayWorkouts[0];
 
+      const rideLoad = Number(ride.icu_training_load || 0);
+      const rideDur = Number(ride.moving_time || 0);
       const rideMs = Date.parse(ride.start_date_local || "");
-      if (!Number.isFinite(rideMs)) return sameDayWorkouts[0];
+      const rideName = String(ride.name || "").toLowerCase();
+      const keywords = ["vo2", "sweet spot", "threshold", "tempo", "commute", "recovery", "endurance", "group", "sprint", "interval", "climb", "easy", "z2", "z1"];
 
-      sameDayWorkouts.sort((a, b) => {
-        const aMs = Date.parse(a.start_date_local || `${rDate}T09:00:00`);
-        const bMs = Date.parse(b.start_date_local || `${rDate}T09:00:00`);
-        return Math.abs(aMs - rideMs) - Math.abs(bMs - rideMs);
-      });
+      const scoreCandidate = ev => {
+        let score = 0;
+        const evLoad = Number(ev.icu_training_load || ev.load || 0);
+        const evDur = Number(ev.moving_time || ev.duration || 0);
+        const evName = String(ev.name || "").toLowerCase();
+
+        // 1. Training load / TSS similarity (up to 40 pts)
+        if (rideLoad > 0 && evLoad > 0) {
+          const loadRatio = Math.min(rideLoad, evLoad) / Math.max(rideLoad, evLoad);
+          score += loadRatio * 40;
+        }
+        // 2. Duration similarity (up to 30 pts)
+        if (rideDur > 0 && evDur > 0) {
+          const durRatio = Math.min(rideDur, evDur) / Math.max(rideDur, evDur);
+          score += durRatio * 30;
+        }
+        // 3. Name keyword overlap (up to 20 pts)
+        const hits = keywords.filter(k => rideName.includes(k) && evName.includes(k)).length;
+        if (hits > 0) score += Math.min(20, hits * 10);
+        // 4. Time-of-day proximity (up to 10 pts)
+        const evMs = Date.parse(ev.start_date_local || `${rDate}T09:00:00`);
+        if (Number.isFinite(rideMs) && Number.isFinite(evMs)) {
+          const diffHours = Math.abs(evMs - rideMs) / 3600000;
+          score += Math.max(0, 10 - diffHours * 1.25);
+        }
+        return score;
+      };
+
+      sameDayWorkouts.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
       return sameDayWorkouts[0];
     }
 
@@ -2482,8 +2510,9 @@ Cooldown
       const actualLoad = Number(ride.icu_training_load || 0);
       const actualDur = Number(ride.moving_time || 0);
       const actualNp = Number(ride.icu_weighted_avg_watts || ride.average_watts || 0);
-      const actualIf = ftp > 0 && actualNp > 0 ? actualNp / ftp : Number(ride.icu_intensity || 0) / 100;
-      const actualEf = Number(ride.icu_efficiency_factor || (ride.average_heartrate > 0 && actualNp > 0 ? actualNp / ride.average_heartrate : 0));
+      const hasPower = actualNp > 0;
+      const actualIf = hasPower && ftp > 0 ? actualNp / ftp : (hasPower ? Number(ride.icu_intensity || 0) / 100 : 0);
+      const actualEf = hasPower ? Number(ride.icu_efficiency_factor || (ride.average_heartrate > 0 ? actualNp / ride.average_heartrate : 0)) : 0;
 
       let plannedLoad = planned ? Number(planned.icu_training_load || planned.load || 0) : 0;
       let plannedDur = planned ? Number(planned.moving_time || planned.duration || 0) : 0;
@@ -2507,21 +2536,29 @@ Cooldown
         loadScore = Math.max(25, Math.min(100, Math.round(100 - Math.abs(1 - ratio) * 90)));
       }
 
-      // 2. Intensity / Target Hit (35%)
+      // 2. Intensity / Target Hit (35% when power present; guarded when 0W)
       let intScore = 78;
-      if (plannedIf > 0 && actualIf > 0) {
+      if (hasPower && plannedIf > 0 && actualIf > 0) {
         const diff = Math.abs(actualIf - plannedIf);
         intScore = Math.max(25, Math.min(100, Math.round(100 - diff * 240)));
+      } else if (!hasPower) {
+        intScore = loadScore;
       }
 
-      // 3. Execution Quality / EF (30%)
+      // 3. Execution Quality / EF (30% when power present; guarded when 0W)
       let execScore = 82;
-      if (actualEf >= 1.55) execScore = 96;
-      else if (actualEf >= 1.35) execScore = 88;
-      else if (actualEf >= 1.15) execScore = 78;
-      else if (actualEf > 0) execScore = 66;
+      if (hasPower) {
+        if (actualEf >= 1.55) execScore = 96;
+        else if (actualEf >= 1.35) execScore = 88;
+        else if (actualEf >= 1.15) execScore = 78;
+        else if (actualEf > 0) execScore = 66;
+      } else if (ride.average_heartrate > 0) {
+        execScore = 80;
+      }
 
-      const total = Math.max(1, Math.min(100, Math.round(loadScore * 0.35 + intScore * 0.35 + execScore * 0.30)));
+      const total = hasPower
+        ? Math.max(1, Math.min(100, Math.round(loadScore * 0.35 + intScore * 0.35 + execScore * 0.30)))
+        : Math.max(1, Math.min(100, Math.round(loadScore * 0.65 + execScore * 0.35)));
 
       let grade = "B", label = "Solid Session", tier = "solid";
       if (total >= 88) { grade = "A+"; label = "Nailed It"; tier = "elite"; }
