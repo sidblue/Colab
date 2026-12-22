@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=425").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=426").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -5014,7 +5014,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
                   ${escapeHtml(ev.category || "WORKOUT")} • ${escapeHtml(ev.type || "Ride")}${durStr ? " • " + durStr : ""}${loadStr ? " • " + loadStr : ""}
                 </div>
               </div>
-              ${descPreview ? `<pre style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#cbd5e1; white-space:pre-wrap; font-family:inherit; line-height:1.5;">${escapeHtml(descPreview)}</pre>` : ""}
+              ${descPreview ? `<div style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#e2e8f0; line-height:1.55;">${formatWorkoutDescriptionReadable(descPreview, ftp)}</div>` : ""}
               ${evId ? `
                 <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.18);" onclick="event.stopPropagation();">
                   <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600;" onclick="editScheduledEventInBuilder('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}')">Edit</button>
@@ -5043,7 +5043,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
                 ${rec.isRest ? "Rest day (0 TSS)" : `${rec.durationMins}m • ~${rec.tss} TSS`} • ${escapeHtml(rec.rationale)}
               </div>
             </div>
-            ${rec.description ? `<pre style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#cbd5e1; white-space:pre-wrap; font-family:inherit; line-height:1.5;">${escapeHtml(rec.description)}</pre>` : ""}
+            ${rec.description ? `<div style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#e2e8f0; line-height:1.55;">${formatWorkoutDescriptionReadable(rec.description, ftp)}</div>` : ""}
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.18);" onclick="event.stopPropagation();">
               ${rec.isSkipped
                 ? `<button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:700; color:var(--green); border-color:rgba(34,197,94,0.45);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', false)">Restore</button>`
@@ -6079,4 +6079,93 @@ if (document.readyState === "loading") {
     if (typeof loadCoachProtocols === "function") loadCoachProtocols();
     if (typeof renderScienceAiBar === "function") renderScienceAiBar();
   }, 300);
+}
+
+
+function getWorkoutZoneLabel(pct) {
+  const p = Number(pct) || 0;
+  if (p <= 0) return "";
+  if (p <= 55) return "Z1 Rec";
+  if (p <= 75) return "Z2 End";
+  if (p <= 90) return "Z3 Temp";
+  if (p <= 105) return "Z4 Thr";
+  if (p <= 120) return "Z5 VO2";
+  return "Z6+ Ana";
+}
+
+function getEstimatedHrRangeForPct(pct) {
+  const p = Number(pct) || 0;
+  if (p <= 0) return "";
+  const lthr = Number(localStorage.getItem("icu_lthr_bpm") || 0);
+  const maxHr = Number(localStorage.getItem("icu_max_hr_bpm") || 0);
+  // Use LTHR if configured, else fallback to typical 167 bpm threshold from Intervals settings only if user saves it
+  if (lthr >= 110 && lthr <= 210) {
+    let low = 0.55, high = 0.65;
+    if (p <= 55) { low = 0.50; high = 0.68; }
+    else if (p <= 75) { low = 0.69; high = 0.83; }
+    else if (p <= 90) { low = 0.84; high = 0.94; }
+    else if (p <= 105) { low = 0.95; high = 1.05; }
+    else if (p <= 120) { low = 1.06; high = 1.15; }
+    else { low = 1.15; high = 1.25; }
+    return `${Math.round(lthr * low)}–${Math.round(lthr * high)} bpm`;
+  }
+  if (maxHr >= 140 && maxHr <= 230) {
+    let low = 0.55, high = 0.65;
+    if (p <= 55) { low = 0.50; high = 0.60; }
+    else if (p <= 75) { low = 0.60; high = 0.72; }
+    else if (p <= 90) { low = 0.72; high = 0.82; }
+    else if (p <= 105) { low = 0.82; high = 0.90; }
+    else if (p <= 120) { low = 0.90; high = 0.97; }
+    else { low = 0.97; high = 1.00; }
+    return `${Math.round(maxHr * low)}–${Math.round(maxHr * high)} bpm`;
+  }
+  return "";
+}
+
+function formatWorkoutDescriptionReadable(rawText, ftp) {
+  const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+  const text = String(rawText || "").trim();
+  if (!text) return "";
+
+  const lines = text.split(/\r?\n/);
+  const out = [];
+  let repeatCount = 1;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      out.push("");
+      continue;
+    }
+    const repMatch = line.match(/^Main Set\s+(\d+)x$/i);
+    if (repMatch) {
+      repeatCount = Math.max(1, Number(repMatch[1]) || 1);
+      out.push(`<strong>${escapeHtml(line)}</strong> <span style="color:var(--sub); font-size:11.5px;">(repeat ${repeatCount}×)</span>`);
+      continue;
+    }
+    if (/^(Warmup|Main Set|Cooldown)$/i.test(line)) {
+      repeatCount = 1;
+      out.push(`<strong>${escapeHtml(line)}</strong>`);
+      continue;
+    }
+
+    const stepMatch = line.match(/^-\s*([0-9]+(?:[sm]|h))\s+(\d+)%(?:\s+(\d+)w)?(.*)$/i);
+    if (stepMatch) {
+      const dur = stepMatch[1];
+      const pct = Number(stepMatch[2]);
+      const watts = stepMatch[3] ? Number(stepMatch[3]) : Math.round((pct / 100) * safeFtp);
+      const zone = getWorkoutZoneLabel(pct);
+      const hrRange = getEstimatedHrRangeForPct(pct);
+      const extra = stepMatch[4] ? ` ${escapeHtml(stepMatch[4].trim())}` : "";
+      const hrPart = hrRange ? ` · <span style="color:#fda4af;">~${hrRange}</span>` : "";
+      out.push(
+        `• <strong>${escapeHtml(dur)}</strong> @ <span style="color:#7dd3fc; font-weight:700;">${pct}% FTP</span> (${watts} W) <span style="color:#cbd5e1;">[${zone}]</span>${hrPart}${extra}`
+      );
+      continue;
+    }
+
+    out.push(escapeHtml(line));
+  }
+
+  return out.join("<br>");
 }
