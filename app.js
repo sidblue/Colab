@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=424").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=425").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -5798,7 +5798,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
 // Deterministic CP/W', durability/decoupling, TSB forecast,
 // protocol loading & plan validation
 // ============================================================
-let coachProtocolsCache = null;
+var coachProtocolsCache = window.coachProtocolsCache || null;
 
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
