@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=421").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=422").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -1692,6 +1692,9 @@ ${trkptsXml}
         });
 
         if (res.ok) {
+          lastGeminiModelUsed = model;
+          try { localStorage.setItem("icu_last_gemini_model", model); } catch {}
+          if (typeof renderScienceAiBar === "function") renderScienceAiBar();
           const data = await res.json();
           return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini.";
         }
@@ -1872,6 +1875,7 @@ Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5
         localStorage.setItem("icu_cached_brief", reply);
         localStorage.setItem("icu_brief_date", todayStr);
         localStorage.setItem("icu_brief_sig", currentSig);
+        if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       } catch (err) {
         out.textContent = `Could not generate brief: ${err.message}`;
       }
@@ -5963,4 +5967,83 @@ function validateAndSanitizePlanDays(daysArray) {
   }
 
   return { validDays, warnings };
+}
+
+
+// ============================================================
+// SCIENCE AI VISUAL STATUS BAR & INSPECTOR (v422)
+// ============================================================
+let lastGeminiModelUsed = null;
+
+function getFtpSourceLabel() {
+  const liveEftp = typeof get42dEstimatedFtp === "function" ? Number(get42dEstimatedFtp()) : 0;
+  if (Number.isFinite(liveEftp) && liveEftp >= 100 && liveEftp <= 600) {
+    return `eFTP ${Math.round(liveEftp)}W (Live ICU)`;
+  }
+  const latestWithFtp = Array.isArray(cachedWellness)
+    ? [...cachedWellness].reverse().find(w => w && Number(w.ftp) >= 100 && Number(w.ftp) <= 600)
+    : null;
+  if (latestWithFtp) return `Wellness ${Math.round(Number(latestWithFtp.ftp))}W`;
+  const manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
+  if (manualFtp >= 100 && manualFtp <= 600) return `Manual ${Math.round(manualFtp)}W`;
+  return `Default ${DEFAULT_FTP}W`;
+}
+
+function renderScienceAiBar() {
+  const ftpEl = document.getElementById("sciPillFtp");
+  const cpEl = document.getElementById("sciPillCp");
+  const tsbEl = document.getElementById("sciPillTsb");
+  const modelEl = document.getElementById("sciPillModel");
+  const protoEl = document.getElementById("scienceProtoStatus");
+  const preEl = document.getElementById("scienceInputsPre");
+
+  if (ftpEl) ftpEl.textContent = getFtpSourceLabel();
+
+  const rawCurve = powerCurve?.raw || powerCurve || safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null")?.raw;
+  const cpModel = typeof computeCpAndWPrimeFromCurve === "function" ? computeCpAndWPrimeFromCurve(rawCurve) : null;
+  if (cpEl) {
+    cpEl.textContent = cpModel
+      ? `CP ${cpModel.cpWatts}W • W' ${cpModel.wPrimeKj} kJ`
+      : `CP / W': awaiting curve`;
+  }
+
+  const planItems = typeof get7DayPlanItems === "function" ? get7DayPlanItems() : [];
+  const forecastInput = planItems.map(d => ({
+    date: d.dateStr,
+    targetTSS: d.completedToday?.length
+      ? d.completedToday.reduce((s, r) => s + (Number(r.icu_training_load) || 0), 0)
+      : (d.scheduledEvents?.length
+          ? d.scheduledEvents.reduce((s, e) => s + (Number(e.icu_training_load) || 0), 0)
+          : (d.recommendation?.isRest ? 0 : (Number(d.recommendation?.tss) || 0)))
+  }));
+  const forecast = typeof forecast7DayLoad === "function" ? forecast7DayLoad(forecastInput) : null;
+  if (tsbEl && forecast) {
+    tsbEl.textContent = `7d TSB: ${forecast.projectedTsb >= 0 ? "+" : ""}${forecast.projectedTsb}`;
+    if (forecast.projectedTsb < -20) {
+      tsbEl.style.background = "rgba(239,68,68,0.18)";
+      tsbEl.style.color = "#fca5a5";
+    } else if (forecast.projectedTsb < -10) {
+      tsbEl.style.background = "rgba(251,191,36,0.16)";
+      tsbEl.style.color = "#fde68a";
+    } else {
+      tsbEl.style.background = "rgba(34,197,94,0.16)";
+      tsbEl.style.color = "#86efac";
+    }
+  }
+
+  if (modelEl) {
+    const savedModel = lastGeminiModelUsed || localStorage.getItem("icu_last_gemini_model") || "";
+    modelEl.textContent = savedModel ? `Model: ${savedModel}` : "Model: ready";
+  }
+
+  if (protoEl) {
+    protoEl.textContent = coachProtocolsCache
+      ? `● protocols.json loaded (v${coachProtocolsCache?.metadata?.version || "1.0"})`
+      : "○ protocols.json not loaded yet (tap Sync or refresh)";
+    protoEl.style.color = coachProtocolsCache ? "#86efac" : "#fbbf24";
+  }
+
+  if (preEl && typeof buildScienceTelemetrySnapshot === "function") {
+    preEl.textContent = buildScienceTelemetrySnapshot() || "No science telemetry available yet.";
+  }
 }
