@@ -1858,7 +1858,11 @@ Today Scheduled: ${eventSummary}
 ${guardInstruction}
 ${rideDebriefInstruction}
 
-Write a clear, punchy daily brief (around 130–170 words) as Ana: state today's call, give a proper debrief of today's ride if one was done today, and give one 78 kg fueling/climbing cue.`;
+Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5.0 W/kg 4-min target, 78 kg cut):
+1. Call: State today's exact intensity/rest decision and cite the governing protocol rule ID if applicable.
+2. Telemetry: Reference CP/W', 4-min W/kg gap, or recent durability (kJ/h / EF) only if present in the snapshot.
+3. Debrief: If a ride occurred today (${todayStr}), evaluate pacing/load and recovery; otherwise note the latest ride with its true date.
+4. Fueling/Climb cue: One specific carb/protein or cadence/gradient cue.`;
         const reply = await callGemini(prompt);
         out.textContent = reply;
         localStorage.setItem("icu_cached_brief", reply);
@@ -1960,15 +1964,16 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
         const startStr = isoDate(0);
         const prompt = `${buildAthleteSnapshot()}
 
-Task: Build a tailored 7-day cycling training plan starting ${startStr} through ${isoDate(6)}.
+Task: Build a 7-day Mallorca climbing block starting ${startStr} through ${isoDate(6)}.
 Rules:
-1. Respect any [COMPLETED] rides or [SCHEDULED IN ICU] workouts already on the calendar unless adjustment is clearly needed, and fill/optimize the remaining days around my current CTL/ATL/TSB, readiness, and 4-min Mallorca climbing goal.
-2. First write a brief 3-4 bullet coaching overview explaining the focus of this 7-day block.
-3. Then output a valid JSON array of all 7 days wrapped strictly in <PLAN_JSON>...</PLAN_JSON> tags.
-Each day object must follow this exact schema:
-{"date":"YYYY-MM-DD","title":"Workout Title","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"Why this session fits today","description":"Warmup\n- 15m 60% ${Math.round(ftp * 0.60)}w\n\nMain Set 4x\n- 4m 110% ${Math.round(ftp * 1.10)}w\n- 3m 50% ${Math.round(ftp * 0.50)}w\n\nCooldown\n- 10m 55% ${Math.round(ftp * 0.55)}w"}
-4. CRITICAL Karoo/Intervals.icu formatting rule: NEVER write inline repeats like "2x20m ... (5m ...)" or parenthesized watts like "(224w)". Always put "Main Set Nx" on its own header line with work and recovery steps on separate "-" lines below it, and ensure the step durations sum to "durationMins".
-For Rest days set "isRest":true, "durationMins":0, "targetTSS":0, "description":"".`;
+1. Respect [COMPLETED] rides and [SCHEDULED IN ICU] events unless readiness flags or TSB require a swap.
+2. Schedule constraints: Keep Mon–Fri sessions <= 75–90m (full-time work window); place longer endurance/climbing rides on Sat/Sun.
+3. Mallorca specificity: Include at most 2 quality climbing days/week (progressing toward 4-min VO2 repeats or sustained threshold/CP work as TSB allows), keep easy days truly Z1/Z2 (no grey-zone drift), and honor any rest override.
+4. Citations & honesty: Include "protocolRef" (e.g. "DIST-01", "REC-01") on every day object, and note any missing telemetry in "rationale" instead of guessing.
+5. Output: First 3–4 concise bullets on the block's TSB forecast and climbing focus, then <PLAN_JSON>[ ... ]</PLAN_JSON> with all 7 days.
+Schema per day:
+{"date":"YYYY-MM-DD","title":"Workout Title","protocolRef":"DIST-01","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"...","description":"Warmup\n- 15m 60% ${Math.round(ftp * 0.60)}w\n\nMain Set 4x\n- 4m 110% ${Math.round(ftp * 1.10)}w\n- 3m 50% ${Math.round(ftp * 0.50)}w\n\nCooldown\n- 10m 55% ${Math.round(ftp * 0.55)}w"}
+6. KAROO RULE: Never use inline repeats like "2x20m ... (5m ...)" or parenthesized watts. Put "Main Set Nx" on its own line, keep step durations summing to durationMins, and use isRest:true / durationMins:0 / targetTSS:0 / description:"" for rest days.`;
 
         const rawReply = await callGemini(prompt);
         const parsedReply = extractAndApplyCoachPlanJson(rawReply);
