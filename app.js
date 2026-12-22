@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=423").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=424").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -5983,7 +5983,7 @@ function validateAndSanitizePlanDays(daysArray) {
 // ============================================================
 // SCIENCE AI VISUAL STATUS BAR & INSPECTOR (v422)
 // ============================================================
-let lastGeminiModelUsed = null;
+var lastGeminiModelUsed = window.lastGeminiModelUsed || null;
 
 function getFtpSourceLabel() {
   const liveEftp = typeof get42dEstimatedFtp === "function" ? Number(get42dEstimatedFtp()) : 0;
