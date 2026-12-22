@@ -1,9 +1,10 @@
-const CACHE_NAME = "coach-ana-v414";
+const CACHE_NAME = "coach-ana-v420";
 const ASSETS = [
   "./",
   "./index.html",
   "./app.js",
-  "./app.js?v=414",
+  "./protocols.json",
+  "./pdc.js",
   "./manifest.json",
   "./icon.jpg",
   "./colab-logo.png",

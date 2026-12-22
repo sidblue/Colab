@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=411").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=420").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -26,7 +26,7 @@ if ("serviceWorker" in navigator) {
       },
       saveDays(daysArray) {
         if (!Array.isArray(daysArray) || !daysArray.length) return {};
-        const ftp = getEffectiveFtp();
+        const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
         const current = this.getOverrides();
         daysArray.forEach(item => {
           if (!item || !item.date) return;
@@ -836,7 +836,7 @@ if ("serviceWorker" in navigator) {
         }
       }
 
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wt = getLatestWeight();
       document.getElementById("ftpKpiVal").textContent = `${ftp}W`;
       document.getElementById("ftpWkgTag").textContent = `${(ftp / wt).toFixed(2)} W/kg`;
@@ -891,7 +891,7 @@ if ("serviceWorker" in navigator) {
       const host = document.getElementById("overviewSnapshotCards");
       if (!host) return;
 
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wt = getLatestWeight();
       const target4mW = Math.round(wt * TARGET_4M_WKG);
       const lastRide = cachedRides[0];
@@ -1004,7 +1004,7 @@ if ("serviceWorker" in navigator) {
         host.appendChild(card);
       }
 
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const defs = getPowerZoneDefs(ftp);
       const activeZones = getActiveSessionZones();
       const latestRide = Array.isArray(cachedRides) && cachedRides.length ? cachedRides[0] : null;
@@ -1702,7 +1702,7 @@ ${trkptsXml}
 
     function buildAthleteSnapshot() {
       const latest = cachedWellness[cachedWellness.length - 1] || {};
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wt = getLatestWeight();
       const todayStr = isoDate(0);
       const recentRidesSummary = cachedRides.slice(0, 5).map(r => {
@@ -1773,7 +1773,9 @@ ${trkptsXml}
           ? `\n- Scheduled Upcoming Events: ${cachedUpcoming.slice(0, 5).map(e => `${(e.start_date_local || "").slice(0, 10)} — ${e.name || e.category}`).join("; ")}.`
           : "");
 
-      return `Athlete Profile & Telemetry:
+      const scienceBlock = typeof buildScienceTelemetrySnapshot === "function" ? buildScienceTelemetrySnapshot() : "";
+ return `Athlete Profile & Telemetry:
+${scienceBlock}
 - Today's Local Date: ${todayStr} (always check ride dates against ${todayStr}—never call a ride from ${todayStr} "yesterday's ride").
 - Coach Persona: Ana coaching a 51yo road cyclist (eFTP ${ftp}W, current weight ${wt.toFixed(1)}kg, target ${TARGET_WEIGHT}kg, goal: 5.0 W/kg 4-min climbing power for Mallorca).
 - Wellness: CTL ${Math.round(latest.ctl || 0)}, ATL ${Math.round(latest.atl || 0)}, TSB ${Math.round((latest.ctl || 0) - (latest.atl || 0))}, Sleep ${latest.sleepSecs ? fmtSleep(latest.sleepSecs) : "N/A"}, HRV ${latest.hrv || "N/A"}ms, RHR ${latest.restingHR || "N/A"}bpm.
@@ -1934,7 +1936,9 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
       let jsonStr = match[1].trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
       const parsed = safeJsonParse(jsonStr, null);
       if (Array.isArray(parsed) && parsed.length) {
-        PlanStore.saveDays(parsed);
+        const checked = validateAndSanitizePlanDays(parsed);
+ PlanStore.saveDays(checked.validDays);
+ if (checked.warnings.length && typeof setStatus === "function") setStatus(checked.warnings[0]);
         return {
           cleanText: `${cleanText}\n\n✓ 7-Day Calendar updated (${parsed.length} days synced).`,
           updatedCount: parsed.length
@@ -1952,7 +1956,7 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
       showError("");
 
       try {
-        const ftp = getEffectiveFtp();
+        const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
         const startStr = isoDate(0);
         const prompt = `${buildAthleteSnapshot()}
 
@@ -2050,7 +2054,7 @@ For Rest days set "isRest":true, "durationMins":0, "targetTSS":0, "description":
       if (inlineWrap) inlineWrap.style.display = "block";
       if (inlineOut) inlineOut.textContent = "Ana is reviewing your ride data...";
 
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wt = getLatestWeight();
       const durStr = fmtDur(ride.moving_time);
       const distKm = ((ride.distance || 0) / 1000).toFixed(1);
@@ -2159,7 +2163,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
     // WORKOUT BUILDER & PUSH TO INTERVALS.ICU
     // ============================================================
     function renderWorkoutBuilderState() {
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const badge = document.getElementById("workoutFtpBadge");
       if (badge) badge.textContent = `FTP ${ftp}W`;
 
@@ -2222,7 +2226,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
     }
 
     async function generateWorkout() {
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const targetDate = document.getElementById("workoutDate")?.value || isoDate(1);
       const targetPhase = get12WeekPhaseForDate(targetDate);
       const goal = document.getElementById("workoutGoal")?.value.trim() || targetPhase?.keySession || "4-minute VO2 max climbing repeats";
@@ -2558,7 +2562,7 @@ Cooldown
         if (insightsEl) insightsEl.innerHTML = "";
         renderLastRidePowerZones(null);
       } else {
-        const ftp = getEffectiveFtp();
+        const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
         const wt = getLatestWeight();
         const dateStr = (activeRide.start_date_local || "").slice(0, 10);
         const startTimeStr = (activeRide.start_date_local || "").slice(11, 16);
@@ -2962,7 +2966,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
 
     function syncClimbSimDefaults() {
       const wt = getLatestWeight();
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wInput = document.getElementById("simRiderWeightKg");
       const pInput = document.getElementById("simClimbWatts");
       if (wInput && !wInput.dataset.touched) wInput.value = (wt + 8.0).toFixed(1);
@@ -3608,7 +3612,7 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
 
       const distKm = +(totalDistM / 1000).toFixed(1);
       const gainM = Math.round(totalGainM);
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wt = getLatestWeight();
       const totalMass = wt + 8.0;
 
@@ -4505,7 +4509,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
     }
 
     function buildDefaultRecommendedWorkoutForDay(dayOffset, dateStr, readiness) {
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const d = new Date(`${dateStr}T12:00:00`);
       const dow = d.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
       const phaseInfo = get12WeekPhaseForDate(dateStr);
@@ -4878,7 +4882,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       if (!listEl) return;
 
       const items = get7DayPlanItems();
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
 
       const startInput = document.getElementById("plan12wStartInput");
       const startIso = getDefaultMondayStart();
@@ -5199,7 +5203,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       if (!rec || rec.isSkipped) return { action: "skipped" };
 
       const existing = findIcuWorkoutForDate(dateStr);
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
 
       if (rec.isRest) {
         if (existing && replaceExisting) {
@@ -5574,7 +5578,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       const bodyEl = document.getElementById("workoutDetailBody");
       if (!modal || !titleEl || !bodyEl) return;
 
-      const ftp = getEffectiveFtp();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       let item = null;
       let badgeLabel = "Workout Details";
       let actionHtml = "";
@@ -5749,7 +5753,8 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       syncSettingsDrawerFields();
       const { icuKey } = getCreds();
 
-      hydrateStravaArchive();
+      loadCoachProtocols().catch(() => {});
+ hydrateStravaArchive();
       hydrateCachedData();
       renderFeedbackWidget();
       renderYourZonesCard();
@@ -5764,3 +5769,189 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         setStatus("Tap the gear icon for API keys");
       }
     })();
+
+
+// ============================================================
+// COACH ANA SCIENCE AI UPGRADE (v420)
+// Deterministic CP/W', durability/decoupling, TSB forecast,
+// protocol loading & plan validation
+// ============================================================
+let coachProtocolsCache = null;
+
+async function loadCoachProtocols() {
+  if (coachProtocolsCache) return coachProtocolsCache;
+  try {
+    const res = await fetch("./protocols.json?v=420", { cache: "no-store" });
+    if (res.ok) {
+      coachProtocolsCache = await res.json();
+      return coachProtocolsCache;
+    }
+  } catch {}
+  return null;
+}
+
+function computeCpAndWPrimeFromCurve(curveObj) {
+  const durations = [180, 240, 480, 720, 1200, 1800, 3600];
+  const pairs = [];
+  for (const t of durations) {
+    const w = typeof getWattsAtDurationFromCurve === "function"
+      ? getWattsAtDurationFromCurve(curveObj, t)
+      : null;
+    if (Number.isFinite(Number(w)) && Number(w) > 50) {
+      pairs.push({ t, workJ: Number(w) * t });
+    }
+  }
+  if (pairs.length < 2) return null;
+  const n = pairs.length;
+  const meanT = pairs.reduce((s, p) => s + p.t, 0) / n;
+  const meanWork = pairs.reduce((s, p) => s + p.workJ, 0) / n;
+  let num = 0, den = 0;
+  for (const p of pairs) {
+    num += (p.t - meanT) * (p.workJ - meanWork);
+    den += (p.t - meanT) * (p.t - meanT);
+  }
+  if (den <= 0) return null;
+  const cp = num / den;
+  const wPrimeJ = meanWork - cp * meanT;
+  if (!(cp > 80 && cp < 700 && wPrimeJ > 2000 && wPrimeJ < 80000)) return null;
+  return {
+    cpWatts: Math.round(cp),
+    wPrimeKj: Number((wPrimeJ / 1000).toFixed(1)),
+    pointsUsed: n
+  };
+}
+
+function computeDurabilityMetrics(rides) {
+  const list = Array.isArray(rides) ? rides.slice(0, 10) : [];
+  const valid = list.filter(r => (Number(r.moving_time) || 0) >= 2400);
+  if (!valid.length) return { sampleCount: 0, avgKjPerHour: null, avgEfficiencyFactor: null, highWorkRides: 0 };
+
+  let kjHrSum = 0, kjHrCnt = 0;
+  let efSum = 0, efCnt = 0;
+  let highWorkRides = 0;
+
+  for (const r of valid) {
+    const hrs = (Number(r.moving_time) || 0) / 3600;
+    const avgW = Number(r.average_watts) || 0;
+    const npW = Number(r.icu_weighted_avg_watts) || avgW;
+    const avgHr = Number(r.average_heartrate) || 0;
+    const kj = Number(r.icu_joules) ? Number(r.icu_joules) / 1000 : (avgW > 0 ? (avgW * Number(r.moving_time)) / 1000 : 0);
+
+    if (kj >= 1500) highWorkRides++;
+    if (hrs > 0 && kj > 0) {
+      kjHrSum += kj / hrs;
+      kjHrCnt++;
+    }
+    const ef = Number(r.icu_efficiency_factor) || (avgHr > 0 && npW > 0 ? npW / avgHr : 0);
+    if (ef > 0) {
+      efSum += ef;
+      efCnt++;
+    }
+  }
+
+  return {
+    sampleCount: valid.length,
+    avgKjPerHour: kjHrCnt ? Math.round(kjHrSum / kjHrCnt) : null,
+    avgEfficiencyFactor: efCnt ? Number((efSum / efCnt).toFixed(2)) : null,
+    highWorkRides
+  };
+}
+
+function forecast7DayLoad(daysArray) {
+  const latest = Array.isArray(cachedWellness) && cachedWellness.length
+    ? cachedWellness[cachedWellness.length - 1]
+    : {};
+  let ctl = Number(latest.ctl) || 0;
+  let atl = Number(latest.atl) || 0;
+  const tauCtl = 42;
+  const tauAtl = 7;
+
+  const byDate = {};
+  (daysArray || []).forEach(d => {
+    if (d && d.date) byDate[String(d.date).slice(0, 10)] = Number(d.targetTSS ?? d.tss ?? 0) || 0;
+  });
+
+  for (let i = 0; i < 7; i++) {
+    const tss = byDate[isoDate(i)] || 0;
+    ctl = ctl + (tss - ctl) / tauCtl;
+    atl = atl + (tss - atl) / tauAtl;
+  }
+  return {
+    projectedCtl: Math.round(ctl),
+    projectedAtl: Math.round(atl),
+    projectedTsb: Math.round(ctl - atl)
+  };
+}
+
+function buildScienceTelemetrySnapshot() {
+  const wt = typeof getLatestWeight === "function" ? getLatestWeight() : 83.0;
+  const rawCurve = powerCurve?.raw || powerCurve || safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null")?.raw;
+  const cpModel = computeCpAndWPrimeFromCurve(rawCurve);
+  const dur = computeDurabilityMetrics(cachedRides);
+  const planItems = typeof get7DayPlanItems === "function" ? get7DayPlanItems() : [];
+  const forecastInput = planItems.map(d => ({
+    date: d.dateStr,
+    targetTSS: d.completedToday?.length
+      ? d.completedToday.reduce((s, r) => s + (Number(r.icu_training_load) || 0), 0)
+      : (d.scheduledEvents?.length
+          ? d.scheduledEvents.reduce((s, e) => s + (Number(e.icu_training_load) || 0), 0)
+          : (d.recommendation?.isRest ? 0 : (Number(d.recommendation?.tss) || 0)))
+  }));
+  const forecast = forecast7DayLoad(forecastInput);
+
+  const lines = [];
+  if (cpModel) {
+    lines.push(`- 2-Param CP/W' Fit: CP ${cpModel.cpWatts}W (${(cpModel.cpWatts / Math.max(30, wt)).toFixed(2)} W/kg), W' ${cpModel.wPrimeKj} kJ (n=${cpModel.pointsUsed} durations).`);
+  }
+  if (dur.sampleCount > 0) {
+    lines.push(`- Durability (${dur.sampleCount} rides >=40m): avg ${dur.avgKjPerHour ?? "N/A"} kJ/h, EF ${dur.avgEfficiencyFactor ?? "N/A"}, ${dur.highWorkRides} rides >=1500 kJ.`);
+  }
+  lines.push(`- 7-Day Load Forecast: CTL ${forecast.projectedCtl}, ATL ${forecast.projectedAtl}, TSB ${forecast.projectedTsb >= 0 ? "+" : ""}${forecast.projectedTsb}.`);
+  if (coachProtocolsCache?.guardrails?.citationRule) {
+    lines.push(`- Protocol Rule: ${coachProtocolsCache.guardrails.citationRule}`);
+  }
+  return lines.join("\n");
+}
+
+function validateAndSanitizePlanDays(daysArray) {
+  if (!Array.isArray(daysArray) || !daysArray.length) return { validDays: [], warnings: ["Empty plan array"] };
+  const readiness = typeof evaluateReadinessFlags === "function" ? evaluateReadinessFlags() : { fatigueFlag: false };
+  const todayStr = isoDate(0);
+  const warnings = [];
+  const validDays = [];
+
+  for (const raw of daysArray) {
+    if (!raw || !raw.date) continue;
+    const dateStr = String(raw.date).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+
+    let isRest = Boolean(raw.isRest) || String(raw.type || "").toLowerCase() === "rest" || Number(raw.durationMins) === 0;
+    let durationMins = isRest ? 0 : Math.max(15, Math.min(360, Math.round(Number(raw.durationMins) || 60)));
+    let targetTSS = isRest ? 0 : Math.max(0, Math.min(350, Math.round(Number(raw.targetTSS ?? raw.tss) || 50)));
+    const title = String(raw.title || raw.name || (isRest ? "Rest & Recovery Day" : "Coach Session")).trim();
+
+    if (dateStr === todayStr && restOverrideToday && !isRest) {
+      isRest = true;
+      durationMins = 0;
+      targetTSS = 0;
+      warnings.push(`Enforced today's rest override on ${dateStr}.`);
+    }
+
+    if (!isRest && readiness.fatigueFlag && /vo2|4x4|5x4|max|interval/i.test(title) && dateStr === todayStr) {
+      durationMins = Math.min(durationMins, 45);
+      targetTSS = Math.min(targetTSS, 35);
+      warnings.push(`Capped high-intensity VO2 prescription on ${dateStr} due to fatigue guardrail.`);
+    }
+
+    validDays.push({
+      ...raw,
+      date: dateStr,
+      title,
+      isRest,
+      durationMins,
+      targetTSS
+    });
+  }
+
+  return { validDays, warnings };
+}
