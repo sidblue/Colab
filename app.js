@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=420").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=421").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -413,12 +413,16 @@ if ("serviceWorker" in navigator) {
     }
 
     function getEffectiveFtp() {
+      const liveEftp = typeof get42dEstimatedFtp === "function" ? Number(get42dEstimatedFtp()) : 0;
+      if (Number.isFinite(liveEftp) && liveEftp >= 100 && liveEftp <= 600) {
+        return Math.round(liveEftp);
+      }
+      const latestWithFtp = Array.isArray(cachedWellness)
+        ? [...cachedWellness].reverse().find(w => w && Number(w.ftp) >= 100 && Number(w.ftp) <= 600)
+        : null;
+      if (latestWithFtp) return Math.round(Number(latestWithFtp.ftp));
       const manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
       if (manualFtp >= 100 && manualFtp <= 600) return Math.round(manualFtp);
-      const latestWithFtp = [...cachedWellness].reverse().find(w => w.ftp && w.ftp > 0);
-      if (latestWithFtp) return Math.round(latestWithFtp.ftp);
-      const est42d = get42dEstimatedFtp();
-      if (est42d) return est42d;
       return DEFAULT_FTP;
     }
 
