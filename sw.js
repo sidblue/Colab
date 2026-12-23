@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-ana-v439";
+const CACHE_NAME = "coach-ana-v440";
 const ASSETS = [
   "./",
   "./index.html",
@@ -56,10 +56,10 @@ self.addEventListener("fetch", event => {
       .then(res => {
         if (res && res.ok) {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone)).catch(() => {});
+          caches.open(CACHE_NAME).then(c => c.put(event.request, clone)).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }))
+      .catch(() => caches.match(event.request))
   );
 });
