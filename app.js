@@ -907,7 +907,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
 
       const gap = prof.gapTo5Wkg4m;
       const gapBadge = gap
-        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : (-gap.wkgGap < 0 ? "-" : "+") + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</span>`
+        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : (gap.wkgGap > 0 ? "+" : "-") + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</span>`
         : "";
 
       host.innerHTML = `
@@ -2116,7 +2116,7 @@ Rules:
 6. Output: First 3–4 concise bullets on the block's TSB forecast and climbing focus, then <PLAN_JSON>[ ... ]</PLAN_JSON> with all 7 days.
 Schema per day:
 {"date":"YYYY-MM-DD","title":"Workout Title","protocolRef":"DIST-01","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"...","description":"Warmup\n- 15m 60% ${Math.round(ftp * 0.60)}w\n\nMain Set 4x\n- 4m 110% ${Math.round(ftp * 1.10)}w\n- 3m 50% ${Math.round(ftp * 0.50)}w\n\nCooldown\n- 10m 55% ${Math.round(ftp * 0.55)}w"}
-6. KAROO RULE: Never use inline repeats like "2x20m ... (5m ...)" or parenthesized watts. Put "Main Set Nx" on its own line, keep step durations summing to durationMins, and use isRest:true / durationMins:0 / targetTSS:0 / description:"" for rest days.`;
+7. KAROO RULE: Never use inline repeats like "2x20m ... (5m ...)" or parenthesized watts. Put "Main Set Nx" on its own line, keep step durations summing to durationMins, and use isRest:true / durationMins:0 / targetTSS:0 / description:"" for rest days.`;
 
         const rawReply = await callGemini(prompt);
         const parsedReply = extractAndApplyCoachPlanJson(rawReply);
@@ -2570,7 +2570,7 @@ Cooldown
 
     function computeWorkoutEffectiveness(ride, planned) {
       if (!ride) return null;
-      const ftp = typeof getEffectiveFtp === "function" ? getEffectiveFtp() : 280;
+      const ftp = typeof getEffectiveFtp === "function" ? getEffectiveFtp() : DEFAULT_FTP;
       const actualLoad = Number(ride.icu_training_load || 0);
       const actualDur = Number(ride.moving_time || 0);
       const actualNp = Number(ride.icu_weighted_avg_watts || ride.average_watts || 0);
