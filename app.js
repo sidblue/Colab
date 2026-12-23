@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=434").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=439").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -800,7 +800,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
       renderOverviewKpis();
       renderOverviewSnapshots();
       renderPowerProfileCard();
-      renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       renderNutritionCard();
       drawTrendChart();
@@ -1061,51 +1060,8 @@ function extractEstimatedFtpFromCurve(curveObj) {
     }
 
     function renderYourZonesCard() {
-      const host = document.getElementById("overviewSnapshotCards");
-      if (!host) return;
-
-      let card = document.getElementById("yourZonesCard");
-      if (!card) {
-        card = document.createElement("div");
-        card.id = "yourZonesCard";
-        card.className = "card";
-        host.appendChild(card);
-      }
-
-      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
-      const defs = getPowerZoneDefs(ftp);
-      const activeZones = getActiveSessionZones();
-      const latestRide = Array.isArray(cachedRides) && cachedRides.length ? cachedRides[0] : null;
-      const pctMap = getZonePctByKeyForRide(latestRide);
-      const hasZonePcts = Object.keys(pctMap).length > 0;
-
-      const rowsHtml = defs.map((z, idx) => {
-        const inSession = activeZones.has(z.key);
-        const pctVal = hasZonePcts ? (pctMap[z.key] ?? 0) : null;
-        return `
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; ${idx < defs.length - 1 ? "border-bottom:1px solid var(--border);" : ""} ${inSession ? "background:rgba(56,189,248,0.08);" : ""}">
-            <div style="display:flex; align-items:center; gap:9px; min-width:0;">
-              <span style="width:3px; height:18px; border-radius:2px; background:${z.color}; flex-shrink:0;"></span>
-              <span style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap;">${escapeHtml(z.key)} · ${escapeHtml(z.name)}</span>
-              ${inSession ? `<span style="font-size:10px; font-weight:800; letter-spacing:0.04em; padding:2px 6px; border-radius:5px; background:rgba(56,189,248,0.18); color:var(--accent); white-space:nowrap;">TODAY</span>` : ""}
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-              <span class="sub" style="color:var(--text); font-weight:600; white-space:nowrap;">${escapeHtml(z.range)}</span>
-              ${pctVal != null ? `<span style="font-size:12px; font-weight:800; color:${z.color}; min-width:34px; text-align:right; white-space:nowrap;">${pctVal}%</span>` : ""}
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      card.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div class="kpi-label">Power Zones · FTP ${ftp} W</div>
-          <span class="sub" style="color:var(--accent); font-weight:700;">${hasZonePcts ? "Latest Ride %" : "Live Targets"}</span>
-        </div>
-        <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
-          ${rowsHtml}
-        </div>
-      `;
+      const existing = document.getElementById("yourZonesCard");
+      if (existing) existing.remove();
     }
 
     function renderNutritionCard() {
@@ -1992,7 +1948,6 @@ Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5
         localStorage.setItem("icu_rest_override_date", isoDate(0));
         localStorage.setItem("icu_rest_override_val", "1");
         renderFeedbackWidget();
-        renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
         render7DayCalendar();
         generateDailyBrief(true);
@@ -3254,7 +3209,6 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
         localStorage.setItem("icu_manual_feel_date", isoDate(0));
       }
       renderFeedbackWidget();
-      renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       generateDailyBrief(true);
     }
@@ -3264,7 +3218,6 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
       localStorage.setItem("icu_rest_override_date", isoDate(0));
       localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
       renderFeedbackWidget();
-      renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       render7DayCalendar();
       generateDailyBrief(true);
@@ -3275,7 +3228,6 @@ Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} k
         localStorage.getItem("icu_rest_override_date") === isoDate(0) &&
         localStorage.getItem("icu_rest_override_val") === "1";
       renderFeedbackWidget();
-      renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       render7DayCalendar();
       if (getCreds().icuKey) {
@@ -5213,7 +5165,6 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         localStorage.setItem("icu_rest_override_date", isoDate(0));
         localStorage.setItem("icu_rest_override_val", restOverrideToday ? "1" : "0");
         renderFeedbackWidget();
-        renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
         generateDailyBrief(true);
       }
@@ -5269,7 +5220,6 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           localStorage.setItem("icu_rest_override_date", isoDate(0));
           localStorage.setItem("icu_rest_override_val", "1");
           renderFeedbackWidget();
-          renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
         }
         await syncAll(false);
@@ -5850,7 +5800,6 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
  hydrateStravaArchive();
       hydrateCachedData();
       renderFeedbackWidget();
-      renderYourZonesCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       syncClimbSimDefaults();
       fetchWeather();
