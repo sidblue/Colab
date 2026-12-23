@@ -1935,7 +1935,7 @@ ${guardInstruction}
 ${rideDebriefInstruction}
 
 Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5.0 W/kg 4-min target, 78 kg cut):
-1. Call: State today's exact intensity/rest decision and cite the governing protocol rule ID if applicable.
+1. Call: State today's exact intensity/rest decision in plain coaching language. Do NOT mention protocolRef, rule IDs, or reference rules (especially when no rule applies).
 2. Telemetry: Reference CP/W', 4-min W/kg gap, or recent durability (kJ/h / EF) only if present in the snapshot.
 3. Debrief: If a ride occurred today (${todayStr}), evaluate pacing/load and recovery; otherwise note the latest ride with its true date.
 4. Fueling/Climb cue: One specific carb/protein or cadence/gradient cue.`;
@@ -6120,7 +6120,11 @@ function renderScienceAiBar() {
 
 
 function formatCoachMarkdown(text) {
-  const safe = String(text || "")
+  const cleaned = String(text || "")
+    .replace(/\s*\(\s*protocolRef\s*:[^)]*\)/gi, "")
+    .replace(/\s*protocolRef\s*:\s*[^.\n;)]+/gi, "")
+    .replace(/\s{2,}/g, " ");
+  const safe = cleaned
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
