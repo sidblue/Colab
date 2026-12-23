@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=450").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=452").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
