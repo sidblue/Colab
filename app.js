@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=448").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=449").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2506,6 +2506,19 @@ Cooldown
     // ============================================================
     // COLOURFUL WORKOUT EFFECTIVENESS RATING ENGINE
     // ============================================================
+    function isCommuteLikeRide(ride) {
+      if (!ride) return false;
+      if (ride.commute === true) return true;
+      const name = String(ride.name || "").toLowerCase();
+      return /\b(commute|ride home|spin home|evening ride|afternoon ride|home from|to work|from work)\b/i.test(name);
+    }
+
+    function isCommuteLikeEvent(ev) {
+      if (!ev) return false;
+      const name = String(ev.name || "").toLowerCase();
+      return /\b(commute|ride home|spin home|easy commute)\b/i.test(name);
+    }
+
     function findMatchedPlannedEventForRide(ride, usedEventIds = null) {
       if (!ride) return null;
       const rDate = (ride.start_date_local || "").slice(0, 10);
@@ -2522,10 +2535,16 @@ Cooldown
         if (direct) return direct;
       }
 
+      const rideIsCommute = isCommuteLikeRide(ride);
       const sameDayWorkouts = allEvents.filter(e => {
         if (!isUsable(e)) return false;
         const eDate = (e.start_date_local || e.date || "").slice(0, 10);
-        return eDate === rDate && (e.category === "WORKOUT" || e.workout_doc || e.icu_training_load > 0 || e.moving_time > 0);
+        if (eDate !== rDate) return false;
+        const isWorkout = e.category === "WORKOUT" || e.workout_doc || e.icu_training_load > 0 || e.moving_time > 0;
+        if (!isWorkout) return false;
+        // Do not auto-match a commute / ride home to a structured non-commute workout
+        if (rideIsCommute && !isCommuteLikeEvent(e)) return false;
+        return true;
       });
       if (!sameDayWorkouts.length) return null;
       if (sameDayWorkouts.length === 1) return sameDayWorkouts[0];
@@ -2566,6 +2585,35 @@ Cooldown
 
       sameDayWorkouts.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
       return sameDayWorkouts[0];
+    }
+
+    function buildMatchedEventMapForRides(rides) {
+      const usedPlannedIds = new Set();
+      const matchedEventByRideId = new Map();
+      if (!Array.isArray(rides) || !rides.length) return matchedEventByRideId;
+
+      const ridesByPriority = rides.slice().sort((a, b) => {
+        const aPaired = a.paired_event_id != null ? 1 : 0;
+        const bPaired = b.paired_event_id != null ? 1 : 0;
+        if (aPaired !== bPaired) return bPaired - aPaired;
+
+        const aCommute = isCommuteLikeRide(a) ? 1 : 0;
+        const bCommute = isCommuteLikeRide(b) ? 1 : 0;
+        if (aCommute !== bCommute) return aCommute - bCommute;
+
+        const aScore = Number(a.icu_training_load || 0) * 10 + Number(a.icu_weighted_avg_watts || a.average_watts || 0);
+        const bScore = Number(b.icu_training_load || 0) * 10 + Number(b.icu_weighted_avg_watts || b.average_watts || 0);
+        return bScore - aScore;
+      });
+
+      for (const pr of ridesByPriority) {
+        const ev = findMatchedPlannedEventForRide(pr, usedPlannedIds);
+        if (ev && ev.id != null) {
+          usedPlannedIds.add(String(ev.id));
+          matchedEventByRideId.set(String(pr.id), ev);
+        }
+      }
+      return matchedEventByRideId;
     }
 
     function computeWorkoutEffectiveness(ride, planned) {
@@ -2649,7 +2697,7 @@ Cooldown
       };
     }
 
-    function renderWorkoutEffectiveness(ride) {
+    function renderWorkoutEffectiveness(ride, preMatchedEvent) {
       const el = document.getElementById("workoutEffectivenessCard");
       if (!el) return;
       if (!ride) {
@@ -2657,7 +2705,9 @@ Cooldown
         el.innerHTML = "";
         return;
       }
-      const planned = findMatchedPlannedEventForRide(ride);
+      const planned = preMatchedEvent !== undefined
+        ? preMatchedEvent
+        : (buildMatchedEventMapForRides(Array.isArray(cachedRides) ? cachedRides.slice(0, 14) : []).get(String(ride.id)) || null);
       const eff = computeWorkoutEffectiveness(ride, planned);
       if (!eff) {
         el.style.display = "none";
@@ -2848,7 +2898,8 @@ Cooldown
         }
 
         renderLastRidePowerZones(activeRide);
-        renderWorkoutEffectiveness(activeRide);
+        const _matchedMap = buildMatchedEventMapForRides(cachedRides.slice(0, 14));
+        renderWorkoutEffectiveness(activeRide, _matchedMap.get(String(activeRide.id)) || null);
       }
 
       const list = document.getElementById("ridesList");
@@ -2858,20 +2909,7 @@ Cooldown
         return;
       }
 
-      const usedPlannedIds = new Set();
-      const matchedEventByRideId = new Map();
-      const ridesByPriority = cachedRides.slice(0, 14).slice().sort((a, b) => {
-        const aScore = Number(a.icu_training_load || 0) * 10 + Number(a.icu_weighted_avg_watts || a.average_watts || 0);
-        const bScore = Number(b.icu_training_load || 0) * 10 + Number(b.icu_weighted_avg_watts || b.average_watts || 0);
-        return bScore - aScore;
-      });
-      for (const pr of ridesByPriority) {
-        const ev = findMatchedPlannedEventForRide(pr, usedPlannedIds);
-        if (ev && ev.id != null) {
-          usedPlannedIds.add(String(ev.id));
-          matchedEventByRideId.set(String(pr.id), ev);
-        }
-      }
+      const matchedEventByRideId = buildMatchedEventMapForRides(cachedRides.slice(0, 14));
 
       const activeIdStr = activeRide ? String(activeRide.id) : "";
       list.innerHTML = cachedRides.slice(0, 14).map(r => {
