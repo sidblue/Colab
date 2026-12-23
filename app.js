@@ -813,6 +813,73 @@ function extractEstimatedFtpFromCurve(curveObj) {
     }
 
 
+    function buildPowerRadarSvg(prof) {
+      const axes = [
+        { key: "5s",  label: "5s",  max: 20.0 },
+        { key: "1m",  label: "1m",  max: 10.0 },
+        { key: "4m",  label: "4m",  max: 6.5 },
+        { key: "8m",  label: "8m",  max: 5.5 },
+        { key: "20m", label: "20m", max: 5.0 }
+      ];
+      const size = 270;
+      const cx = size / 2;
+      const cy = size / 2 + 4;
+      const r = 86;
+      const levels = 4;
+      const n = axes.length;
+      const angleFor = i => (Math.PI * 2 * i) / n - Math.PI / 2;
+      const pt = (i, ratio) => {
+        const a = angleFor(i);
+        return [cx + Math.cos(a) * r * ratio, cy + Math.sin(a) * r * ratio];
+      };
+
+      let rings = "";
+      for (let l = 1; l <= levels; l++) {
+        const pts = axes.map((_, i) => pt(i, l / levels).join(",")).join(" ");
+        rings += `<polygon points="${pts}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
+      }
+
+      let spokes = "";
+      let labels = "";
+      axes.forEach((ax, i) => {
+        const [x, y] = pt(i, 1);
+        const [lx, ly] = pt(i, 1.24);
+        const val = Number(prof?.peaks?.[ax.key]?.wkg || 0);
+        spokes += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
+        labels += `
+          <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${ax.label}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${ax.key === "4m" ? "#22c55e" : "#38bdf8"}" font-size="10.5" font-weight="700">${val > 0 ? val.toFixed(2) : "--"}</text>
+        `;
+      });
+
+      const dataPts = axes.map((ax, i) => {
+        const val = Number(prof?.peaks?.[ax.key]?.wkg || 0);
+        const ratio = Math.max(0.06, Math.min(1, val / ax.max));
+        return pt(i, ratio);
+      });
+      const polyPoints = dataPts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
+      const dots = dataPts.map(([x, y], i) => {
+        const col = axes[i].key === "4m" ? "#22c55e" : "#38bdf8";
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="${col}" stroke="#0f172a" stroke-width="1.5"/>`;
+      }).join("");
+
+      return `
+        <svg viewBox="0 0 ${size} ${size}" style="width:100%; max-width:270px; height:auto; display:block; margin:2px auto 8px; overflow:visible;">
+          <defs>
+            <radialGradient id="powerRadarFill" cx="50%" cy="50%" r="55%">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
+              <stop offset="100%" stop-color="#22c55e" stop-opacity="0.16"/>
+            </radialGradient>
+          </defs>
+          ${rings}
+          ${spokes}
+          <polygon points="${polyPoints}" fill="url(#powerRadarFill)" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
+          ${dots}
+          ${labels}
+        </svg>
+      `;
+    }
+
     function renderPowerProfileCard() {
       const host = document.getElementById("powerProfileCard");
       if (!host) return;
@@ -845,10 +912,11 @@ function extractEstimatedFtpFromCurve(curveObj) {
 
       host.innerHTML = `
         <div class="card" style="padding:11px 12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
-            <div class="kpi-label">42-Day Power Curve</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <div class="kpi-label">Power Profile · 42d</div>
             ${gapBadge}
           </div>
+          ${buildPowerRadarSvg(prof)}
           <div style="display:grid; grid-template-columns:repeat(${validKeys.length}, 1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
             ${cells}
           </div>
@@ -972,27 +1040,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
       const ytdYear = ytd?.year || new Date().getFullYear();
 
       host.innerHTML = `
-        <div class="card" style="padding:11px 12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
-            <div class="kpi-label">Mallorca Climbing Target</div>
-            <span class="sub" style="color:var(--accent); font-weight:700;">${TARGET_4M_WKG.toFixed(1)} W/kg 4-Min Goal</span>
-          </div>
-          <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; text-align:center;">
-            <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
-              <div class="sub" style="font-size:11px;">4m @ ${wt.toFixed(1)}kg</div>
-              <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${target4mW} W</div>
-            </div>
-            <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
-              <div class="sub" style="font-size:11px;">4m @ ${TARGET_WEIGHT.toFixed(1)}kg</div>
-              <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">${Math.round(TARGET_WEIGHT * TARGET_4M_WKG)} W</div>
-            </div>
-            <div style="padding:8px 6px;">
-              <div class="sub" style="font-size:11px;">VO2 (112–120% FTP)</div>
-              <div style="font-size:15px; font-weight:800; margin-top:2px;">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W</div>
-            </div>
-          </div>
-        </div>
-
         <div class="card" style="padding:11px 12px; cursor:pointer;" onclick="goToPage(3)">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
             <div class="kpi-label">Annual Mileage · ${ytdYear}</div>
