@@ -2170,7 +2170,7 @@ Schema per day:
         const found = cachedRides.find(r => String(r.id) === String(selectedDebriefRideId));
         if (found) return found;
       }
-      return cachedRides[0];
+      return cachedRides.find(r => !isEveningRide(r)) || cachedRides[0];
     }
 
     function selectDebriefRide(activityId, scrollTop = true) {
@@ -2518,8 +2518,23 @@ Cooldown
     // ============================================================
     // COLOURFUL WORKOUT EFFECTIVENESS RATING ENGINE
     // ============================================================
+    function isEveningRide(ride) {
+      if (!ride) return false;
+      const name = String(ride.name || "").toLowerCase();
+      if (/\bevening\b/.test(name)) return true;
+      const timePart = String(ride.start_date_local || "").slice(11, 13);
+      const hour = timePart ? Number(timePart) : NaN;
+      return Number.isFinite(hour) && hour >= 15;
+    }
+
+    function getDisplayRideLabel(ride) {
+      if (!ride) return "Ride";
+      if (isEveningRide(ride)) return "Evening Ride";
+      return ride.name || "Ride";
+    }
+
     function findMatchedPlannedEventForRide(ride, usedEventIds = null) {
-      if (!ride) return null;
+      if (!ride || isEveningRide(ride)) return null;
       const rDate = (ride.start_date_local || "").slice(0, 10);
       const allEvents = []
         .concat(Array.isArray(window.cachedEvents) ? window.cachedEvents : [])
@@ -2581,7 +2596,7 @@ Cooldown
     }
 
     function computeWorkoutEffectiveness(ride, planned) {
-      if (!ride) return null;
+      if (!ride || isEveningRide(ride)) return null;
       const ftp = typeof getEffectiveFtp === "function" ? getEffectiveFtp() : DEFAULT_FTP;
       const actualLoad = Number(ride.icu_training_load || 0);
       const actualDur = Number(ride.moving_time || 0);
@@ -2672,7 +2687,22 @@ Cooldown
       const planned = findMatchedPlannedEventForRide(ride);
       const eff = computeWorkoutEffectiveness(ride, planned);
       if (!eff) {
-        el.style.display = "none";
+        if (isEveningRide(ride)) {
+          el.className = "eff-card";
+          el.style.display = "block";
+          el.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <div>
+                <div class="kpi-label" style="color:var(--accent); font-size:11px;">Ride Classification</div>
+                <div style="font-size:14px; font-weight:800; color:#fff; margin-top:2px;">Evening Ride</div>
+                <div class="sub" style="font-size:11.5px; color:#cbd5e1;">Not treated or rated as a workout.</div>
+              </div>
+              <span class="eff-pill eff-pill-solid">Evening Ride</span>
+            </div>
+          `;
+        } else {
+          el.style.display = "none";
+        }
         return;
       }
       const deltaStr = eff.loadDeltaPct === null ? "" : ` (${eff.loadDeltaPct >= 0 ? "+" : ""}${eff.loadDeltaPct}% load)`;
@@ -2799,7 +2829,7 @@ Cooldown
         const stravaId = activeRide.strava_id || (activeRide.external_id && /^\d+$/.test(String(activeRide.external_id)) ? activeRide.external_id : null);
 
         if (cardLabel) cardLabel.textContent = isLatest ? "Ride Debrief · Latest Ride" : "Ride Debrief · Selected Ride";
-        if (titleEl) titleEl.textContent = activeRide.name || "Ride";
+        if (titleEl) titleEl.textContent = getDisplayRideLabel(activeRide);
         if (metaEl) {
           metaEl.innerHTML = `${escapeHtml(dateStr)}${startTimeStr ? " at " + escapeHtml(startTimeStr) : ""} • ${escapeHtml(activeRide.type || "Ride")}${stravaId ? ` • <a href="https://www.strava.com/activities/${escapeHtml(String(stravaId))}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:700;">View on Strava ↗</a>` : ""}`;
         }
@@ -2872,7 +2902,7 @@ Cooldown
 
       const usedPlannedIds = new Set();
       const matchedEventByRideId = new Map();
-      const ridesByPriority = cachedRides.slice(0, 14).slice().sort((a, b) => {
+      const ridesByPriority = cachedRides.slice(0, 14).filter(r => !isEveningRide(r)).slice().sort((a, b) => {
         const aScore = Number(a.icu_training_load || 0) * 10 + Number(a.icu_weighted_avg_watts || a.average_watts || 0);
         const bScore = Number(b.icu_training_load || 0) * 10 + Number(b.icu_weighted_avg_watts || b.average_watts || 0);
         return bScore - aScore;
@@ -2891,14 +2921,18 @@ Cooldown
         const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
         const rowNp = Math.round(r.icu_weighted_avg_watts || r.average_watts || 0);
         const rowTss = Math.round(r.icu_training_load || 0);
-        const rowEff = computeWorkoutEffectiveness(r, matchedEventByRideId.get(String(r.id)) || null);
-        const rowEffBadge = rowEff ? `<span class="eff-pill eff-pill-${rowEff.tier}" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">${rowEff.grade} ${rowEff.total}</span>` : "";
+        const rowIsEvening = isEveningRide(r);
+        const rowTitle = getDisplayRideLabel(r);
+        const rowEff = rowIsEvening ? null : computeWorkoutEffectiveness(r, matchedEventByRideId.get(String(r.id)) || null);
+        const rowEffBadge = rowIsEvening
+          ? `<span class="eff-pill eff-pill-solid" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">Evening Ride</span>`
+          : (rowEff ? `<span class="eff-pill eff-pill-${rowEff.tier}" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">${rowEff.grade} ${rowEff.total}</span>` : "");
         return `
           <div class="ride-row" style="padding:8px 0; ${isSelected ? "background:rgba(56,189,248,0.09); margin:0 -8px; padding:8px 8px; border-radius:8px; border-bottom-color:transparent;" : ""}" onclick="selectDebriefRide('${escapeHtml(String(r.id))}')">
             <div style="min-width:0; flex:1;">
               <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px;">
                 <div style="font-weight:700; font-size:13.5px; color:${isSelected ? "var(--accent)" : "var(--text)"}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${isSelected ? "▶ " : ""}${escapeHtml(r.name || "Ride")}${rowEffBadge}
+                  ${isSelected ? "▶ " : ""}${escapeHtml(rowTitle)}${rowEffBadge}
                 </div>
                 <div style="font-size:12.5px; font-weight:800; color:var(--accent); flex-shrink:0;">
                   ${rowNp > 0 ? rowNp + "W" : "--"} <span style="color:var(--muted); font-weight:600;">•</span> <span style="color:var(--amber);">${rowTss} TSS</span>
