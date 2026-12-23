@@ -13,6 +13,7 @@ if ("serviceWorker" in navigator) {
     let currentPageIdx = 0;
     let cachedWellness = [];
     let cachedRides = [];
+    let cachedYtdStats = null;
     let cachedUpcoming = [];
     let cachedAllUpcomingEvents = [];
     let cachedWorkoutLibrary = [];
@@ -688,11 +689,31 @@ function extractEstimatedFtpFromCurve(curveObj) {
         const newest = isoDate(0);
         const future = isoDate(14);
 
-        const [wellness, activities, events] = await Promise.all([
+        const ytdYear = new Date().getFullYear();
+        const ytdOldest = `${ytdYear}-01-01`;
+
+        const [wellness, activities, events, ytdActivities] = await Promise.all([
           icuFetch(`/wellness?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/activities?oldest=${oldest}&newest=${newest}`),
-          icuFetch(`/events?oldest=${newest}&newest=${future}`).catch(() => [])
+          icuFetch(`/events?oldest=${newest}&newest=${future}`).catch(() => []),
+          icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,type,distance,total_elevation_gain,moving_time,start_date_local`).catch(() => [])
         ]);
+
+        if (Array.isArray(ytdActivities) && ytdActivities.length) {
+          const ytdRides = ytdActivities.filter(a => /Ride|VirtualRide|GravelRide|MountainBikeRide/i.test(a.type || ""));
+          const totalDistM = ytdRides.reduce((sum, r) => sum + (Number(r.distance) || 0), 0);
+          const totalElevM = ytdRides.reduce((sum, r) => sum + (Number(r.total_elevation_gain) || 0), 0);
+          const totalTimeS = ytdRides.reduce((sum, r) => sum + (Number(r.moving_time) || 0), 0);
+          cachedYtdStats = {
+            year: ytdYear,
+            km: totalDistM / 1000,
+            elevM: totalElevM,
+            hours: totalTimeS / 3600,
+            rides: ytdRides.length,
+            updatedAt: Date.now()
+          };
+          localStorage.setItem("icu_cache_ytd_stats", JSON.stringify(cachedYtdStats));
+        }
 
         cachedWellness = Array.isArray(wellness) ? wellness : [];
         cachedRides = (Array.isArray(activities) ? activities : [])
@@ -751,6 +772,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       try {
         cachedWellness = safeJsonParse(localStorage.getItem("icu_cache_wellness") || "[]");
         cachedRides = safeJsonParse(localStorage.getItem("icu_cache_rides") || "[]");
+        cachedYtdStats = safeJsonParse(localStorage.getItem("icu_cache_ytd_stats") || "null");
         cachedUpcoming = safeJsonParse(localStorage.getItem("icu_cache_upcoming") || "[]");
         cachedAllUpcomingEvents = safeJsonParse(localStorage.getItem("icu_cache_all_events") || "[]");
         if (!cachedAllUpcomingEvents.length && cachedUpcoming.length) cachedAllUpcomingEvents = [...cachedUpcoming];
@@ -933,7 +955,8 @@ function extractEstimatedFtpFromCurve(curveObj) {
       const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wt = getLatestWeight();
       const target4mW = Math.round(wt * TARGET_4M_WKG);
-      const lastRide = cachedRides[0];
+      const ytd = cachedYtdStats;
+      const ytdYear = ytd?.year || new Date().getFullYear();
 
       host.innerHTML = `
         <div class="card" style="padding:11px 12px;">
@@ -957,24 +980,30 @@ function extractEstimatedFtpFromCurve(curveObj) {
           </div>
         </div>
 
-        ${lastRide ? `
-          <div class="card" style="padding:11px 12px; cursor:pointer;" onclick="goToPage(3)">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
-              <div class="kpi-label">Latest Ride</div>
-              <span class="sub">${escapeHtml((lastRide.start_date_local || "").slice(0, 10))}</span>
-            </div>
-            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:3px;">
-              <div style="font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(lastRide.name || "Ride")}</div>
-              <span class="sub" style="color:var(--accent); font-weight:700; flex-shrink:0;">Debrief ›</span>
-            </div>
-            <div class="sub" style="color:var(--text);">
-              ${fmtDur(lastRide.moving_time)} • ${Math.round((lastRide.distance || 0) / 1000)} km •
-              ${Math.round(lastRide.total_elevation_gain || 0)} m •
-              NP ${Math.round(lastRide.icu_weighted_avg_watts || lastRide.average_watts || 0)}W •
-              Load ${Math.round(lastRide.icu_training_load || 0)}
-            </div>
+        <div class="card" style="padding:11px 12px; cursor:pointer;" onclick="goToPage(3)">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
+            <div class="kpi-label">Annual Mileage · ${ytdYear}</div>
+            <span class="sub" style="color:var(--accent); font-weight:700;">Live · Intervals.icu ›</span>
           </div>
-        ` : ""}
+          ${ytd ? `
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; text-align:center;">
+              <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
+                <div class="sub" style="font-size:11px;">Distance</div>
+                <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${Math.round(ytd.km).toLocaleString()} km</div>
+              </div>
+              <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
+                <div class="sub" style="font-size:11px;">Elevation</div>
+                <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">${Math.round(ytd.elevM).toLocaleString()} m</div>
+              </div>
+              <div style="padding:8px 6px;">
+                <div class="sub" style="font-size:11px;">Rides / Hrs</div>
+                <div style="font-size:15px; font-weight:800; margin-top:2px;">${ytd.rides} · ${Math.round(ytd.hours)}h</div>
+              </div>
+            </div>
+          ` : `
+            <div class="sub" style="color:var(--muted);">Tap Sync to pull ${ytdYear} year-to-date mileage from Intervals.icu.</div>
+          `}
+        </div>
       `;
     }
 
