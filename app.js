@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=440").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=441").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -840,7 +840,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
 
       const gap = prof.gapTo5Wkg4m;
       const gapBadge = gap
-        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : "+" + gap.wkgGap.toFixed(2) + " W/kg"}</span>`
+        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : (-gap.wkgGap < 0 ? "-" : "+") + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</span>`
         : "";
 
       host.innerHTML = `
@@ -902,8 +902,12 @@ function extractEstimatedFtpFromCurve(curveObj) {
       document.getElementById("ftpWkgTag").textContent = `${(ftp / wt).toFixed(2)} W/kg`;
 
       const lastW = [...cachedWellness].reverse().find(w => w.weight > 0);
-      document.getElementById("weightVal").textContent = lastW ? `${Number(lastW.weight).toFixed(1)}` : "--";
-      document.getElementById("weightTag").textContent = lastW ? `${Math.max(0, lastW.weight - TARGET_WEIGHT).toFixed(1)} kg to ${TARGET_WEIGHT} kg` : `Target ${TARGET_WEIGHT} kg`;
+      document.getElementById("weightVal").textContent = lastW ? `${Number(lastW.weight).toFixed(1)} kg` : "--";
+      document.getElementById("weightTag").textContent = lastW
+        ? (lastW.weight > TARGET_WEIGHT
+            ? `-${(lastW.weight - TARGET_WEIGHT).toFixed(1)} kg → ${TARGET_WEIGHT} kg`
+            : `${(lastW.weight - TARGET_WEIGHT).toFixed(1)} kg → ${TARGET_WEIGHT} kg`)
+        : `Target ${TARGET_WEIGHT} kg`;
 
       const lastSleep = [...cachedWellness].reverse().find(w => w.sleepSecs > 0);
       document.getElementById("sleepVal").textContent = lastSleep ? fmtSleep(lastSleep.sleepSecs) : "--";
@@ -935,15 +939,25 @@ function extractEstimatedFtpFromCurve(curveObj) {
       const max = Math.max(...pts.map(p => p.v));
       const span = max - min || 1;
 
+      const coords = pts.map(p => ({
+        x: (p.i / Math.max(1, values.length - 1)) * (w - 6) + 3,
+        y: h - 5 - ((p.v - min) / span) * (h - 10)
+      }));
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, `${color}33`);
+      grad.addColorStop(1, `${color}00`);
+      ctx.beginPath();
+      coords.forEach((c, idx) => idx === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, h - 1);
+      ctx.lineTo(coords[0].x, h - 1);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      pts.forEach((p, idx) => {
-        const x = (p.i / Math.max(1, values.length - 1)) * (w - 6) + 3;
-        const y = h - 4 - ((p.v - min) / span) * (h - 8);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
+      coords.forEach((c, idx) => idx === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y));
       ctx.stroke();
     }
 
@@ -973,7 +987,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
               <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">${Math.round(TARGET_WEIGHT * TARGET_4M_WKG)} W</div>
             </div>
             <div style="padding:8px 6px;">
-              <div class="sub" style="font-size:11px;">VO2 Zone</div>
+              <div class="sub" style="font-size:11px;">VO2 (112–120% FTP)</div>
               <div style="font-size:15px; font-weight:800; margin-top:2px;">${Math.round(ftp * 1.12)}–${Math.round(ftp * 1.20)} W</div>
             </div>
           </div>
@@ -1109,13 +1123,15 @@ function extractEstimatedFtpFromCurve(curveObj) {
         const daily = data.daily || {};
 
         const daysArr = daily.time || [];
-        const daysHtml = daysArr.map((d, i) => `
-          <div style="padding:8px 6px; text-align:center; ${i < daysArr.length - 1 ? "border-right:1px solid rgba(51,65,85,0.55);" : ""}">
-            <div class="sub" style="font-size:11px;">${d.slice(5)}</div>
-            <div style="font-size:14px; font-weight:800; margin:2px 0;">${Math.round(daily.temperature_2m_max?.[i] ?? 0)}°C</div>
-            <div class="sub" style="font-size:10.5px;">Rain ${daily.precipitation_probability_max?.[i] ?? 0}% • ${Math.round(daily.wind_speed_10m_max?.[i] ?? 0)} km/h</div>
-          </div>
-        `).join("");
+        const daysHtml = daysArr.map((d, i) => {
+          const wd = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+          return `
+          <div style="padding:8px 6px; text-align:center; ${i < daysArr.length - 1 ? "border-right:1px solid rgba(148,163,184,0.18);" : ""}">
+            <div class="sub" style="font-size:11px; color:var(--muted);">${wd}</div>
+            <div style="font-size:14px; font-weight:800; margin:2px 0; color:var(--text);">${Math.round(daily.temperature_2m_max?.[i] ?? 0)}°C</div>
+            <div style="font-size:10.5px; color:rgba(148,163,184,0.72);">Rain ${daily.precipitation_probability_max?.[i] ?? 0}% • ${Math.round(daily.wind_speed_10m_max?.[i] ?? 0)} km/h</div>
+          </div>`;
+        }).join("");
 
         host.innerHTML = `
           <div class="card" style="padding:11px 12px;">
