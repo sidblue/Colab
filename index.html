@@ -53,7 +53,7 @@
       background: rgba(11, 17, 32, 0.94);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 14px;
+      padding: 8px 14px 6px 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -594,7 +594,8 @@
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 5px;
-      padding: 6px 8px;
+      padding: 4px 8px 6px 8px;
+      margin-top: 0;
     }
 
     nav.top-nav button {
@@ -1099,7 +1100,7 @@
       document.addEventListener("DOMContentLoaded", function () {
         var header = document.querySelector("header");
         if (header) {
-          document.documentElement.style.setProperty("--header-h", header.offsetHeight + "px");
+          document.documentElement.style.setProperty("--header-h", Math.round(header.getBoundingClientRect().height) + "px");
         }
         var splash = document.getElementById("anaSplash");
         if (splash) {
