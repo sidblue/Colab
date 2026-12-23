@@ -1636,37 +1636,6 @@
             <div id="ridesList" class="sub">No rides recorded in the last 14 days.</div>
           </div>
 
-          <div class="card" id="stravaArchiveCard">
-            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
-              <div class="kpi-label" style="color:var(--amber); white-space:nowrap;">All-Time Archive · PRs &amp; History</div>
-              <div style="display:flex; gap:6px; align-items:center; margin-left:auto;">
-                <button type="button" id="clearStravaCsvBtn" class="secondary" style="display:none; padding:5px 9px; font-size:11px; white-space:nowrap;" onclick="clearStravaArchive()">Clear</button>
-                <label for="stravaCsvInput" style="margin:0; cursor:pointer; background:rgba(245,158,11,0.16); color:var(--amber); border:1px solid var(--amber); border-radius:7px; padding:5px 10px; font-size:12px; font-weight:700; white-space:nowrap;">Import activities.csv</label>
-                <input id="stravaCsvInput" type="file" accept=".csv,text/csv" style="display:none;" onchange="handleStravaCsvUpload(this)" />
-              </div>
-            </div>
-            <button type="button" id="stravaArchiveDropZone" class="secondary" onclick="document.getElementById('stravaCsvInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='var(--amber)';" ondragleave="this.style.borderColor='var(--border)';" ondrop="handleStravaCsvDrop(event)" style="width:100%; border:1px dashed var(--border); border-radius:8px; padding:10px; text-align:center;">
-              <div id="stravaArchiveStatus" class="sub" style="color:var(--text); font-weight:600;">Drop or upload Strava activities.csv to unlock all-time PRs &amp; yearly volume</div>
-              <div class="sub" style="margin-top:2px;">Saved locally in your browser &amp; shared with Coach Ana for long-term context</div>
-            </button>
-            <div id="stravaArchiveBody" style="display:none; margin-top:10px;">
-              <div id="stravaCareerGrid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:10px;"></div>
-              <div class="kpi-label" style="margin-bottom:6px;">Annual Ride Distance</div>
-              <canvas id="stravaYearlyCanvas" style="width:100%; height:140px; display:block; background:#111827; border:1px solid var(--border); border-radius:8px; margin-bottom:10px;"></canvas>
-              <div class="kpi-label" style="margin-bottom:6px;">All-Time Activity PRs</div>
-              <div id="stravaPrList" style="margin-bottom:12px;"></div>
-              <div style="border-top:1px solid var(--border); padding-top:10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                  <div class="kpi-label">All-Time Activities <span id="stravaActivitiesCountBadge" class="sub" style="text-transform:none; font-weight:600;"></span></div>
-                  <button type="button" id="toggleStravaActivitiesBtn" class="secondary" style="padding:4px 9px; font-size:11px;" onclick="toggleStravaActivitiesList()">Show List</button>
-                </div>
-                <div id="stravaActivitiesPanel" style="display:none;">
-                  <input id="stravaActivitySearch" type="text" placeholder="Filter rides by name, date, or type..." oninput="renderStravaActivitiesList()" style="padding:7px 10px; font-size:12px; margin-bottom:8px;" />
-                  <div id="stravaActivitiesList" style="max-height:320px; overflow-y:auto;"></div>
-                </div>
-              </div>
-            </div>
-          </div>
         </section>
 
         <!-- PAGE 4: 7-DAY CALENDAR & INTERVALS.ICU WORKOUT PLANNER -->
