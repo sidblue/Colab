@@ -1289,7 +1289,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       const rect = canvas.getBoundingClientRect();
       const parentW = canvas.parentElement?.getBoundingClientRect().width || 0;
       const w = Math.max(260, rect.width || parentW || 340);
-      const h = 170;
+      const h = 186;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       const ctx = canvas.getContext("2d");
@@ -1306,38 +1306,55 @@ function extractEstimatedFtpFromCurve(curveObj) {
       }
 
       const total14 = days.reduce((s, d) => s + d.load, 0);
-      if (readout) readout.textContent = `14d Total: ${total14} TSS`;
+      const avg14 = (total14 / 14).toFixed(0);
+      if (readout) readout.textContent = `14d: ${total14} TSS · ~${avg14}/d`;
 
       const maxLoad = Math.max(120, ...days.map(d => d.load));
-      const padL = 32, padR = 10, padT = 12, padB = 22;
+      const padL = 38, padR = 10, padT = 22, padB = 24;
       const plotW = w - padL - padR;
       const plotH = h - padT - padB;
-      const barW = (plotW / days.length) * 0.68;
+      const slotW = plotW / days.length;
+      const barW = slotW * 0.72;
 
       ctx.strokeStyle = "#334155";
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = "10px sans-serif";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "600 10.5px sans-serif";
       [0, 0.5, 1].forEach(frac => {
         const y = padT + plotH * (1 - frac);
         ctx.beginPath();
         ctx.moveTo(padL, y);
         ctx.lineTo(w - padR, y);
         ctx.stroke();
-        ctx.fillText(Math.round(maxLoad * frac), 4, y + 3);
+        ctx.fillText(String(Math.round(maxLoad * frac)), 4, y + 3.5);
       });
 
       days.forEach((d, i) => {
-        const x = padL + (i + 0.5) * (plotW / days.length) - barW / 2;
+        const x = padL + (i + 0.5) * slotW - barW / 2;
         const barH = (d.load / maxLoad) * plotH;
         const y = padT + plotH - barH;
-        ctx.fillStyle = d.load >= 120 ? "#f472b6" : d.load >= 75 ? "#f59e0b" : "#38bdf8";
+        const color = d.load >= 120 ? "#f472b6" : d.load >= 75 ? "#f59e0b" : "#38bdf8";
+        ctx.fillStyle = color;
         ctx.fillRect(x, y, barW, Math.max(2, barH));
 
-        if (i % 4 === 0 || i === days.length - 1) {
-          ctx.fillStyle = "#94a3b8";
+        if (d.load > 0) {
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "700 9.5px sans-serif";
+          ctx.textAlign = "center";
+          const valY = d.load >= maxLoad * 0.85 ? y + 12 : Math.max(padT - 4, y - 4);
+          if (d.load >= maxLoad * 0.85) ctx.fillStyle = "#0b1120";
+          ctx.fillText(String(d.load), x + barW / 2, valY);
+          ctx.textAlign = "left";
+        }
+
+        if (i % 3 === 0 || i === days.length - 1) {
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "600 10px sans-serif";
           const lbl = d.date.slice(5);
           const lblW = ctx.measureText(lbl).width;
-          const lblX = Math.min(w - padR - lblW, Math.max(padL, x + barW / 2 - lblW / 2));
+          const centerX = x + barW / 2 - lblW / 2;
+          const lblX = i === days.length - 1
+            ? Math.min(w - padR - lblW, Math.max(padL, centerX))
+            : Math.max(padL, Math.min(w - padR - lblW - 34, centerX));
           ctx.fillText(lbl, lblX, h - 6);
         }
       });
