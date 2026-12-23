@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=449").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=450").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -653,14 +653,22 @@ function extractEstimatedFtpFromCurve(curveObj) {
       if (!icuKey) throw new Error("Missing Intervals.icu API key. Tap the settings gear to configure.");
 
       const url = `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`;
-      const res = await fetch(url, {
-        ...options,
-        headers: {
-          "Authorization": "Basic " + btoa("API_KEY:" + icuKey),
-          "Content-Type": "application/json",
-          ...(options.headers || {})
-        }
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      let res;
+      try {
+        res = await fetch(url, {
+          ...options,
+          signal: options.signal || controller.signal,
+          headers: {
+            "Authorization": "Basic " + btoa("API_KEY:" + icuKey),
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+          }
+        });
+      } finally {
+        clearTimeout(timer);
+      }
 
       if (!res.ok) {
         const txt = await res.text().catch(() => "");
@@ -2080,6 +2088,10 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
 
       const cleanText = rawText.replace(/<PLAN_JSON>[\s\S]*?<\/PLAN_JSON>/gi, "").trim();
       let jsonStr = match[1].trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+      if (jsonStr.startsWith("{") && !jsonStr.startsWith("[")) {
+        const obj = safeJsonParse(jsonStr, null);
+        if (obj && Array.isArray(obj.days)) jsonStr = JSON.stringify(obj.days);
+      }
       const parsed = safeJsonParse(jsonStr, null);
       if (Array.isArray(parsed) && parsed.length) {
         const checked = validateAndSanitizePlanDays(parsed);
@@ -2506,19 +2518,6 @@ Cooldown
     // ============================================================
     // COLOURFUL WORKOUT EFFECTIVENESS RATING ENGINE
     // ============================================================
-    function isCommuteLikeRide(ride) {
-      if (!ride) return false;
-      if (ride.commute === true) return true;
-      const name = String(ride.name || "").toLowerCase();
-      return /\b(commute|ride home|spin home|evening ride|afternoon ride|home from|to work|from work)\b/i.test(name);
-    }
-
-    function isCommuteLikeEvent(ev) {
-      if (!ev) return false;
-      const name = String(ev.name || "").toLowerCase();
-      return /\b(commute|ride home|spin home|easy commute)\b/i.test(name);
-    }
-
     function findMatchedPlannedEventForRide(ride, usedEventIds = null) {
       if (!ride) return null;
       const rDate = (ride.start_date_local || "").slice(0, 10);
@@ -2535,16 +2534,10 @@ Cooldown
         if (direct) return direct;
       }
 
-      const rideIsCommute = isCommuteLikeRide(ride);
       const sameDayWorkouts = allEvents.filter(e => {
         if (!isUsable(e)) return false;
         const eDate = (e.start_date_local || e.date || "").slice(0, 10);
-        if (eDate !== rDate) return false;
-        const isWorkout = e.category === "WORKOUT" || e.workout_doc || e.icu_training_load > 0 || e.moving_time > 0;
-        if (!isWorkout) return false;
-        // Do not auto-match a commute / ride home to a structured non-commute workout
-        if (rideIsCommute && !isCommuteLikeEvent(e)) return false;
-        return true;
+        return eDate === rDate && (e.category === "WORKOUT" || e.workout_doc || e.icu_training_load > 0 || e.moving_time > 0);
       });
       if (!sameDayWorkouts.length) return null;
       if (sameDayWorkouts.length === 1) return sameDayWorkouts[0];
@@ -2585,35 +2578,6 @@ Cooldown
 
       sameDayWorkouts.sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
       return sameDayWorkouts[0];
-    }
-
-    function buildMatchedEventMapForRides(rides) {
-      const usedPlannedIds = new Set();
-      const matchedEventByRideId = new Map();
-      if (!Array.isArray(rides) || !rides.length) return matchedEventByRideId;
-
-      const ridesByPriority = rides.slice().sort((a, b) => {
-        const aPaired = a.paired_event_id != null ? 1 : 0;
-        const bPaired = b.paired_event_id != null ? 1 : 0;
-        if (aPaired !== bPaired) return bPaired - aPaired;
-
-        const aCommute = isCommuteLikeRide(a) ? 1 : 0;
-        const bCommute = isCommuteLikeRide(b) ? 1 : 0;
-        if (aCommute !== bCommute) return aCommute - bCommute;
-
-        const aScore = Number(a.icu_training_load || 0) * 10 + Number(a.icu_weighted_avg_watts || a.average_watts || 0);
-        const bScore = Number(b.icu_training_load || 0) * 10 + Number(b.icu_weighted_avg_watts || b.average_watts || 0);
-        return bScore - aScore;
-      });
-
-      for (const pr of ridesByPriority) {
-        const ev = findMatchedPlannedEventForRide(pr, usedPlannedIds);
-        if (ev && ev.id != null) {
-          usedPlannedIds.add(String(ev.id));
-          matchedEventByRideId.set(String(pr.id), ev);
-        }
-      }
-      return matchedEventByRideId;
     }
 
     function computeWorkoutEffectiveness(ride, planned) {
@@ -2697,7 +2661,7 @@ Cooldown
       };
     }
 
-    function renderWorkoutEffectiveness(ride, preMatchedEvent) {
+    function renderWorkoutEffectiveness(ride) {
       const el = document.getElementById("workoutEffectivenessCard");
       if (!el) return;
       if (!ride) {
@@ -2705,9 +2669,7 @@ Cooldown
         el.innerHTML = "";
         return;
       }
-      const planned = preMatchedEvent !== undefined
-        ? preMatchedEvent
-        : (buildMatchedEventMapForRides(Array.isArray(cachedRides) ? cachedRides.slice(0, 14) : []).get(String(ride.id)) || null);
+      const planned = findMatchedPlannedEventForRide(ride);
       const eff = computeWorkoutEffectiveness(ride, planned);
       if (!eff) {
         el.style.display = "none";
@@ -2898,8 +2860,7 @@ Cooldown
         }
 
         renderLastRidePowerZones(activeRide);
-        const _matchedMap = buildMatchedEventMapForRides(cachedRides.slice(0, 14));
-        renderWorkoutEffectiveness(activeRide, _matchedMap.get(String(activeRide.id)) || null);
+        renderWorkoutEffectiveness(activeRide);
       }
 
       const list = document.getElementById("ridesList");
@@ -2909,7 +2870,20 @@ Cooldown
         return;
       }
 
-      const matchedEventByRideId = buildMatchedEventMapForRides(cachedRides.slice(0, 14));
+      const usedPlannedIds = new Set();
+      const matchedEventByRideId = new Map();
+      const ridesByPriority = cachedRides.slice(0, 14).slice().sort((a, b) => {
+        const aScore = Number(a.icu_training_load || 0) * 10 + Number(a.icu_weighted_avg_watts || a.average_watts || 0);
+        const bScore = Number(b.icu_training_load || 0) * 10 + Number(b.icu_weighted_avg_watts || b.average_watts || 0);
+        return bScore - aScore;
+      });
+      for (const pr of ridesByPriority) {
+        const ev = findMatchedPlannedEventForRide(pr, usedPlannedIds);
+        if (ev && ev.id != null) {
+          usedPlannedIds.add(String(ev.id));
+          matchedEventByRideId.set(String(pr.id), ev);
+        }
+      }
 
       const activeIdStr = activeRide ? String(activeRide.id) : "";
       list.innerHTML = cachedRides.slice(0, 14).map(r => {
@@ -5942,7 +5916,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=420", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=450", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
