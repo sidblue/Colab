@@ -2542,7 +2542,7 @@ Cooldown
     }
 
     function findMatchedPlannedEventForRide(ride, usedEventIds = null) {
-      if (!ride || isEveningRide(ride)) return null;
+      if (!ride || isEveningRide(ride) || isNonWorkoutMorningSpin(ride)) return null;
       const rDate = (ride.start_date_local || "").slice(0, 10);
       const allEvents = []
         .concat(Array.isArray(window.cachedEvents) ? window.cachedEvents : [])
@@ -2603,6 +2603,16 @@ Cooldown
       return sameDayWorkouts[0];
     }
 
+    function isNonWorkoutMorningSpin(ride) {
+      if (!ride || isEveningRide(ride)) return false;
+      const name = String(ride.name || "").toLowerCase();
+      const isMorningNamed = /\b(morning|am|commute|coffee|school|errand|spin)\b/.test(name);
+      const dur = Number(ride.moving_time || 0);
+      const load = Number(ride.icu_training_load || 0);
+      const ifVal = Number(ride.icu_intensity || 0) / 100;
+      return isMorningNamed && (dur > 0 && dur < 2700) && (load < 30) && (ifVal <= 0 || ifVal < 0.72);
+    }
+
     function computeWorkoutEffectiveness(ride, planned) {
       if (!ride || isEveningRide(ride)) return null;
       const ftp = typeof getEffectiveFtp === "function" ? getEffectiveFtp() : DEFAULT_FTP;
@@ -2622,7 +2632,6 @@ Cooldown
       const plannedIf = planned ? Number(planned.icu_intensity || 0) / 100 : 0;
       const isMatched = Boolean(planned && (plannedLoad > 0 || plannedDur > 0 || planned.name));
 
-      // Extract zone shares if available on ride
       const zRaw = Array.isArray(ride.icu_zone_times) ? ride.icu_zone_times : [];
       const zVals = zRaw.slice(0, 7).map(z => (typeof z === "object" ? Number(z?.secs || 0) : Number(z || 0)));
       const zSum = zVals.reduce((a, b) => a + b, 0);
@@ -2690,22 +2699,18 @@ Cooldown
       }
 
       let grade = "B", label = "Solid Session", tier = "solid";
-      if (isShortUnplanned) {
-        grade = "CHK";
-        label = "Block Check";
-        tier = "mixed";
-      } else if (total >= 88) {
+      if (total >= 88 && !isShortUnplanned) {
         grade = "A+";
         label = "Nailed It";
         tier = "elite";
       } else if (total >= 78) {
         grade = "A";
-        label = "On Target";
+        label = isShortUnplanned ? "Block Credit" : "On Target";
         tier = "solid";
       } else if (total >= 62) {
         grade = "B";
-        label = "Mixed Hit";
-        tier = "mixed";
+        label = isShortUnplanned ? "Block Check" : "Mixed Hit";
+        tier = "solid";
       } else {
         grade = "C";
         label = "Off Plan";
@@ -2718,7 +2723,7 @@ Cooldown
       const verdict = isMatched
         ? (total >= 85 ? "Right on prescription — great training stimulus." : total >= 70 ? "Good session with minor pacing drift vs plan." : "Load or intensity diverged from the planned workout.")
         : (isShortUnplanned
-            ? "Short/unplanned spin — credit/block check only (capped below A+)."
+            ? "Unplanned short spin — block credit only (A+ reserved for full/planned sessions)."
             : "Unplanned ride — scored against productive training zone & efficiency.");
 
       return {
@@ -2746,17 +2751,22 @@ Cooldown
       const planned = findMatchedPlannedEventForRide(ride);
       const eff = computeWorkoutEffectiveness(ride, planned);
       if (!eff) {
-        if (isEveningRide(ride)) {
+        if (isEveningRide(ride) || isNonWorkoutMorningSpin(ride)) {
+          const isMorning = isNonWorkoutMorningSpin(ride);
+          const badgeText = isMorning ? "Morning Ride" : "Evening Ride";
+          const noteText = isMorning
+            ? "Short easy morning spin — not treated or rated as a workout."
+            : "Not treated or rated as a workout.";
           el.className = "eff-card";
           el.style.display = "block";
           el.innerHTML = `
             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
               <div>
                 <div class="kpi-label" style="color:var(--accent); font-size:11px;">Ride Classification</div>
-                <div style="font-size:14px; font-weight:800; color:#fff; margin-top:2px;">Evening Ride</div>
-                <div class="sub" style="font-size:11.5px; color:#cbd5e1;">Not treated or rated as a workout.</div>
+                <div style="font-size:14px; font-weight:800; color:#fff; margin-top:2px;">${badgeText}</div>
+                <div class="sub" style="font-size:11.5px; color:#cbd5e1;">${noteText}</div>
               </div>
-              <span class="eff-pill eff-pill-solid">Evening Ride</span>
+              <span class="eff-pill eff-pill-solid">${badgeText}</span>
             </div>
           `;
         } else {
@@ -2982,10 +2992,13 @@ Cooldown
         const rowNp = Math.round(r.icu_weighted_avg_watts || r.average_watts || 0);
         const rowTss = Math.round(r.icu_training_load || 0);
         const rowIsEvening = isEveningRide(r);
+        const rowIsMorningSkip = !rowIsEvening && isNonWorkoutMorningSpin(r);
         const rowTitle = getDisplayRideLabel(r);
-        const rowEff = rowIsEvening ? null : computeWorkoutEffectiveness(r, matchedEventByRideId.get(String(r.id)) || null);
+        const rowEff = (rowIsEvening || rowIsMorningSkip) ? null : computeWorkoutEffectiveness(r, matchedEventByRideId.get(String(r.id)) || null);
         const rowEffBadge = rowIsEvening
           ? `<span class="eff-pill eff-pill-solid" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">Evening Ride</span>`
+          : rowIsMorningSkip
+          ? `<span class="eff-pill eff-pill-solid" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">Morning Ride</span>`
           : (rowEff ? `<span class="eff-pill eff-pill-${rowEff.tier}" style="margin-left:6px; font-size:9.5px; padding:1px 6px;">${rowEff.grade} ${rowEff.total}</span>` : "");
         return `
           <div class="ride-row" style="padding:8px 0; ${isSelected ? "background:rgba(56,189,248,0.09); margin:0 -8px; padding:8px 8px; border-radius:8px; border-bottom-color:transparent;" : ""}" onclick="selectDebriefRide('${escapeHtml(String(r.id))}')">
