@@ -1639,7 +1639,9 @@ ${trkptsXml}
             }
           }
         } catch {}
-        clearTimeout(timer);
+        finally {
+          clearTimeout(timer);
+        }
       }
 
       const points = sampled.map((pt, idx) => ({
@@ -4385,7 +4387,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       try {
         const raw = localStorage.getItem("strava_archive_summary_v1");
         if (raw) {
-          cachedStravaArchive = JSON.parse(raw);
+          cachedStravaArchive = safeJsonParse(raw, null);
           if (cachedStravaArchive && (!Number.isFinite(Number(cachedStravaArchive.totalSecs)) || Number(cachedStravaArchive.totalSecs) <= 0)) {
             const rides = Array.isArray(cachedStravaArchive.rides) ? cachedStravaArchive.rides : [];
             const summedSecs = rides.reduce((acc, r) => acc + (Number.isFinite(Number(r.secs)) ? Number(r.secs) : 0), 0);
