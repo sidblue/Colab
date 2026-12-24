@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=452").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=453").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2523,16 +2523,21 @@ Cooldown
     function isEveningRide(ride) {
       if (!ride) return false;
       const name = String(ride.name || "").toLowerCase();
-      if (/\bevening\b/.test(name)) return true;
+      // Never mislabel an explicit morning / AM ride as an Evening Ride
+      if (/\b(morning|am|breakfast|sunrise|dawn)\b/.test(name) && !/\bevening\b/.test(name)) {
+        return false;
+      }
+      if (/\b(evening|pm|afternoon|night)\b/.test(name)) return true;
       const timePart = String(ride.start_date_local || "").slice(11, 13);
       const hour = timePart ? Number(timePart) : NaN;
-      return Number.isFinite(hour) && hour >= 15;
+      return Number.isFinite(hour) && hour >= 17;
     }
 
     function getDisplayRideLabel(ride) {
       if (!ride) return "Ride";
-      if (isEveningRide(ride)) return "Evening Ride";
-      return ride.name || "Ride";
+      const rawName = String(ride.name || "").trim();
+      if (isEveningRide(ride)) return rawName || "Evening Ride";
+      return rawName || "Ride";
     }
 
     function findMatchedPlannedEventForRide(ride, usedEventIds = null) {
