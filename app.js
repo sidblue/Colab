@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=454").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=455").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -5957,7 +5957,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=450", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=455", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
@@ -5966,11 +5966,6 @@ async function loadCoachProtocols() {
   } catch {}
   return null;
 }
-
-
-
-// Patch: restore truncated computeCpAndWPrimeFromCurve & safe fallbacks
-var lastGeminiModelUsed = localStorage.getItem("icu_last_gemini_model") || "";
 
 function computeCpAndWPrimeFromCurve(curveObj) {
   if (curveObj && typeof curveObj === "object" && typeof pickPreferredPowerModel === "function") {
@@ -6006,25 +6001,512 @@ function computeCpAndWPrimeFromCurve(curveObj) {
     den += (p.t - meanT) * (p.t - meanT);
   }
   if (den <= 0) return null;
-  const cpWatts = Math.round(num / den);
-  const wPrimeJ = meanWork - (num / den) * meanT;
-  if (!Number.isFinite(cpWatts) || cpWatts < 80 || cpWatts > 650) return null;
+  const cp = num / den;
+  const wPrimeJ = meanWork - cp * meanT;
+  if (!(cp > 80 && cp < 700 && wPrimeJ > 2000 && wPrimeJ < 80000)) return null;
+  const directWPrime = Number(curveObj?.w_prime ?? curveObj?.wPrime ?? curveObj?.icu_w_prime);
+  const finalWPrimeKj = (Number.isFinite(directWPrime) && directWPrime > 1000 && directWPrime < 120000)
+    ? Number((directWPrime / 1000).toFixed(1))
+    : Number((wPrimeJ / 1000).toFixed(1));
   return {
-    cpWatts,
-    wPrimeKj: Number((Math.max(0, wPrimeJ) / 1000).toFixed(1)),
-    pointsUsed: n,
-    modelType: "2P-OLS"
+    cpWatts: Math.round(cp),
+    wPrimeKj: finalWPrimeKj,
+    pointsUsed: n
   };
 }
 
-if (typeof formatWorkoutDescriptionReadable !== "function") {
-  function formatWorkoutDescriptionReadable(raw, ftp) {
-    const safe = typeof escapeHtml === "function" ? escapeHtml(String(raw || "")) : String(raw || "");
-    return safe.replace(/\n/g, "<br>");
+function computeDurabilityMetrics(rides) {
+  const list = Array.isArray(rides) ? rides.slice(0, 10) : [];
+  const valid = list.filter(r => (Number(r.moving_time) || 0) >= 2400);
+  if (!valid.length) return { sampleCount: 0, avgKjPerHour: null, avgEfficiencyFactor: null, highWorkRides: 0 };
+
+  let kjHrSum = 0, kjHrCnt = 0;
+  let efSum = 0, efCnt = 0;
+  let highWorkRides = 0;
+
+  for (const r of valid) {
+    const hrs = (Number(r.moving_time) || 0) / 3600;
+    const avgW = Number(r.average_watts) || 0;
+    const npW = Number(r.icu_weighted_avg_watts) || avgW;
+    const avgHr = Number(r.average_heartrate) || 0;
+    const kj = Number(r.icu_joules) ? Number(r.icu_joules) / 1000 : (avgW > 0 ? (avgW * Number(r.moving_time)) / 1000 : 0);
+
+    if (kj >= 1500) highWorkRides++;
+    if (hrs > 0 && kj > 0) {
+      kjHrSum += kj / hrs;
+      kjHrCnt++;
+    }
+    const ef = Number(r.icu_efficiency_factor) || (avgHr > 0 && npW > 0 ? npW / avgHr : 0);
+    if (ef > 0) {
+      efSum += ef;
+      efCnt++;
+    }
+  }
+
+  return {
+    sampleCount: valid.length,
+    avgKjPerHour: kjHrCnt ? Math.round(kjHrSum / kjHrCnt) : null,
+    avgEfficiencyFactor: efCnt ? Number((efSum / efCnt).toFixed(2)) : null,
+    highWorkRides
+  };
+}
+
+function forecast7DayLoad(daysArray) {
+  const latest = Array.isArray(cachedWellness) && cachedWellness.length
+    ? cachedWellness[cachedWellness.length - 1]
+    : {};
+  let ctl = Number(latest.ctl) || 0;
+  let atl = Number(latest.atl) || 0;
+  const tauCtl = 42;
+  const tauAtl = 7;
+
+  const byDate = {};
+  (daysArray || []).forEach(d => {
+    if (d && d.date) byDate[String(d.date).slice(0, 10)] = Number(d.targetTSS ?? d.tss ?? 0) || 0;
+  });
+
+  for (let i = 0; i < 7; i++) {
+    const tss = byDate[isoDate(i)] || 0;
+    ctl = ctl + (tss - ctl) / tauCtl;
+    atl = atl + (tss - atl) / tauAtl;
+  }
+  return {
+    projectedCtl: Math.round(ctl),
+    projectedAtl: Math.round(atl),
+    projectedTsb: Math.round(ctl - atl)
+  };
+}
+
+function buildScienceTelemetrySnapshot() {
+  const wt = typeof getLatestWeight === "function" ? getLatestWeight() : 83.0;
+  const rawCurve = powerCurve?.raw || powerCurve || safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null")?.raw;
+  const cpModel = computeCpAndWPrimeFromCurve(rawCurve);
+  const dur = computeDurabilityMetrics(cachedRides);
+  const planItems = typeof get7DayPlanItems === "function" ? get7DayPlanItems() : [];
+  const forecastInput = planItems.map(d => ({
+    date: d.dateStr,
+    targetTSS: d.completedToday?.length
+      ? d.completedToday.reduce((s, r) => s + (Number(r.icu_training_load) || 0), 0)
+      : (d.scheduledEvents?.length
+          ? d.scheduledEvents.reduce((s, e) => s + (Number(e.icu_training_load) || 0), 0)
+          : (d.recommendation?.isRest ? 0 : (Number(d.recommendation?.tss) || 0)))
+  }));
+  const forecast = forecast7DayLoad(forecastInput);
+
+  const lines = [];
+  if (cpModel) {
+    lines.push(`- 2-Param CP/W' Fit: CP ${cpModel.cpWatts}W (${(cpModel.cpWatts / Math.max(30, wt)).toFixed(2)} W/kg), W' ${cpModel.wPrimeKj} kJ (n=${cpModel.pointsUsed} durations).`);
+  }
+  if (dur.sampleCount > 0) {
+    lines.push(`- Durability (${dur.sampleCount} rides >=40m): avg ${dur.avgKjPerHour ?? "N/A"} kJ/h, EF ${dur.avgEfficiencyFactor ?? "N/A"}, ${dur.highWorkRides} rides >=1500 kJ.`);
+  }
+  lines.push(`- 7-Day Load Forecast: CTL ${forecast.projectedCtl}, ATL ${forecast.projectedAtl}, TSB ${forecast.projectedTsb >= 0 ? "+" : ""}${forecast.projectedTsb}.`);
+  if (coachProtocolsCache?.guardrails?.citationRule) {
+    lines.push(`- Protocol Rule: ${coachProtocolsCache.guardrails.citationRule}`);
+  }
+  return lines.join("\n");
+}
+
+function validateAndSanitizePlanDays(daysArray) {
+  if (!Array.isArray(daysArray) || !daysArray.length) return { validDays: [], warnings: ["Empty plan array"] };
+  const readiness = typeof evaluateReadinessFlags === "function" ? evaluateReadinessFlags() : { fatigueFlag: false };
+  const todayStr = isoDate(0);
+  const warnings = [];
+  const validDays = [];
+
+  for (const raw of daysArray) {
+    if (!raw || !raw.date) continue;
+    const dateStr = String(raw.date).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+
+    let isRest = Boolean(raw.isRest) || String(raw.type || "").toLowerCase() === "rest" || Number(raw.durationMins) === 0;
+    let durationMins = isRest ? 0 : Math.max(15, Math.min(360, Math.round(Number(raw.durationMins) || 60)));
+    let targetTSS = isRest ? 0 : Math.max(0, Math.min(350, Math.round(Number(raw.targetTSS ?? raw.tss) || 50)));
+    const title = String(raw.title || raw.name || (isRest ? "Rest & Recovery Day" : "Coach Session")).trim();
+
+    if (dateStr === todayStr && restOverrideToday && !isRest) {
+      isRest = true;
+      durationMins = 0;
+      targetTSS = 0;
+      warnings.push(`Enforced today's rest override on ${dateStr}.`);
+    }
+
+    if (!isRest && readiness.fatigueFlag && /vo2|4x4|5x4|max|interval/i.test(title) && dateStr === todayStr) {
+      durationMins = Math.min(durationMins, 45);
+      targetTSS = Math.min(targetTSS, 35);
+      warnings.push(`Capped high-intensity VO2 prescription on ${dateStr} due to fatigue guardrail.`);
+    }
+
+    validDays.push({
+      ...raw,
+      date: dateStr,
+      title,
+      isRest,
+      durationMins,
+      targetTSS
+    });
+  }
+
+  return { validDays, warnings };
+}
+
+
+// ============================================================
+// SCIENCE AI VISUAL STATUS BAR & INSPECTOR (v422)
+// ============================================================
+var lastGeminiModelUsed = window.lastGeminiModelUsed || null;
+
+function getFtpSourceLabel() {
+  const liveEftp = typeof get42dEstimatedFtp === "function" ? Number(get42dEstimatedFtp()) : 0;
+  if (Number.isFinite(liveEftp) && liveEftp >= 100 && liveEftp <= 650) {
+    return `eFTP ${Math.round(liveEftp)}W (Live ICU)`;
+  }
+  const latestWithFtp = Array.isArray(cachedWellness)
+    ? [...cachedWellness].reverse().find(w => w && Number(w.ftp) >= 100 && Number(w.ftp) <= 600)
+    : null;
+  if (latestWithFtp) return `Wellness ${Math.round(Number(latestWithFtp.ftp))}W`;
+  const manualFtp = Number(localStorage.getItem("icu_manual_ftp_w") || 0);
+  if (manualFtp >= 100 && manualFtp <= 600) return `Manual ${Math.round(manualFtp)}W`;
+  return `Default ${DEFAULT_FTP}W`;
+}
+
+function renderScienceAiBar() {
+  const ftpEl = document.getElementById("sciPillFtp");
+  const cpEl = document.getElementById("sciPillCp");
+  const tsbEl = document.getElementById("sciPillTsb");
+  const modelEl = document.getElementById("sciPillModel");
+  const protoEl = document.getElementById("scienceProtoStatus");
+  const preEl = document.getElementById("scienceInputsPre");
+
+  if (ftpEl) ftpEl.textContent = getFtpSourceLabel();
+
+  const rawCurve = powerCurve?.raw || powerCurve || safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null")?.raw;
+  const cpModel = typeof computeCpAndWPrimeFromCurve === "function" ? computeCpAndWPrimeFromCurve(rawCurve) : null;
+  if (cpEl) {
+    cpEl.textContent = cpModel
+      ? `CP ${cpModel.cpWatts}W • W' ${cpModel.wPrimeKj} kJ`
+      : `CP / W': awaiting curve`;
+  }
+
+  const planItems = typeof get7DayPlanItems === "function" ? get7DayPlanItems() : [];
+  const forecastInput = planItems.map(d => ({
+    date: d.dateStr,
+    targetTSS: d.completedToday?.length
+      ? d.completedToday.reduce((s, r) => s + (Number(r.icu_training_load) || 0), 0)
+      : (d.scheduledEvents?.length
+          ? d.scheduledEvents.reduce((s, e) => s + (Number(e.icu_training_load) || 0), 0)
+          : (d.recommendation?.isRest ? 0 : (Number(d.recommendation?.tss) || 0)))
+  }));
+  const forecast = typeof forecast7DayLoad === "function" ? forecast7DayLoad(forecastInput) : null;
+  if (tsbEl && forecast) {
+    tsbEl.textContent = `7d TSB: ${forecast.projectedTsb >= 0 ? "+" : ""}${forecast.projectedTsb}`;
+    if (forecast.projectedTsb < -20) {
+      tsbEl.style.background = "rgba(239,68,68,0.18)";
+      tsbEl.style.color = "#fca5a5";
+    } else if (forecast.projectedTsb < -10) {
+      tsbEl.style.background = "rgba(251,191,36,0.16)";
+      tsbEl.style.color = "#fde68a";
+    } else {
+      tsbEl.style.background = "rgba(34,197,94,0.16)";
+      tsbEl.style.color = "#86efac";
+    }
+  }
+
+  if (modelEl) {
+    const savedModel = lastGeminiModelUsed || localStorage.getItem("icu_last_gemini_model") || "";
+    modelEl.textContent = savedModel ? `Model: ${savedModel}` : "Model: ready";
+  }
+
+  if (protoEl) {
+    protoEl.textContent = coachProtocolsCache
+      ? `● protocols.json loaded (v${coachProtocolsCache?.metadata?.version || "1.0"})`
+      : "○ protocols.json not loaded yet (tap Sync or refresh)";
+    protoEl.style.color = coachProtocolsCache ? "#86efac" : "#fbbf24";
+  }
+
+  if (preEl && typeof buildScienceTelemetrySnapshot === "function") {
+    preEl.textContent = buildScienceTelemetrySnapshot() || "No science telemetry available yet.";
   }
 }
-if (typeof renderWorkoutProfileSvg !== "function") {
-  function renderWorkoutProfileSvg() {
-    return "";
+
+
+function formatCoachMarkdown(text) {
+  const cleaned = String(text || "")
+    .replace(/\s*\(\s*protocolRef\s*:[^)]*\)/gi, "")
+    .replace(/\s*protocolRef\s*:\s*[^.\n;)]+/gi, "")
+    .replace(/\s{2,}/g, " ");
+  const safe = cleaned
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => {
+      if (typeof loadCoachProtocols === "function") loadCoachProtocols();
+      if (typeof renderScienceAiBar === "function") renderScienceAiBar();
+    }, 300);
+  });
+} else {
+  setTimeout(() => {
+    if (typeof loadCoachProtocols === "function") loadCoachProtocols();
+    if (typeof renderScienceAiBar === "function") renderScienceAiBar();
+  }, 300);
+}
+
+
+function getWorkoutZoneLabel(pct) {
+  const p = Number(pct) || 0;
+  if (p <= 0) return "";
+  if (p <= 55) return "Z1 Rec";
+  if (p <= 75) return "Z2 End";
+  if (p <= 90) return "Z3 Temp";
+  if (p <= 105) return "Z4 Thr";
+  if (p <= 120) return "Z5 VO2";
+  return "Z6+ Ana";
+}
+
+function getEstimatedHrRangeForPct(pct) {
+  const p = Number(pct) || 0;
+  if (p <= 0) return "";
+  const lthr = Number(localStorage.getItem("icu_lthr_bpm") || 0);
+  const maxHr = Number(localStorage.getItem("icu_max_hr_bpm") || 0);
+  // Use LTHR if configured, else fallback to typical 167 bpm threshold from Intervals settings only if user saves it
+  if (lthr >= 110 && lthr <= 210) {
+    let low = 0.55, high = 0.65;
+    if (p <= 55) { low = 0.50; high = 0.68; }
+    else if (p <= 75) { low = 0.69; high = 0.83; }
+    else if (p <= 90) { low = 0.84; high = 0.94; }
+    else if (p <= 105) { low = 0.95; high = 1.05; }
+    else if (p <= 120) { low = 1.06; high = 1.15; }
+    else { low = 1.15; high = 1.25; }
+    return `${Math.round(lthr * low)}–${Math.round(lthr * high)} bpm`;
   }
+  if (maxHr >= 140 && maxHr <= 230) {
+    let low = 0.55, high = 0.65;
+    if (p <= 55) { low = 0.50; high = 0.60; }
+    else if (p <= 75) { low = 0.60; high = 0.72; }
+    else if (p <= 90) { low = 0.72; high = 0.82; }
+    else if (p <= 105) { low = 0.82; high = 0.90; }
+    else if (p <= 120) { low = 0.90; high = 0.97; }
+    else { low = 0.97; high = 1.00; }
+    return `${Math.round(maxHr * low)}–${Math.round(maxHr * high)} bpm`;
+  }
+  return "";
+}
+
+function getZonePillStyle(pct) {
+  const p = Number(pct) || 0;
+  if (p <= 55) return "background:rgba(148,163,184,0.16); color:#cbd5e1; border-color:rgba(148,163,184,0.3);";
+  if (p <= 75) return "background:rgba(56,189,248,0.15); color:#7dd3fc; border-color:rgba(56,189,248,0.35);";
+  if (p <= 90) return "background:rgba(34,197,94,0.15); color:#86efac; border-color:rgba(34,197,94,0.35);";
+  if (p <= 105) return "background:rgba(251,191,36,0.16); color:#fde68a; border-color:rgba(251,191,36,0.38);";
+  if (p <= 120) return "background:rgba(249,115,22,0.18); color:#fdba74; border-color:rgba(249,115,22,0.4);";
+  return "background:rgba(239,68,68,0.18); color:#fca5a5; border-color:rgba(239,68,68,0.4);";
+}
+
+function parseStepDurMins(durStr) {
+  const m = String(durStr || "").trim().match(/^(\d+)([smh])$/i);
+  if (!m) return 0;
+  const val = Number(m[1]) || 0;
+  const unit = m[2].toLowerCase();
+  if (unit === "h") return val * 60;
+  if (unit === "s") return val / 60;
+  return val;
+}
+
+function formatWorkoutDescriptionReadable(rawText, ftp) {
+  const safeFtp = Math.max(100, Number(ftp) || DEFAULT_FTP);
+  const text = String(rawText || "").trim();
+  if (!text) return "";
+
+  const lines = text.split(/\r?\n/);
+  const blocks = [];
+  let current = { title: "Session", reps: 1, steps: [] };
+
+  const flushCurrent = () => {
+    if (current.steps.length || blocks.length === 0 && current.title !== "Session") {
+      blocks.push(current);
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    const repMatch = line.match(/^Main Set\s+(\d+)x$/i);
+    if (repMatch) {
+      if (current.steps.length) flushCurrent();
+      current = { title: "Main Set", reps: Math.max(1, Number(repMatch[1]) || 1), steps: [] };
+      continue;
+    }
+
+    if (/^(Warmup|Main Set|Cooldown)$/i.test(line)) {
+      if (current.steps.length) flushCurrent();
+      current = { title: line, reps: 1, steps: [] };
+      continue;
+    }
+
+    const stepMatch = line.match(/^-\s*([0-9]+(?:[smh]))\s+(\d+)%(?:\s+(\d+)w)?(.*)$/i);
+    if (stepMatch) {
+      const dur = stepMatch[1];
+      const pct = Number(stepMatch[2]);
+      const watts = stepMatch[3] ? Number(stepMatch[3]) : Math.round((pct / 100) * safeFtp);
+      const zone = getWorkoutZoneLabel(pct);
+      const hrRange = getEstimatedHrRangeForPct(pct);
+      const extra = stepMatch[4] ? stepMatch[4].trim() : "";
+      current.steps.push({ dur, pct, watts, zone, hrRange, extra });
+      continue;
+    }
+
+    current.steps.push({ raw: line });
+  }
+  if (current.steps.length) flushCurrent();
+
+  if (!blocks.length) return escapeHtml(text);
+
+  const htmlBlocks = blocks.map(blk => {
+    const stepMinsSum = blk.steps.reduce((acc, s) => acc + (s.dur ? parseStepDurMins(s.dur) : 0), 0);
+    const totalBlkMins = Math.round(stepMinsSum * blk.reps);
+    const headerMeta = blk.reps > 1
+      ? `${blk.reps}× repeat · ${totalBlkMins}m total`
+      : (totalBlkMins > 0 ? `${totalBlkMins}m` : "");
+
+    const rowsHtml = blk.steps.map(s => {
+      if (s.raw) {
+        return `<div style="padding:5px 8px; font-size:12px; color:#cbd5e1;">${escapeHtml(s.raw)}</div>`;
+      }
+      const pillStyle = getZonePillStyle(s.pct);
+      const hrHtml = s.hrRange
+        ? `<span style="color:#fda4af; font-size:11.5px; white-space:nowrap;">♥ ${escapeHtml(s.hrRange)}</span>`
+        : "";
+      const extraHtml = s.extra
+        ? `<span style="color:#94a3b8; font-size:11.5px; margin-left:4px;">${escapeHtml(s.extra)}</span>`
+        : "";
+
+      return `
+        <div style="display:grid; grid-template-columns:54px minmax(0,1fr) auto; align-items:center; gap:8px; padding:6px 9px; border-radius:7px; background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.14);">
+          <span style="font-weight:800; color:#f8fafc; font-size:13px; font-variant-numeric:tabular-nums;">${escapeHtml(s.dur)}</span>
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0;">
+            <span style="display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; border:1px solid; font-size:11px; font-weight:700; ${pillStyle}">${s.pct}% FTP · ${s.watts}W</span>
+            <span style="color:#94a3b8; font-size:11.5px; font-weight:600;">${escapeHtml(s.zone)}</span>
+            ${extraHtml}
+          </div>
+          ${hrHtml}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <div style="background:rgba(2,6,23,0.45); border:1px solid rgba(148,163,184,0.18); border-radius:9px; padding:8px 9px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <span style="font-size:12px; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; color:#e2e8f0;">${escapeHtml(blk.title)}</span>
+          ${headerMeta ? `<span style="font-size:11px; color:#94a3b8; font-weight:600;">${escapeHtml(headerMeta)}</span>` : ""}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px;">
+          ${rowsHtml}
+        </div>
+      </div>
+    `;
+  });
+
+  return `<div style="display:flex; flex-direction:column; gap:8px;">${htmlBlocks.join("")}</div>`;
+}
+
+
+function renderWorkoutProfileSvg(parsed, ftp) {
+  if (!parsed || !Array.isArray(parsed.sections) || !parsed.sections.length) return "";
+  const blocks = [];
+  for (const sec of parsed.sections) {
+    const reps = Math.max(1, Number(sec.repeats) || 1);
+    for (let r = 0; r < reps; r++) {
+      for (const st of (sec.steps || [])) {
+        let secs = Number(st.secs || st.durationSecs || 0);
+        if (!secs && st.durToken) {
+          const m = String(st.durToken).match(/(\d+)\s*([smh])/i);
+          if (m) {
+            const v = Number(m[1]) || 0;
+            const u = m[2].toLowerCase();
+            secs = u === "h" ? v * 3600 : (u === "m" ? v * 60 : v);
+          }
+        }
+        if (!(secs > 0)) continue;
+        let pctLow = Number(st.pctLow);
+        let pctHigh = Number(st.pctHigh);
+        if (!Number.isFinite(pctLow) || pctLow <= 0) {
+          const pm = String(st.pctText || "").match(/(\d+)(?:\D+(\d+))?/);
+          pctLow = pm ? Number(pm[1]) : 60;
+          pctHigh = (pm && pm[2]) ? Number(pm[2]) : pctLow;
+        }
+        if (!Number.isFinite(pctHigh) || pctHigh <= 0) pctHigh = pctLow;
+        blocks.push({
+          secs,
+          pctLow,
+          pctHigh,
+          color: st.zone?.color || "#38bdf8",
+          zoneKey: st.zone?.key || ""
+        });
+      }
+    }
+  }
+  if (!blocks.length) return "";
+
+  const totalSecs = blocks.reduce((s, b) => s + b.secs, 0);
+  const maxPct = Math.max(115, ...blocks.map(b => b.pctHigh)) + 10;
+  const W = 360, H = 128;
+  const padL = 6, padR = 6, padT = 14, padB = 20;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const yForPct = p => padT + plotH - Math.max(0, Math.min(1, p / maxPct)) * plotH;
+
+  let x = padL;
+  const shapes = [];
+  for (const b of blocks) {
+    const bw = Math.max(2, (b.secs / totalSecs) * plotW);
+    const x1 = x;
+    const x2 = Math.min(W - padR, x + bw - 0.8);
+    const yBase = padT + plotH;
+    if (Math.abs(b.pctHigh - b.pctLow) >= 3) {
+      const y1 = yForPct(b.pctLow);
+      const y2 = yForPct(b.pctHigh);
+      shapes.push(`<polygon points="${x1.toFixed(1)},${yBase} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${yBase}" fill="${b.color}" fill-opacity="0.88" stroke="#0f172a" stroke-width="0.6"/>`);
+    } else {
+      const yTop = yForPct(b.pctHigh);
+      const bh = Math.max(2, yBase - yTop);
+      shapes.push(`<rect x="${x1.toFixed(1)}" y="${yTop.toFixed(1)}" width="${Math.max(1.5, x2 - x1).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${b.color}" fill-opacity="0.88"/>`);
+    }
+    x += bw;
+  }
+
+  const ftpY = yForPct(100);
+  const totalMins = Math.round(totalSecs / 60);
+  const midMins = Math.round(totalMins / 2);
+
+  return `
+    <div style="background:#0b1220; border:1px solid var(--border); border-radius:10px; padding:10px 10px 6px; margin-bottom:2px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <span style="font-size:11px; font-weight:800; color:var(--accent); letter-spacing:0.04em; text-transform:uppercase;">Workout Profile</span>
+        <span style="font-size:11px; color:#94a3b8; font-weight:600;">FTP ${Math.round(Number(ftp) || DEFAULT_FTP)}W (dashed line)</span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Workout intensity profile chart">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.28)" stroke-width="1"/>
+        <line x1="${padL}" y1="${ftpY.toFixed(1)}" x2="${W - padR}" y2="${ftpY.toFixed(1)}" stroke="rgba(248,250,252,0.45)" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="${W - padR - 2}" y="${(ftpY - 3).toFixed(1)}" text-anchor="end" fill="#cbd5e1" font-size="8.5" font-weight="700">100% FTP</text>
+        ${shapes.join("")}
+        <text x="${padL}" y="${H - 5}" text-anchor="start" fill="#94a3b8" font-size="8.5">0m</text>
+        <text x="${(W / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="#94a3b8" font-size="8.5">${midMins}m</text>
+        <text x="${W - padR}" y="${H - 5}" text-anchor="end" fill="#94a3b8" font-size="8.5">${totalMins}m</text>
+      </svg>
+      <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:4px; font-size:10px; color:#94a3b8;">
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#94a3b8; display:inline-block;"></span>Z1 Rec</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#38bdf8; display:inline-block;"></span>Z2 End</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#22c55e; display:inline-block;"></span>Z3 Temp</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#f59e0b; display:inline-block;"></span>Z4 Thr</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#ef4444; display:inline-block;"></span>Z5 VO2</span>
+        <span style="display:inline-flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:2px; background:#a78bfa; display:inline-block;"></span>Z6+ Ana</span>
+      </div>
+    </div>
+  `;
 }
