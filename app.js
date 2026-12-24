@@ -2613,74 +2613,123 @@ Cooldown
       const icuIntensityPct = Number(ride.icu_intensity || 0);
       const reportedIf = icuIntensityPct > 0 ? icuIntensityPct / 100 : 0;
       const actualIf = reportedIf > 0 ? reportedIf : (hasPower && ftp > 0 ? actualNp / ftp : 0);
-      const actualEf = hasPower ? Number(ride.icu_efficiency_factor || (ride.average_heartrate > 0 ? actualNp / ride.average_heartrate : 0)) : 0;
+      const hasHr = Number(ride.average_heartrate || 0) > 0;
+      const rawEf = hasPower ? Number(ride.icu_efficiency_factor || (hasHr ? actualNp / Number(ride.average_heartrate) : 0)) : 0;
+      const actualEf = Number.isFinite(rawEf) && rawEf > 0 ? rawEf : 0;
 
-      let plannedLoad = planned ? Number(planned.icu_training_load || planned.load || 0) : 0;
-      let plannedDur = planned ? Number(planned.moving_time || planned.duration || 0) : 0;
-      let plannedIf = planned ? Number(planned.icu_intensity || 0) / 100 : 0;
+      const plannedLoad = planned ? Number(planned.icu_training_load || planned.load || 0) : 0;
+      const plannedDur = planned ? Number(planned.moving_time || planned.duration || 0) : 0;
+      const plannedIf = planned ? Number(planned.icu_intensity || 0) / 100 : 0;
       const isMatched = Boolean(planned && (plannedLoad > 0 || plannedDur > 0 || planned.name));
 
-      // Unplanned rides: anchor load target to actualLoad (no arbitrary 45 TSS penalty)
-      if (!isMatched) {
-        plannedLoad = actualLoad > 0 ? actualLoad : 0;
-        plannedDur = actualDur > 0 ? actualDur : 3600;
-        plannedIf = actualIf > 0 ? actualIf : 0.72;
-      }
+      // Extract zone shares if available on ride
+      const zRaw = Array.isArray(ride.icu_zone_times) ? ride.icu_zone_times : [];
+      const zVals = zRaw.slice(0, 7).map(z => (typeof z === "object" ? Number(z?.secs || 0) : Number(z || 0)));
+      const zSum = zVals.reduce((a, b) => a + b, 0);
+      const zPct = zSum > 0 ? zVals.map(v => v / zSum) : [0, 0, 0, 0, 0, 0, 0];
+      const easyShare = (zPct[0] || 0) + (zPct[1] || 0);
+      const midShare = (zPct[2] || 0) + (zPct[3] || 0);
+      const highShare = (zPct[4] || 0) + (zPct[5] || 0) + (zPct[6] || 0);
 
-      // 1. Load / Duration Compliance (35%)
-      let loadScore = 80;
-      if (plannedLoad > 0 && actualLoad > 0) {
+      // 1. Load score: never self-anchor unplanned rides to actualLoad / actualLoad = 100%
+      let loadScore = 65;
+      if (isMatched && plannedLoad > 0 && actualLoad > 0) {
         const ratio = actualLoad / plannedLoad;
         loadScore = Math.max(25, Math.min(100, Math.round(100 - Math.abs(1 - ratio) * 95)));
-      } else if (plannedDur > 0 && actualDur > 0) {
+      } else if (isMatched && plannedDur > 0 && actualDur > 0) {
         const ratio = actualDur / plannedDur;
         loadScore = Math.max(25, Math.min(100, Math.round(100 - Math.abs(1 - ratio) * 90)));
+      } else {
+        const durFactor = actualDur > 0 ? (actualDur / 3600) * 65 : 0;
+        const tssFactor = actualLoad > 0 ? (actualLoad / 45) * 65 : 0;
+        loadScore = Math.max(20, Math.min(85, Math.round(Math.max(durFactor, tssFactor))));
       }
 
-      // 2. Intensity / Target Hit (35% when power present; guarded when 0W)
-      let intScore = 78;
-      if (hasPower && plannedIf > 0 && actualIf > 0) {
+      // 2. Intensity score: decoupled from raw IF clamping; reflects zone/stimulus fit on unplanned rides
+      let intScore = 72;
+      if (isMatched && hasPower && plannedIf > 0 && actualIf > 0) {
         const diff = Math.abs(actualIf - plannedIf);
         intScore = Math.max(25, Math.min(100, Math.round(100 - diff * 240)));
-      } else if (!hasPower) {
-        intScore = loadScore;
+      } else if (hasPower) {
+        if (actualIf >= 0.85) {
+          intScore = Math.max(60, Math.min(95, Math.round(55 + highShare * 80 + midShare * 30)));
+        } else if (actualIf >= 0.72) {
+          intScore = Math.max(55, Math.min(88, Math.round(50 + midShare * 70 + (zPct[1] || 0) * 25)));
+        } else {
+          intScore = Math.max(40, Math.min(76, Math.round(42 + easyShare * 35)));
+        }
+      } else {
+        intScore = Math.min(75, loadScore);
       }
 
-      // 3. Execution Quality / EF (30% when power present; guarded when 0W)
-      let execScore = 82;
-      if (hasPower) {
+      // 3. Execution quality / EF (do not fake 82% when HR/EF is missing)
+      let execScore = 70;
+      if (hasPower && actualEf > 0) {
         if (actualEf >= 1.55) execScore = 96;
         else if (actualEf >= 1.35) execScore = 88;
         else if (actualEf >= 1.15) execScore = 78;
-        else if (actualEf > 0) execScore = 66;
-      } else if (ride.average_heartrate > 0) {
-        execScore = 80;
+        else execScore = 66;
+      } else if (hasHr) {
+        execScore = 76;
+      } else {
+        execScore = 65;
       }
 
-      const total = hasPower
-        ? Math.max(1, Math.min(100, Math.round(loadScore * 0.35 + intScore * 0.35 + execScore * 0.30)))
-        : Math.max(1, Math.min(100, Math.round(loadScore * 0.65 + execScore * 0.35)));
+      let total = isMatched
+        ? (hasPower
+            ? Math.round(loadScore * 0.35 + intScore * 0.35 + execScore * 0.30)
+            : Math.round(loadScore * 0.65 + execScore * 0.35))
+        : (hasPower
+            ? Math.round(execScore * 0.50 + intScore * 0.32 + loadScore * 0.18)
+            : Math.round(execScore * 0.55 + loadScore * 0.45));
+      total = Math.max(1, Math.min(100, total));
+
+      const isShortUnplanned = !isMatched && (actualDur < 2700 || actualLoad < 30);
+      if (isShortUnplanned) {
+        total = Math.min(79, total);
+      }
 
       let grade = "B", label = "Solid Session", tier = "solid";
-      if (total >= 88) { grade = "A+"; label = "Nailed It"; tier = "elite"; }
-      else if (total >= 78) { grade = "A"; label = "On Target"; tier = "solid"; }
-      else if (total >= 62) { grade = "B"; label = "Mixed Hit"; tier = "mixed"; }
-      else { grade = "C"; label = "Off Plan"; tier = "low"; }
+      if (isShortUnplanned) {
+        grade = "CHK";
+        label = "Block Check";
+        tier = "mixed";
+      } else if (total >= 88) {
+        grade = "A+";
+        label = "Nailed It";
+        tier = "elite";
+      } else if (total >= 78) {
+        grade = "A";
+        label = "On Target";
+        tier = "solid";
+      } else if (total >= 62) {
+        grade = "B";
+        label = "Mixed Hit";
+        tier = "mixed";
+      } else {
+        grade = "C";
+        label = "Off Plan";
+        tier = "low";
+      }
 
-      const loadDeltaPct = plannedLoad > 0 && actualLoad > 0 ? Math.round(((actualLoad - plannedLoad) / plannedLoad) * 100) : null;
+      const loadDeltaPct = isMatched && plannedLoad > 0 && actualLoad > 0
+        ? Math.round(((actualLoad - plannedLoad) / plannedLoad) * 100)
+        : null;
       const verdict = isMatched
         ? (total >= 85 ? "Right on prescription — great training stimulus." : total >= 70 ? "Good session with minor pacing drift vs plan." : "Load or intensity diverged from the planned workout.")
-        : "Unplanned ride — scored against productive training zone & efficiency.";
+        : (isShortUnplanned
+            ? "Short/unplanned spin — credit/block check only (capped below A+)."
+            : "Unplanned ride — scored against productive training zone & efficiency.");
 
       return {
-        total, grade, label, tier, isMatched,
+        total, grade, label, tier, isMatched, isShortUnplanned, hasEf: actualEf > 0,
         plannedName: planned ? (planned.name || "Planned Workout") : "Unplanned Ride",
         loadScore, intScore, execScore,
         actualLoad: Math.round(actualLoad),
         plannedLoad: Math.round(plannedLoad),
         actualIf: actualIf > 0 ? actualIf.toFixed(2) : "--",
         plannedIf: plannedIf > 0 ? plannedIf.toFixed(2) : "--",
-        actualEf: actualEf > 0 ? actualEf.toFixed(2) : "--",
+        actualEf: actualEf > 0 ? actualEf.toFixed(2) : "N/A",
         loadDeltaPct,
         verdict
       };
@@ -2754,7 +2803,7 @@ Cooldown
             <div style="display:flex; justify-content:space-between; font-size:10.5px; font-weight:700; color:#cbd5e1;">
               <span>Execution</span><span>${eff.execScore}%</span>
             </div>
-            <div class="eff-bar-track"><div class="eff-bar-fill eff-bar-exec" style="width:${eff.execScore}%"></div></div>
+            <div class="eff-bar-track">${eff.hasEf ? `<div class="eff-bar-fill eff-bar-exec" style="width:${eff.execScore}%"></div>` : ""}</div>
             <div class="sub" style="font-size:10px; margin-top:2px;">EF ${eff.actualEf}</div>
           </div>
         </div>
@@ -2982,7 +3031,11 @@ Cooldown
       const total = vals.reduce((a, b) => a + b, 0) || 1;
 
       if (summary) {
-        summary.textContent = vals.slice(0, 4).map((v, i) => `${labels[i]} ${Math.round((v / total) * 100)}%`).join(" · ");
+        const pcts = vals.map(v => Math.round((v / total) * 100));
+        const inlineParts = pcts
+          .map((p, i) => (i < 4 || p > 0 ? `${labels[i]} ${p}%` : null))
+          .filter(Boolean);
+        summary.textContent = inlineParts.join(" · ");
       }
 
       const dpr = window.devicePixelRatio || 1;
@@ -6331,7 +6384,7 @@ function formatWorkoutDescriptionReadable(rawText, ftp) {
   let current = { title: "Session", reps: 1, steps: [] };
 
   const flushCurrent = () => {
-    if (current.steps.length || (blocks.length === 0 && current.title !== "Session")) {
+    if (current.steps.length || blocks.length === 0 && current.title !== "Session") {
       blocks.push(current);
     }
   };
@@ -6513,100 +6566,4 @@ function renderWorkoutProfileSvg(parsed, ftp) {
       </div>
     </div>
   `;
-}
-
-
-// v457 scoring & debrief regression patch
-function computeDebriefScore({
-  isPlanned,
-  durationSec = 0,
-  tss = 0,
-  loadTarget = null,
-  intensityFactor = null,
-  targetIf = null,
-  zoneShares = {},
-  executionScore = 75,
-}) {
-  const normZone = (v) => (v > 1 ? v / 100 : v || 0);
-  const z1 = normZone(zoneShares.z1);
-  const z2 = normZone(zoneShares.z2);
-  const z3 = normZone(zoneShares.z3);
-  const z4 = normZone(zoneShares.z4);
-  const z5 = normZone(zoneShares.z5);
-  const z6 = normZone(zoneShares.z6);
-  const z7 = normZone(zoneShares.z7);
-
-  let loadScore;
-  if (isPlanned && loadTarget > 0) {
-    loadScore = Math.max(0, Math.min(100, (tss / loadTarget) * 100));
-  } else {
-    const durationFloorScore = (durationSec / 3600) * 65;
-    const tssFloorScore = (tss / 45) * 65;
-    loadScore = Math.max(0, Math.min(85, Math.max(durationFloorScore, tssFloorScore)));
-  }
-
-  let intensityScore;
-  if (isPlanned && targetIf > 0 && intensityFactor > 0) {
-    const delta = Math.abs(intensityFactor - targetIf);
-    intensityScore = Math.max(0, Math.min(100, 100 - delta * 220));
-  } else {
-    const highZoneShare = z5 + z6 + z7;
-    const tempoThresholdShare = z3 + z4;
-    const easyShare = z1 + z2;
-    if (intensityFactor != null && intensityFactor >= 0.85) {
-      intensityScore = Math.max(60, Math.min(95, 55 + highZoneShare * 80 + tempoThresholdShare * 30));
-    } else if (intensityFactor != null && intensityFactor >= 0.72) {
-      intensityScore = Math.max(55, Math.min(88, 50 + tempoThresholdShare * 70 + z2 * 25));
-    } else {
-      intensityScore = Math.max(40, Math.min(76, 42 + easyShare * 35));
-    }
-  }
-
-  const rawScore = isPlanned
-    ? executionScore * 0.45 + loadScore * 0.30 + intensityScore * 0.25
-    : executionScore * 0.55 + intensityScore * 0.30 + loadScore * 0.15;
-
-  const isShortUnplanned = !isPlanned && (durationSec < 2700 || tss < 30);
-  const cappedScore = isShortUnplanned ? Math.min(79, Math.round(rawScore)) : Math.round(rawScore);
-
-  const grade = isShortUnplanned
-    ? "Block Check"
-    : cappedScore >= 93 ? "A+"
-    : cappedScore >= 88 ? "A"
-    : cappedScore >= 82 ? "B+"
-    : cappedScore >= 75 ? "B"
-    : "C";
-
-  return {
-    score: cappedScore,
-    grade,
-    isCreditOnly: isShortUnplanned,
-    components: {
-      execution: Math.round(executionScore),
-      intensity: Math.round(intensityScore),
-      load: Math.round(loadScore),
-    },
-  };
-}
-
-function formatEfMeter(efValue) {
-  const valid = Number.isFinite(efValue) && efValue > 0;
-  return {
-    label: valid ? efValue.toFixed(2) : "N/A",
-    showBar: valid,
-    pct: valid ? Math.max(0, Math.min(100, (efValue / 2.2) * 100)) : 0,
-  };
-}
-
-function formatZoneSummaryInline(zonesPct = {}) {
-  const order = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"];
-  const parts = [];
-  for (const key of order) {
-    const val = Number(zonesPct[key] ?? zonesPct[key.toLowerCase()] ?? 0);
-    const rounded = Math.round(val);
-    if (key <= "Z4" || rounded > 0) {
-      parts.push(`${key} ${rounded}%`);
-    }
-  }
-  return parts.join(" · ");
 }
