@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=455").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=456").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2226,7 +2226,8 @@ Schema per day:
       const avgHr = Math.round(ride.average_heartrate || 0);
       const maxHr = Math.round(ride.max_heartrate || 0);
       const load = Math.round(ride.icu_training_load || 0);
-      const ifVal = ftp > 0 && npW > 0 ? (npW / ftp).toFixed(2) : "N/A";
+      const rideIfPct = Number(ride.icu_intensity || 0);
+      const ifVal = rideIfPct > 0 ? (rideIfPct / 100).toFixed(2) : (ftp > 0 && npW > 0 ? (npW / ftp).toFixed(2) : "N/A");
       const viVal = avgW > 0 && npW > 0 ? (npW / avgW).toFixed(2) : "N/A";
 
       try {
@@ -2609,7 +2610,9 @@ Cooldown
       const actualDur = Number(ride.moving_time || 0);
       const actualNp = Number(ride.icu_weighted_avg_watts || ride.average_watts || 0);
       const hasPower = actualNp > 0;
-      const actualIf = hasPower && ftp > 0 ? actualNp / ftp : (hasPower ? Number(ride.icu_intensity || 0) / 100 : 0);
+      const icuIntensityPct = Number(ride.icu_intensity || 0);
+      const reportedIf = icuIntensityPct > 0 ? icuIntensityPct / 100 : 0;
+      const actualIf = reportedIf > 0 ? reportedIf : (hasPower && ftp > 0 ? actualNp / ftp : 0);
       const actualEf = hasPower ? Number(ride.icu_efficiency_factor || (ride.average_heartrate > 0 ? actualNp / ride.average_heartrate : 0)) : 0;
 
       let plannedLoad = planned ? Number(planned.icu_training_load || planned.load || 0) : 0;
@@ -2617,11 +2620,11 @@ Cooldown
       let plannedIf = planned ? Number(planned.icu_intensity || 0) / 100 : 0;
       const isMatched = Boolean(planned && (plannedLoad > 0 || plannedDur > 0 || planned.name));
 
-      // Fallback intent target if unplanned
+      // Unplanned rides: anchor load target to actualLoad (no arbitrary 45 TSS penalty)
       if (!isMatched) {
-        plannedLoad = actualLoad > 0 ? Math.max(45, Math.min(140, actualLoad)) : 65;
+        plannedLoad = actualLoad > 0 ? actualLoad : 0;
         plannedDur = actualDur > 0 ? actualDur : 3600;
-        plannedIf = actualIf > 0 ? (actualIf >= 0.85 ? 0.88 : actualIf >= 0.72 ? 0.78 : 0.65) : 0.72;
+        plannedIf = actualIf > 0 ? actualIf : 0.72;
       }
 
       // 1. Load / Duration Compliance (35%)
@@ -2828,7 +2831,8 @@ Cooldown
           ? (Number(activeRide.average_speed) * 3.6)
           : (activeRide.moving_time > 0 ? distKm / (activeRide.moving_time / 3600) : 0);
         const wkg = npW > 0 && wt > 0 ? (npW / wt).toFixed(2) : "--";
-        const ifVal = npW > 0 && ftp > 0 ? (npW / ftp) : null;
+        const reportedIfPct = Number(activeRide.icu_intensity || 0);
+        const ifVal = reportedIfPct > 0 ? (reportedIfPct / 100) : (npW > 0 && ftp > 0 ? (npW / ftp) : null);
         const viVal = npW > 0 && avgW > 0 ? (npW / avgW) : null;
         const kjWork = activeRide.icu_joules
           ? Math.round(activeRide.icu_joules / 1000)
