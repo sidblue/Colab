@@ -5961,7 +5961,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=455", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=457", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
@@ -6331,7 +6331,7 @@ function formatWorkoutDescriptionReadable(rawText, ftp) {
   let current = { title: "Session", reps: 1, steps: [] };
 
   const flushCurrent = () => {
-    if (current.steps.length || blocks.length === 0 && current.title !== "Session") {
+    if (current.steps.length || (blocks.length === 0 && current.title !== "Session")) {
       blocks.push(current);
     }
   };
@@ -6513,4 +6513,100 @@ function renderWorkoutProfileSvg(parsed, ftp) {
       </div>
     </div>
   `;
+}
+
+
+// v457 scoring & debrief regression patch
+function computeDebriefScore({
+  isPlanned,
+  durationSec = 0,
+  tss = 0,
+  loadTarget = null,
+  intensityFactor = null,
+  targetIf = null,
+  zoneShares = {},
+  executionScore = 75,
+}) {
+  const normZone = (v) => (v > 1 ? v / 100 : v || 0);
+  const z1 = normZone(zoneShares.z1);
+  const z2 = normZone(zoneShares.z2);
+  const z3 = normZone(zoneShares.z3);
+  const z4 = normZone(zoneShares.z4);
+  const z5 = normZone(zoneShares.z5);
+  const z6 = normZone(zoneShares.z6);
+  const z7 = normZone(zoneShares.z7);
+
+  let loadScore;
+  if (isPlanned && loadTarget > 0) {
+    loadScore = Math.max(0, Math.min(100, (tss / loadTarget) * 100));
+  } else {
+    const durationFloorScore = (durationSec / 3600) * 65;
+    const tssFloorScore = (tss / 45) * 65;
+    loadScore = Math.max(0, Math.min(85, Math.max(durationFloorScore, tssFloorScore)));
+  }
+
+  let intensityScore;
+  if (isPlanned && targetIf > 0 && intensityFactor > 0) {
+    const delta = Math.abs(intensityFactor - targetIf);
+    intensityScore = Math.max(0, Math.min(100, 100 - delta * 220));
+  } else {
+    const highZoneShare = z5 + z6 + z7;
+    const tempoThresholdShare = z3 + z4;
+    const easyShare = z1 + z2;
+    if (intensityFactor != null && intensityFactor >= 0.85) {
+      intensityScore = Math.max(60, Math.min(95, 55 + highZoneShare * 80 + tempoThresholdShare * 30));
+    } else if (intensityFactor != null && intensityFactor >= 0.72) {
+      intensityScore = Math.max(55, Math.min(88, 50 + tempoThresholdShare * 70 + z2 * 25));
+    } else {
+      intensityScore = Math.max(40, Math.min(76, 42 + easyShare * 35));
+    }
+  }
+
+  const rawScore = isPlanned
+    ? executionScore * 0.45 + loadScore * 0.30 + intensityScore * 0.25
+    : executionScore * 0.55 + intensityScore * 0.30 + loadScore * 0.15;
+
+  const isShortUnplanned = !isPlanned && (durationSec < 2700 || tss < 30);
+  const cappedScore = isShortUnplanned ? Math.min(79, Math.round(rawScore)) : Math.round(rawScore);
+
+  const grade = isShortUnplanned
+    ? "Block Check"
+    : cappedScore >= 93 ? "A+"
+    : cappedScore >= 88 ? "A"
+    : cappedScore >= 82 ? "B+"
+    : cappedScore >= 75 ? "B"
+    : "C";
+
+  return {
+    score: cappedScore,
+    grade,
+    isCreditOnly: isShortUnplanned,
+    components: {
+      execution: Math.round(executionScore),
+      intensity: Math.round(intensityScore),
+      load: Math.round(loadScore),
+    },
+  };
+}
+
+function formatEfMeter(efValue) {
+  const valid = Number.isFinite(efValue) && efValue > 0;
+  return {
+    label: valid ? efValue.toFixed(2) : "N/A",
+    showBar: valid,
+    pct: valid ? Math.max(0, Math.min(100, (efValue / 2.2) * 100)) : 0,
+  };
+}
+
+function formatZoneSummaryInline(zonesPct = {}) {
+  const order = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"];
+  const parts = [];
+  for (const key of order) {
+    const val = Number(zonesPct[key] ?? zonesPct[key.toLowerCase()] ?? 0);
+    const rounded = Math.round(val);
+    if (key <= "Z4" || rounded > 0) {
+      parts.push(`${key} ${rounded}%`);
+    }
+  }
+  return parts.join(" · ");
 }
