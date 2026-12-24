@@ -2606,11 +2606,15 @@ Cooldown
     function isNonWorkoutMorningSpin(ride) {
       if (!ride || isEveningRide(ride)) return false;
       const name = String(ride.name || "").toLowerCase();
-      const isMorningNamed = /\b(morning|am|commute|coffee|school|errand|spin)\b/.test(name);
       const dur = Number(ride.moving_time || 0);
       const load = Number(ride.icu_training_load || 0);
       const ifVal = Number(ride.icu_intensity || 0) / 100;
-      return isMorningNamed && (dur > 0 && dur < 2700) && (load < 30) && (ifVal <= 0 || ifVal < 0.72);
+      const hour = Number(String(ride.start_date_local || "").slice(11, 13));
+      const isMorningTime = Number.isFinite(hour) && hour < 11;
+      const isMorningNamed = /\b(morning|am|commute|coffee|school|errand|spin)\b/.test(name);
+      const isShortLight = (dur > 0 && dur < 2700) || (load > 0 && load < 30);
+      const isEasy = ifVal <= 0 || ifVal < 0.72;
+      return (isMorningNamed || isMorningTime) && isShortLight && isEasy;
     }
 
     function computeWorkoutEffectiveness(ride, planned) {
@@ -6027,7 +6031,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=457", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=458", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
