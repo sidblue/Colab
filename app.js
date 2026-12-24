@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=458").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=459").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2542,7 +2542,7 @@ Cooldown
     }
 
     function findMatchedPlannedEventForRide(ride, usedEventIds = null) {
-      if (!ride || isEveningRide(ride) || isNonWorkoutMorningSpin(ride)) return null;
+      if (!ride || isEveningRide(ride)) return null;
       const rDate = (ride.start_date_local || "").slice(0, 10);
       const allEvents = []
         .concat(Array.isArray(window.cachedEvents) ? window.cachedEvents : [])
@@ -2618,7 +2618,7 @@ Cooldown
     }
 
     function computeWorkoutEffectiveness(ride, planned) {
-      if (!ride || isEveningRide(ride)) return null;
+      if (!ride || isEveningRide(ride) || !planned) return null;
       const ftp = typeof getEffectiveFtp === "function" ? getEffectiveFtp() : DEFAULT_FTP;
       const actualLoad = Number(ride.icu_training_load || 0);
       const actualDur = Number(ride.moving_time || 0);
@@ -2755,27 +2755,21 @@ Cooldown
       const planned = findMatchedPlannedEventForRide(ride);
       const eff = computeWorkoutEffectiveness(ride, planned);
       if (!eff) {
-        if (isEveningRide(ride) || isNonWorkoutMorningSpin(ride)) {
-          const isMorning = isNonWorkoutMorningSpin(ride);
-          const badgeText = isMorning ? "Morning Ride" : "Evening Ride";
-          const noteText = isMorning
-            ? "Short easy morning spin — not treated or rated as a workout."
-            : "Not treated or rated as a workout.";
-          el.className = "eff-card";
-          el.style.display = "block";
-          el.innerHTML = `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-              <div>
-                <div class="kpi-label" style="color:var(--accent); font-size:11px;">Ride Classification</div>
-                <div style="font-size:14px; font-weight:800; color:#fff; margin-top:2px;">${badgeText}</div>
-                <div class="sub" style="font-size:11.5px; color:#cbd5e1;">${noteText}</div>
-              </div>
-              <span class="eff-pill eff-pill-solid">${badgeText}</span>
+        const isEv = isEveningRide(ride);
+        const badgeText = isEv ? "Evening Ride" : "Unplanned Ride";
+        const titleText = isEv ? "Evening Ride" : (getDisplayRideLabel(ride) || "Unplanned Ride");
+        el.className = "eff-card";
+        el.style.display = "block";
+        el.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <div class="kpi-label" style="color:var(--accent); font-size:11px;">Ride Classification</div>
+              <div style="font-size:14px; font-weight:800; color:#fff; margin-top:2px;">${escapeHtml(titleText)}</div>
+              <div class="sub" style="font-size:11.5px; color:#cbd5e1;">Not matched to a planned workout — no review or rating applied.</div>
             </div>
-          `;
-        } else {
-          el.style.display = "none";
-        }
+            <span class="eff-pill eff-pill-solid">${badgeText}</span>
+          </div>
+        `;
         return;
       }
       const deltaStr = eff.loadDeltaPct === null ? "" : ` (${eff.loadDeltaPct >= 0 ? "+" : ""}${eff.loadDeltaPct}% load)`;
@@ -6031,7 +6025,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=458", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=459", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
