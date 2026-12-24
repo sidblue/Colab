@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-ana-v459";
+const CACHE_NAME = "coach-ana-v460";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,7 +9,7 @@ const ASSETS = [
   "./icon.jpg",
   "./colab-logo.png",
   "./ana-avatar.gif",
-  "./ana-avatar.gif?v=459"
+  "./ana-avatar.gif?v=460"
 ];
 
 self.addEventListener("install", event => {

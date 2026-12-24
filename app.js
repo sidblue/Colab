@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=459").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=460").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -2755,9 +2755,7 @@ Cooldown
       const planned = findMatchedPlannedEventForRide(ride);
       const eff = computeWorkoutEffectiveness(ride, planned);
       if (!eff) {
-        const isEv = isEveningRide(ride);
-        const badgeText = isEv ? "Evening Ride" : "Unplanned Ride";
-        const titleText = isEv ? "Evening Ride" : (getDisplayRideLabel(ride) || "Unplanned Ride");
+        const titleText = getDisplayRideLabel(ride) || (isEveningRide(ride) ? "Evening Ride" : "Ride");
         el.className = "eff-card";
         el.style.display = "block";
         el.innerHTML = `
@@ -2765,9 +2763,9 @@ Cooldown
             <div>
               <div class="kpi-label" style="color:var(--accent); font-size:11px;">Ride Classification</div>
               <div style="font-size:14px; font-weight:800; color:#fff; margin-top:2px;">${escapeHtml(titleText)}</div>
-              <div class="sub" style="font-size:11.5px; color:#cbd5e1;">Not matched to a planned workout — no review or rating applied.</div>
+              <div class="sub" style="font-size:11.5px; color:#cbd5e1;">Not treated or rated as a workout.</div>
             </div>
-            <span class="eff-pill eff-pill-solid">${badgeText}</span>
+            <span class="eff-pill eff-pill-solid">${escapeHtml(titleText)}</span>
           </div>
         `;
         return;
@@ -6025,7 +6023,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=459", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=460", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
