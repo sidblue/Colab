@@ -705,11 +705,31 @@ function extractEstimatedFtpFromCurve(curveObj) {
           icuFetch(`/wellness?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/activities?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/events?oldest=${newest}&newest=${future}`).catch(() => []),
-          icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,type,distance,total_elevation_gain,moving_time,start_date_local`).catch(() => [])
+          icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,type,distance,total_elevation_gain,moving_time,start_date_local,icu_ignore_time`).catch(() => [])
         ]);
 
         if (Array.isArray(ytdActivities) && ytdActivities.length) {
-          const ytdRides = ytdActivities.filter(a => /Ride|VirtualRide|GravelRide|MountainBikeRide/i.test(a.type || ""));
+          const seenYtdIds = new Set();
+          const dedupedYtd = ytdActivities.filter(a => {
+            if (!a || a.icu_ignore_time) return false;
+            const id = a.id != null ? String(a.id) : "";
+            if (id && seenYtdIds.has(id)) return false;
+            if (id) seenYtdIds.add(id);
+            return true;
+          });
+          const ytdRides = dedupedYtd.filter(a => /Ride|VirtualRide|GravelRide|MountainBikeRide/i.test(a.type || ""));
+          const typeCounts = dedupedYtd.reduce((acc, a) => {
+            const t = a?.type || "(none)";
+            acc[t] = (acc[t] || 0) + 1;
+            return acc;
+          }, {});
+          console.log("[YTD Debug]", {
+            fetchedTotal: ytdActivities.length,
+            dedupedTotal: dedupedYtd.length,
+            ridesMatched: ytdRides.length,
+            typeCounts,
+            updatedAt: new Date().toISOString()
+          });
           const totalDistM = ytdRides.reduce((sum, r) => sum + (Number(r.distance) || 0), 0);
           const totalElevM = ytdRides.reduce((sum, r) => sum + (Number(r.total_elevation_gain) || 0), 0);
           const totalTimeS = ytdRides.reduce((sum, r) => sum + (Number(r.moving_time) || 0), 0);
@@ -719,9 +739,12 @@ function extractEstimatedFtpFromCurve(curveObj) {
             elevM: totalElevM,
             hours: totalTimeS / 3600,
             rides: ytdRides.length,
+            fetchedTotal: dedupedYtd.length,
             updatedAt: Date.now()
           };
           localStorage.setItem("icu_cache_ytd_stats", JSON.stringify(cachedYtdStats));
+        } else if (!cachedYtdStats || cachedYtdStats.year !== ytdYear) {
+          cachedYtdStats = null;
         }
 
         cachedWellness = Array.isArray(wellness) ? wellness : [];
