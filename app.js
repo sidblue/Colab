@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=461").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=460").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -287,7 +287,7 @@ if ("serviceWorker" in navigator) {
       if (idEl) idEl.value = athleteId;
       if (icuEl) icuEl.value = icuKey;
       if (gemEl) gemEl.value = geminiKey;
-      if (voiceEl) voiceEl.value = ANA_GEMINI_VOICE;
+      if (voiceEl) voiceEl.value = localStorage.getItem("ana_gemini_voice") || "Leda";
       if (ftpEl) ftpEl.value = localStorage.getItem("icu_manual_ftp_w") || "";
       if (wtEl) wtEl.value = TARGET_WEIGHT.toFixed(1);
       if (wkgEl) wkgEl.value = TARGET_4M_WKG.toFixed(1);
@@ -428,7 +428,8 @@ if ("serviceWorker" in navigator) {
     }
 
     function getLatestWeight() {
-      const latestWithW = [...cachedWellness].reverse().find(w => w.weight && w.weight > 0);
+      const list = Array.isArray(cachedWellness) ? cachedWellness : [];
+      const latestWithW = [...list].reverse().find(w => w && w.weight && w.weight > 0);
       return latestWithW ? Number(latestWithW.weight) : 83.0;
     }
 
@@ -694,7 +695,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
 
       try {
         const oldest = isoDate(-14);
-        const ridesOldest = isoDate(-365);
         const newest = isoDate(0);
         const future = isoDate(14);
 
@@ -703,13 +703,13 @@ function extractEstimatedFtpFromCurve(curveObj) {
 
         const [wellness, activities, events, ytdActivities] = await Promise.all([
           icuFetch(`/wellness?oldest=${oldest}&newest=${newest}`),
-          icuFetch(`/activities?oldest=${ridesOldest}&newest=${newest}`),
+          icuFetch(`/activities?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/events?oldest=${newest}&newest=${future}`).catch(() => []),
           icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,type,distance,total_elevation_gain,moving_time,start_date_local`).catch(() => [])
         ]);
 
         if (Array.isArray(ytdActivities) && ytdActivities.length) {
-          const ytdRides = ytdActivities.filter(a => /Ride|VirtualRide|GravelRide|MountainBikeRide|EBikeRide|EMountainBikeRide|Velomobile|Handcycle|TrackRide|IndoorCycling|Cycling/i.test(a.type || ""));
+          const ytdRides = ytdActivities.filter(a => /Ride|VirtualRide|GravelRide|MountainBikeRide/i.test(a.type || ""));
           const totalDistM = ytdRides.reduce((sum, r) => sum + (Number(r.distance) || 0), 0);
           const totalElevM = ytdRides.reduce((sum, r) => sum + (Number(r.total_elevation_gain) || 0), 0);
           const totalTimeS = ytdRides.reduce((sum, r) => sum + (Number(r.moving_time) || 0), 0);
@@ -726,7 +726,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
 
         cachedWellness = Array.isArray(wellness) ? wellness : [];
         cachedRides = (Array.isArray(activities) ? activities : [])
-          .filter(a => /Ride|VirtualRide|GravelRide|MountainBikeRide|EBikeRide|EMountainBikeRide|Velomobile|Handcycle|TrackRide|IndoorCycling|Cycling/i.test(a.type || ""))
+          .filter(a => /Ride|VirtualRide|GravelRide|MountainBikeRide/i.test(a.type || ""))
           .sort((a, b) => String(b.start_date_local || "").localeCompare(String(a.start_date_local || "")));
 
         cachedAllUpcomingEvents = (Array.isArray(events) ? events : [])
@@ -934,7 +934,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
     }
 
     function renderOverviewKpis() {
-      const latest = cachedWellness[cachedWellness.length - 1] || {};
+      const latest = (Array.isArray(cachedWellness) && cachedWellness.length) ? (cachedWellness[cachedWellness.length - 1] || {}) : {};
       const ctl = latest.ctl != null ? Math.round(latest.ctl) : null;
       const atl = latest.atl != null ? Math.round(latest.atl) : null;
       const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
@@ -1852,7 +1852,7 @@ ${trkptsXml}
     }
 
     function buildAthleteSnapshot() {
-      const latest = cachedWellness[cachedWellness.length - 1] || {};
+      const latest = (Array.isArray(cachedWellness) && cachedWellness.length) ? (cachedWellness[cachedWellness.length - 1] || {}) : {};
       const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
       const wt = getLatestWeight();
       const todayStr = isoDate(0);
@@ -1948,7 +1948,7 @@ ${recentRidesSummary || "None"}`;
     }
 
     function evaluateReadinessFlags() {
-      const latest = cachedWellness[cachedWellness.length - 1] || {};
+      const latest = (Array.isArray(cachedWellness) && cachedWellness.length) ? (cachedWellness[cachedWellness.length - 1] || {}) : {};
       const ctl = latest.ctl != null ? Number(latest.ctl) : null;
       const atl = latest.atl != null ? Number(latest.atl) : null;
       const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
@@ -2963,13 +2963,13 @@ Cooldown
       const list = document.getElementById("ridesList");
       if (!list) return;
       if (!cachedRides.length) {
-        list.textContent = "No rides recorded yet.";
+        list.textContent = "No rides recorded in the last 14 days.";
         return;
       }
 
       const usedPlannedIds = new Set();
       const matchedEventByRideId = new Map();
-      const ridesByPriority = cachedRides.filter(r => !isEveningRide(r)).slice().sort((a, b) => {
+      const ridesByPriority = cachedRides.slice(0, 14).filter(r => !isEveningRide(r)).slice().sort((a, b) => {
         const aScore = Number(a.icu_training_load || 0) * 10 + Number(a.icu_weighted_avg_watts || a.average_watts || 0);
         const bScore = Number(b.icu_training_load || 0) * 10 + Number(b.icu_weighted_avg_watts || b.average_watts || 0);
         return bScore - aScore;
@@ -2983,7 +2983,7 @@ Cooldown
       }
 
       const activeIdStr = activeRide ? String(activeRide.id) : "";
-      list.innerHTML = cachedRides.map(r => {
+      list.innerHTML = cachedRides.slice(0, 14).map(r => {
         const isSelected = String(r.id) === activeIdStr;
         const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
         const rowNp = Math.round(r.icu_weighted_avg_watts || r.average_watts || 0);
@@ -5607,7 +5607,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         }
 
         const ridesOnly = (Array.isArray(workoutsRes) ? workoutsRes : [])
-          .filter(w => !w.type || /Ride|VirtualRide|GravelRide|MountainBikeRide|EBikeRide|EMountainBikeRide|Velomobile|Handcycle|TrackRide|IndoorCycling|Cycling/i.test(w.type))
+          .filter(w => !w.type || /Ride|VirtualRide|GravelRide|MountainBikeRide/i.test(w.type))
           .map(w => ({
             id: w.id,
             name: w.name || "Library Workout",
@@ -6024,7 +6024,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=461", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=460", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
