@@ -705,7 +705,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
           icuFetch(`/wellness?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/activities?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/events?oldest=${newest}&newest=${future}`).catch(() => []),
-          icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,type,distance,total_elevation_gain,moving_time,start_date_local,icu_ignore_time`).catch(() => [])
+          icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,name,type,distance,total_elevation_gain,moving_time,start_date_local,icu_ignore_time,icu_joules,average_watts`).catch(() => [])
         ]);
 
         if (Array.isArray(ytdActivities) && ytdActivities.length) {
@@ -733,12 +733,33 @@ function extractEstimatedFtpFromCurve(curveObj) {
           const totalDistM = ytdRides.reduce((sum, r) => sum + (Number(r.distance) || 0), 0);
           const totalElevM = ytdRides.reduce((sum, r) => sum + (Number(r.total_elevation_gain) || 0), 0);
           const totalTimeS = ytdRides.reduce((sum, r) => sum + (Number(r.moving_time) || 0), 0);
+          const topEnergyRides = ytdRides
+            .map(r => {
+              const kj = r.icu_joules
+                ? Math.round(Number(r.icu_joules) / 1000)
+                : ((Number(r.average_watts) > 0 && Number(r.moving_time) > 0)
+                  ? Math.round((Number(r.average_watts) * Number(r.moving_time)) / 1000)
+                  : 0);
+              return {
+                id: r.id,
+                name: r.name || "Ride",
+                start_date_local: r.start_date_local || "",
+                moving_time: Number(r.moving_time) || 0,
+                distance: Number(r.distance) || 0,
+                kj
+              };
+            })
+            .filter(r => r.kj > 0)
+            .sort((a, b) => b.kj - a.kj)
+            .slice(0, 3);
+
           cachedYtdStats = {
             year: ytdYear,
             km: totalDistM / 1000,
             elevM: totalElevM,
             hours: totalTimeS / 3600,
             rides: ytdRides.length,
+            topEnergyRides,
             fetchedTotal: dedupedYtd.length,
             updatedAt: Date.now()
           };
@@ -1061,15 +1082,58 @@ function extractEstimatedFtpFromCurve(curveObj) {
       ctx.stroke();
     }
 
+    function getRideEnergyKj(ride) {
+      if (!ride) return 0;
+      if (ride.kj != null) return Math.round(Number(ride.kj) || 0);
+      if (ride.icu_joules) return Math.round(Number(ride.icu_joules) / 1000);
+      const avgW = Number(ride.average_watts) || 0;
+      const secs = Number(ride.moving_time) || 0;
+      return avgW > 0 && secs > 0 ? Math.round((avgW * secs) / 1000) : 0;
+    }
+
     function renderOverviewSnapshots() {
       const host = document.getElementById("overviewSnapshotCards");
       if (!host) return;
 
-      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
-      const wt = getLatestWeight();
-      const target4mW = Math.round(wt * TARGET_4M_WKG);
       const ytd = cachedYtdStats;
       const ytdYear = ytd?.year || new Date().getFullYear();
+
+      const top3Energy = (Array.isArray(ytd?.topEnergyRides) && ytd.topEnergyRides.length)
+        ? ytd.topEnergyRides
+        : (Array.isArray(cachedRides) ? cachedRides : [])
+            .map(r => ({ ...r, kj: getRideEnergyKj(r) }))
+            .filter(r => r.kj > 0)
+            .sort((a, b) => b.kj - a.kj)
+            .slice(0, 3);
+
+      const windowLabel = (Array.isArray(ytd?.topEnergyRides) && ytd.topEnergyRides.length) ? String(ytdYear) : "14d";
+
+      const topEnergyHtml = top3Energy.length
+        ? top3Energy.map((r, idx) => {
+            const dateStr = (r.start_date_local || "").slice(5, 10);
+            const distKm = ((r.distance || 0) / 1000).toFixed(1);
+            const rankColor = idx === 0 ? "var(--amber)" : idx === 1 ? "var(--accent)" : "var(--green)";
+            return `
+              <div class="ride-row" style="padding:7px 0; cursor:pointer;" onclick="goToPage(3); selectDebriefRide('${escapeHtml(String(r.id))}');">
+                <div style="min-width:0; flex:1; display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:13px; font-weight:900; color:${rankColor}; width:18px; flex-shrink:0;">#${idx + 1}</span>
+                  <div style="min-width:0;">
+                    <div style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                      ${escapeHtml(getDisplayRideLabel(r))}
+                    </div>
+                    <div class="sub" style="font-size:11px;">
+                      ${escapeHtml(dateStr)} • ${fmtDur(r.moving_time)} • ${distKm} km
+                    </div>
+                  </div>
+                </div>
+                <div style="text-align:right; flex-shrink:0; margin-left:8px;">
+                  <div style="font-size:14px; font-weight:800; color:${rankColor};">${r.kj.toLocaleString()} kJ</div>
+                  <div class="sub" style="font-size:10.5px;">~${Math.round(r.kj * 0.14)}g carbs</div>
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="sub" style="color:var(--muted);">Tap Sync to load ${ytdYear} top rides by energy expenditure.</div>`;
 
       host.innerHTML = `
         <div class="card" style="padding:11px 12px; cursor:pointer;" onclick="goToPage(3)">
@@ -1095,6 +1159,14 @@ function extractEstimatedFtpFromCurve(curveObj) {
           ` : `
             <div class="sub" style="color:var(--muted);">Tap Sync to pull ${ytdYear} year-to-date mileage from Intervals.icu.</div>
           `}
+        </div>
+
+        <div class="card" style="padding:11px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <div class="kpi-label">Top 3 Energy Expenditure · ${windowLabel}</div>
+            <span class="sub" style="color:var(--amber); font-weight:700;">kJ Work</span>
+          </div>
+          ${topEnergyHtml}
         </div>
       `;
     }
