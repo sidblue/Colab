@@ -81,9 +81,6 @@ if ("serviceWorker" in navigator) {
 
     let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
     let powerCurve = null;
-    let powerCurveAllTime = null;
-    let powerProfileShowAllTime = localStorage.getItem("icu_pp_show_all_time") === "1";
-    let powerProfileUnit = localStorage.getItem("icu_pp_unit") === "w" ? "w" : "wkg";
     let chartMode = "load";
     let activeCoachTab = "brief";
     let selectedClimbRideId = null;
@@ -554,34 +551,6 @@ if ("serviceWorker" in navigator) {
       return null;
     }
 
-    function getAllTimePowerProfile(weightKg = null) {
-      const raw = powerCurveAllTime?.raw || powerCurveAllTime;
-      if (raw && typeof raw === "object") {
-        const prof = extractPowerProfileFromCurve(raw, weightKg);
-        if (prof) return prof;
-      }
-      try {
-        const cached = safeJsonParse(localStorage.getItem("icu_cache_power_curve_all") || "null");
-        const cachedRaw = cached?.raw || cached;
-        if (cachedRaw && typeof cachedRaw === "object") {
-          return extractPowerProfileFromCurve(cachedRaw, weightKg);
-        }
-      } catch {}
-      return null;
-    }
-
-    function setPowerProfileAllTime(show) {
-      powerProfileShowAllTime = Boolean(show);
-      localStorage.setItem("icu_pp_show_all_time", powerProfileShowAllTime ? "1" : "0");
-      renderPowerProfileCard();
-    }
-
-    function togglePowerProfileUnit() {
-      powerProfileUnit = powerProfileUnit === "wkg" ? "w" : "wkg";
-      localStorage.setItem("icu_pp_unit", powerProfileUnit);
-      renderPowerProfileCard();
-    }
-
     function pickPreferredPowerModel(curveObj) {
       if (!curveObj || !Array.isArray(curveObj.powerModels) || !curveObj.powerModels.length) return null;
       const models = curveObj.powerModels.filter(m => m && typeof m === "object");
@@ -631,7 +600,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
     async function fetchPowerCurves(days = 42) {
       const safeDays = Math.max(7, Math.min(365, Number(days) || 42));
       const candidates = [
-        `/power-curves?type=Ride&curves=${safeDays}d,all`,
         `/power-curves?type=Ride&curves=${safeDays}d`,
         `/power-curves?type=Ride&days=${safeDays}`,
         `/power-curves?days=${safeDays}`,
@@ -647,14 +615,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
           const curveObj = arr
             ? (arr.find(item => item && (item.days === safeDays || item.id === `${safeDays}d` || item.period === `${safeDays}d`)) || arr[0] || null)
             : data;
-          const allObj = arr
-            ? (arr.find(item => item && (item.id === "all" || item.period === "all" || /all/i.test(String(item.label || item.name || "")))) || null)
-            : null;
-          if (allObj) {
-            const parsedAll = { id: "all", raw: allObj, eftp: extractEstimatedFtpFromCurve(allObj) };
-            powerCurveAllTime = parsedAll;
-            localStorage.setItem("icu_cache_power_curve_all", JSON.stringify(parsedAll));
-          }
           if (curveObj) {
             const parsed = { days: safeDays, raw: curveObj, eftp: extractEstimatedFtpFromCurve(curveObj) };
             localStorage.setItem("icu_cache_power_curve_42d", JSON.stringify(parsed));
@@ -664,7 +624,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
       }
 
       try {
-        powerCurveAllTime = safeJsonParse(localStorage.getItem("icu_cache_power_curve_all") || "null");
         return safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
       } catch {
         return null;
@@ -909,14 +868,13 @@ function extractEstimatedFtpFromCurve(curveObj) {
     }
 
 
-    function buildPowerRadarSvg(prof, allProf = null, showAllTime = false, unit = "wkg") {
-      const isWkg = unit !== "w";
+    function buildPowerRadarSvg(prof) {
       const axes = [
-        { key: "5s",  label: "5s",  maxWkg: 20.0, maxW: 1500 },
-        { key: "1m",  label: "1m",  maxWkg: 10.0, maxW: 750 },
-        { key: "4m",  label: "4m",  maxWkg: 6.5,  maxW: 500 },
-        { key: "8m",  label: "8m",  maxWkg: 5.5,  maxW: 420 },
-        { key: "20m", label: "20m", maxWkg: 5.0,  maxW: 380 }
+        { key: "5s",  label: "5s",  max: 20.0 },
+        { key: "1m",  label: "1m",  max: 10.0 },
+        { key: "4m",  label: "4m",  max: 6.5 },
+        { key: "8m",  label: "8m",  max: 5.5 },
+        { key: "20m", label: "20m", max: 5.0 }
       ];
       const size = 270;
       const cx = size / 2;
@@ -929,7 +887,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
         const a = angleFor(i);
         return [cx + Math.cos(a) * r * ratio, cy + Math.sin(a) * r * ratio];
       };
-      const valOf = (p, key) => Number(isWkg ? (p?.peaks?.[key]?.wkg || 0) : (p?.peaks?.[key]?.watts || 0));
 
       let rings = "";
       for (let l = 1; l <= levels; l++) {
@@ -942,31 +899,17 @@ function extractEstimatedFtpFromCurve(curveObj) {
       axes.forEach((ax, i) => {
         const [x, y] = pt(i, 1);
         const [lx, ly] = pt(i, 1.24);
-        const val = valOf(prof, ax.key);
-        const valTxt = val > 0 ? (isWkg ? val.toFixed(2) : Math.round(val) + "W") : "--";
+        const val = Number(prof?.peaks?.[ax.key]?.wkg || 0);
         spokes += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
         labels += `
           <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${ax.label}</text>
-          <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${ax.key === "4m" ? "#22c55e" : "#38bdf8"}" font-size="10.5" font-weight="700">${valTxt}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${ax.key === "4m" ? "#22c55e" : "#38bdf8"}" font-size="10.5" font-weight="700">${val > 0 ? val.toFixed(2) : "--"}</text>
         `;
       });
 
-      let allTimeLayer = "";
-      if (showAllTime && allProf && allProf.peaks && Object.keys(allProf.peaks).length) {
-        const allPts = axes.map((ax, i) => {
-          const val = valOf(allProf, ax.key);
-          const cap = isWkg ? ax.maxWkg : ax.maxW;
-          const ratio = Math.max(0.06, Math.min(1, val / cap));
-          return pt(i, ratio);
-        });
-        const allPoly = allPts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
-        allTimeLayer = `<polygon points="${allPoly}" fill="rgba(245,158,11,0.10)" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round"/>`;
-      }
-
       const dataPts = axes.map((ax, i) => {
-        const val = valOf(prof, ax.key);
-        const cap = isWkg ? ax.maxWkg : ax.maxW;
-        const ratio = Math.max(0.06, Math.min(1, val / cap));
+        const val = Number(prof?.peaks?.[ax.key]?.wkg || 0);
+        const ratio = Math.max(0.06, Math.min(1, val / ax.max));
         return pt(i, ratio);
       });
       const polyPoints = dataPts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
@@ -985,7 +928,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
           </defs>
           ${rings}
           ${spokes}
-          ${allTimeLayer}
           <polygon points="${polyPoints}" fill="url(#powerRadarFill)" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
           ${dots}
           ${labels}
@@ -998,58 +940,38 @@ function extractEstimatedFtpFromCurve(curveObj) {
       if (!host) return;
       const wt = getLatestWeight();
       const prof = get42dPowerProfile(wt);
-      const allProf = getAllTimePowerProfile(wt);
       if (!prof || !prof.peaks || !Object.keys(prof.peaks).length) {
         host.innerHTML = "";
         return;
       }
 
-      const isWkg = powerProfileUnit !== "w";
-      const showAll = Boolean(powerProfileShowAllTime);
       const order = ["5s", "1m", "4m", "8m", "20m"];
       const validKeys = order.filter(k => prof.peaks[k]);
       const cells = validKeys.map((k, idx) => {
         const p = prof.peaks[k];
-        const ap = allProf?.peaks?.[k];
         const highlight = k === "4m" ? "color:var(--green);" : "color:var(--text);";
         const borderRight = idx < validKeys.length - 1 ? "border-right:1px solid rgba(51,65,85,0.55);" : "";
-        let deltaHtml = "";
-        if (showAll && ap) {
-          const diff = isWkg ? (p.wkg - ap.wkg) : (p.watts - ap.watts);
-          const isPb = diff >= (isWkg ? -0.005 : -0.5);
-          const deltaTxt = isPb ? "PB!" : (isWkg ? diff.toFixed(2) : `${Math.round(diff)}W`);
-          deltaHtml = `<div style="font-size:10px; font-weight:700; color:${isPb ? "var(--green)" : "var(--amber)"}; margin-top:2px;">${deltaTxt}</div>`;
-        }
         return `
           <div style="padding:7px 4px; text-align:center; ${borderRight}">
             <div class="sub" style="font-size:10.5px;">${escapeHtml(k)}</div>
-            <div style="font-size:14px; font-weight:800; ${highlight}">${isWkg ? p.wkg.toFixed(2) : p.watts + "W"}</div>
-            <div class="sub" style="font-size:10.5px;">${isWkg ? p.watts + "W" : p.wkg.toFixed(2) + " W/kg"}</div>
-            ${deltaHtml}
+            <div style="font-size:14px; font-weight:800; ${highlight}">${p.watts}W</div>
+            <div class="sub" style="font-size:10.5px;">${p.wkg.toFixed(2)} W/kg</div>
           </div>
         `;
       }).join("");
 
       const gap = prof.gapTo5Wkg4m;
       const gapBadge = gap
-        ? `<div class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700; font-size:11px; margin-bottom:2px;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : "+" + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</div>`
+        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : (gap.wkgGap > 0 ? "+" : "-") + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</span>`
         : "";
 
       host.innerHTML = `
         <div class="card" style="padding:11px 12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
-            <div class="kpi-label">Power Profile &middot; 42d</div>
-            <div style="display:flex; gap:5px; align-items:center;">
-              <button type="button" onclick="togglePowerProfileUnit()" style="padding:2px 8px; border-radius:999px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:10.5px; font-weight:700; cursor:pointer;">${isWkg ? "W/kg" : "W"}</button>
-              <div role="group" aria-label="Power curve comparison" style="display:inline-flex; border:1px solid var(--border); border-radius:999px; overflow:hidden; font-size:10.5px;">
-                <button type="button" onclick="setPowerProfileAllTime(false)" style="padding:2px 8px; border:0; cursor:pointer; font-weight:700; background:${!showAll ? "#0284c7" : "#0f172a"}; color:${!showAll ? "#fff" : "var(--muted)"};">42d</button>
-                <button type="button" onclick="setPowerProfileAllTime(true)" style="padding:2px 8px; border:0; cursor:pointer; font-weight:700; background:${showAll ? "#d97706" : "#0f172a"}; color:${showAll ? "#fff" : "var(--muted)"};">+ All-Time</button>
-              </div>
-            </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <div class="kpi-label">Power Profile · 42d</div>
+            ${gapBadge}
           </div>
-          ${gapBadge}
-          ${buildPowerRadarSvg(prof, allProf, showAll, powerProfileUnit)}
-          ${showAll && (!allProf || !allProf.peaks) ? `<div class="sub" style="text-align:center; font-size:10.5px; color:var(--amber); margin-bottom:4px;">Sync to load your All-Time power curve from Intervals.icu.</div>` : ""}
+          ${buildPowerRadarSvg(prof)}
           <div style="display:grid; grid-template-columns:repeat(${validKeys.length}, 1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
             ${cells}
           </div>
@@ -5411,7 +5333,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
             <div onclick="openWorkoutDetail('scheduled', '${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', ${evIdx})" style="cursor:pointer; background:#0f172a; border:1px solid rgba(34,197,94,0.45); border-radius:9px; padding:9px 10px; margin-top:7px;">
               <div style="width:100%;">
                 ${isCoachPlanned ? `<div style="font-size:11.5px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">★ Coach Ana · Synced</div>` : ""}
-                <div style="font-size:16px; font-weight:800; color:var(--text); margin-top:3px; line-height:1.3;">${escapeHtml(ev.name || ev.category || "Workout")} <span style="font-size:14px; color:var(--accent); font-weight:700;">›</span></div>
+                <div style="font-size:17.5px; font-weight:800; color:var(--text); margin-top:4px; line-height:1.32;">${escapeHtml(ev.name || ev.category || "Workout")} <span style="font-size:14px; color:var(--accent); font-weight:700;">›</span></div>
                 <div class="sub" style="margin-top:4px; font-size:13.5px; line-height:1.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${escapeHtml(ev.category || "WORKOUT")} • ${escapeHtml(ev.type || "Ride")}${durStr ? " • " + durStr : ""}${loadStr ? " • " + loadStr : ""}
                 </div>
@@ -5419,9 +5341,9 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
               ${descPreview ? `<div style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#e2e8f0; line-height:1.55;">${formatWorkoutDescriptionReadable(descPreview, ftp)}</div>` : ""}
               ${evId ? `
                 <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.18);" onclick="event.stopPropagation();">
-                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600;" onclick="editScheduledEventInBuilder('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}')">Edit</button>
-                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="skipScheduledIcuEvent('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', '${escapeHtml(ev.name || "Workout")}')">Skip</button>
-                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="deleteIcuCalendarEvent('${escapeHtml(evId)}', '${escapeHtml(ev.name || "Workout")}')">Remove</button>
+                  <button type="button" class="secondary" style="padding:9px 15px; font-size:13.5px; font-weight:600;" onclick="editScheduledEventInBuilder('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}')">Edit</button>
+                  <button type="button" class="secondary" style="padding:9px 15px; font-size:13.5px; font-weight:600; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="skipScheduledIcuEvent('${escapeHtml(evId)}', '${escapeHtml(d.dateStr)}', '${escapeHtml(ev.name || "Workout")}')">Skip</button>
+                  <button type="button" class="secondary" style="padding:9px 15px; font-size:13.5px; font-weight:600; color:var(--red); border-color:rgba(239,68,68,0.4);" onclick="deleteIcuCalendarEvent('${escapeHtml(evId)}', '${escapeHtml(ev.name || "Workout")}')">Remove</button>
                 </div>
               ` : ""}
             </div>
@@ -5440,7 +5362,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           <div onclick="openWorkoutDetail('recommended', '', '${escapeHtml(d.dateStr)}', 0)" style="cursor:pointer; background:#0f172a; border:1px dashed var(--border); border-radius:9px; padding:9px 10px; margin-top:7px;">
             <div style="width:100%;">
               <div style="font-size:11.5px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:0.04em;">${escapeHtml(rec.source)}</div>
-              <div style="font-size:16px; font-weight:800; color:var(--text); margin-top:3px; line-height:1.3;">${escapeHtml(rec.name)} <span style="font-size:14px; color:var(--accent); font-weight:700;">›</span></div>
+              <div style="font-size:17.5px; font-weight:800; color:var(--text); margin-top:4px; line-height:1.32;">${escapeHtml(rec.name)} <span style="font-size:14px; color:var(--accent); font-weight:700;">›</span></div>
               <div class="sub" style="margin-top:4px; font-size:13.5px; line-height:1.45;">
                 ${rec.isRest ? "Rest day (0 TSS)" : `${rec.durationMins}m • ~${rec.tss} TSS`} • ${escapeHtml(rec.rationale)}
               </div>
@@ -5448,19 +5370,19 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
             ${rec.description ? `<div style="margin:10px 0 0; padding:9px 11px; background:#111827; border:1px solid var(--border); border-radius:8px; font-size:13px; color:#e2e8f0; line-height:1.55;">${formatWorkoutDescriptionReadable(rec.description, ftp)}</div>` : ""}
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.18);" onclick="event.stopPropagation();">
               ${rec.isSkipped
-                ? `<button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:700; color:var(--green); border-color:rgba(34,197,94,0.45);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', false)">Restore</button>`
+                ? `<button type="button" class="secondary" style="padding:9px 15px; font-size:13.5px; font-weight:700; color:var(--green); border-color:rgba(34,197,94,0.45);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', false)">Restore</button>`
                 : `
-                  ${!rec.isRest ? `<button type="button" style="padding:8px 14px; font-size:13px; font-weight:700;" onclick="pushRecommendedDayToIcu('${escapeHtml(d.dateStr)}')">Push to ICU</button>` : ""}
-                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--accent); border-color:rgba(56,189,248,0.4);" onclick="markRestDayOnIcu('${escapeHtml(d.dateStr)}')">Mark Rest Day</button>
-                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600;" onclick="editRecommendedDayInBuilder('${escapeHtml(d.dateStr)}')">Edit</button>
-                  <button type="button" class="secondary" style="padding:8px 14px; font-size:13px; font-weight:600; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', true)">Skip</button>
+                  ${!rec.isRest ? `<button type="button" style="padding:9px 15px; font-size:13.5px; font-weight:700;" onclick="pushRecommendedDayToIcu('${escapeHtml(d.dateStr)}')">Push to ICU</button>` : ""}
+                  <button type="button" class="secondary" style="padding:9px 15px; font-size:13.5px; font-weight:600; color:var(--accent); border-color:rgba(56,189,248,0.4);" onclick="markRestDayOnIcu('${escapeHtml(d.dateStr)}')">Mark Rest Day</button>
+                  <button type="button" class="secondary" style="padding:9px 15px; font-size:13.5px; font-weight:600;" onclick="editRecommendedDayInBuilder('${escapeHtml(d.dateStr)}')">Edit</button>
+                  <button type="button" class="secondary" style="padding:9px 15px; font-size:13.5px; font-weight:600; color:var(--amber); border-color:rgba(245,158,11,0.4);" onclick="toggleSkipPlanDay('${escapeHtml(d.dateStr)}', true)">Skip</button>
                 `}
             </div>
           </div>
         ` : "";
 
         return `
-          <div class="card" style="padding:11px 12px; margin-bottom:10px; ${d.offset === 0 ? "border-color:var(--accent);" : ""}">
+          <div class="card" style="padding:14px 15px; margin-bottom:12px; ${d.offset === 0 ? "border-color:var(--accent);" : ""}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <div>
                 <span style="font-size:14px; font-weight:800; color:${d.offset === 0 ? "var(--accent)" : "var(--text)"};">${escapeHtml(d.dayLabel)}</span>
@@ -6633,10 +6555,10 @@ function formatWorkoutDescriptionReadable(rawText, ftp) {
         : "";
 
       return `
-        <div style="display:grid; grid-template-columns:54px minmax(0,1fr) auto; align-items:center; gap:8px; padding:6px 9px; border-radius:7px; background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.14);">
-          <span style="font-weight:800; color:#f8fafc; font-size:13px; font-variant-numeric:tabular-nums;">${escapeHtml(s.dur)}</span>
+        <div style="display:grid; grid-template-columns:62px minmax(0,1fr) auto; align-items:center; gap:10px; padding:9px 12px; border-radius:9px; background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.14);">
+          <span style="font-weight:800; color:#f8fafc; font-size:14.5px; font-variant-numeric:tabular-nums;">${escapeHtml(s.dur)}</span>
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0;">
-            <span style="display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; border:1px solid; font-size:11px; font-weight:700; ${pillStyle}">${s.pct}% FTP · ${s.watts}W</span>
+            <span style="display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; border:1px solid; font-size:12.5px; font-weight:700; ${pillStyle}">${s.pct}% FTP · ${s.watts}W</span>
             <span style="color:#94a3b8; font-size:11.5px; font-weight:600;">${escapeHtml(s.zone)}</span>
             ${extraHtml}
           </div>
@@ -6648,7 +6570,7 @@ function formatWorkoutDescriptionReadable(rawText, ftp) {
     return `
       <div style="background:rgba(2,6,23,0.45); border:1px solid rgba(148,163,184,0.18); border-radius:9px; padding:8px 9px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-          <span style="font-size:12px; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; color:#e2e8f0;">${escapeHtml(blk.title)}</span>
+          <span style="font-size:13px; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; color:#f1f5f9;">${escapeHtml(blk.title)}</span>
           ${headerMeta ? `<span style="font-size:11px; color:#94a3b8; font-weight:600;">${escapeHtml(headerMeta)}</span>` : ""}
         </div>
         <div style="display:flex; flex-direction:column; gap:5px;">
