@@ -1,0 +1,12 @@
+Coach Ana - TV Mode Drop-In Update
+=================================
+
+1. Upload tv-mode.css and tv-mode.js to the root folder of your GitHub Pages repo.
+2. In your index.html:
+   - Add inside <head> (after your existing <style> or stylesheets):
+     <link rel="stylesheet" href="tv-mode.css">
+   - Add inside <header> (next to the Aa+ button):
+     <button type="button" id="tvModeToggleBtn" class="secondary" aria-label="Toggle TV Mode" title="Toggle TV / D-pad remote mode" onclick="toggleTvMode()" style="padding:8px 10px; font-weight:800;">TV</button>
+   - Add just before </body>:
+     <script src="tv-mode.js" defer></script>
+3. Commit and wait ~60 seconds for GitHub Pages to redeploy.
