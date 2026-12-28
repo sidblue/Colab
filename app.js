@@ -81,6 +81,9 @@ if ("serviceWorker" in navigator) {
 
     let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
     let powerCurve = null;
+    let powerCurveAllTime = null;
+    let powerProfileShowAllTime = localStorage.getItem("icu_pp_show_all_time") === "1";
+    let powerProfileUnit = localStorage.getItem("icu_pp_unit") === "w" ? "w" : "wkg";
     let chartMode = "load";
     let activeCoachTab = "brief";
     let selectedClimbRideId = null;
@@ -551,6 +554,34 @@ if ("serviceWorker" in navigator) {
       return null;
     }
 
+    function getAllTimePowerProfile(weightKg = null) {
+      const raw = powerCurveAllTime?.raw || powerCurveAllTime;
+      if (raw && typeof raw === "object") {
+        const prof = extractPowerProfileFromCurve(raw, weightKg);
+        if (prof) return prof;
+      }
+      try {
+        const cached = safeJsonParse(localStorage.getItem("icu_cache_power_curve_all") || "null");
+        const cachedRaw = cached?.raw || cached;
+        if (cachedRaw && typeof cachedRaw === "object") {
+          return extractPowerProfileFromCurve(cachedRaw, weightKg);
+        }
+      } catch {}
+      return null;
+    }
+
+    function setPowerProfileAllTime(show) {
+      powerProfileShowAllTime = Boolean(show);
+      localStorage.setItem("icu_pp_show_all_time", powerProfileShowAllTime ? "1" : "0");
+      renderPowerProfileCard();
+    }
+
+    function togglePowerProfileUnit() {
+      powerProfileUnit = powerProfileUnit === "wkg" ? "w" : "wkg";
+      localStorage.setItem("icu_pp_unit", powerProfileUnit);
+      renderPowerProfileCard();
+    }
+
     function pickPreferredPowerModel(curveObj) {
       if (!curveObj || !Array.isArray(curveObj.powerModels) || !curveObj.powerModels.length) return null;
       const models = curveObj.powerModels.filter(m => m && typeof m === "object");
@@ -600,6 +631,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
     async function fetchPowerCurves(days = 42) {
       const safeDays = Math.max(7, Math.min(365, Number(days) || 42));
       const candidates = [
+        `/power-curves?type=Ride&curves=${safeDays}d,all`,
         `/power-curves?type=Ride&curves=${safeDays}d`,
         `/power-curves?type=Ride&days=${safeDays}`,
         `/power-curves?days=${safeDays}`,
@@ -615,6 +647,14 @@ function extractEstimatedFtpFromCurve(curveObj) {
           const curveObj = arr
             ? (arr.find(item => item && (item.days === safeDays || item.id === `${safeDays}d` || item.period === `${safeDays}d`)) || arr[0] || null)
             : data;
+          const allObj = arr
+            ? (arr.find(item => item && (item.id === "all" || item.period === "all" || /all/i.test(String(item.label || item.name || "")))) || null)
+            : null;
+          if (allObj) {
+            const parsedAll = { id: "all", raw: allObj, eftp: extractEstimatedFtpFromCurve(allObj) };
+            powerCurveAllTime = parsedAll;
+            localStorage.setItem("icu_cache_power_curve_all", JSON.stringify(parsedAll));
+          }
           if (curveObj) {
             const parsed = { days: safeDays, raw: curveObj, eftp: extractEstimatedFtpFromCurve(curveObj) };
             localStorage.setItem("icu_cache_power_curve_42d", JSON.stringify(parsed));
@@ -624,6 +664,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       }
 
       try {
+        powerCurveAllTime = safeJsonParse(localStorage.getItem("icu_cache_power_curve_all") || "null");
         return safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
       } catch {
         return null;
@@ -868,13 +909,14 @@ function extractEstimatedFtpFromCurve(curveObj) {
     }
 
 
-    function buildPowerRadarSvg(prof) {
+    function buildPowerRadarSvg(prof, allProf = null, showAllTime = false, unit = "wkg") {
+      const isWkg = unit !== "w";
       const axes = [
-        { key: "5s",  label: "5s",  max: 20.0 },
-        { key: "1m",  label: "1m",  max: 10.0 },
-        { key: "4m",  label: "4m",  max: 6.5 },
-        { key: "8m",  label: "8m",  max: 5.5 },
-        { key: "20m", label: "20m", max: 5.0 }
+        { key: "5s",  label: "5s",  maxWkg: 20.0, maxW: 1500 },
+        { key: "1m",  label: "1m",  maxWkg: 10.0, maxW: 750 },
+        { key: "4m",  label: "4m",  maxWkg: 6.5,  maxW: 500 },
+        { key: "8m",  label: "8m",  maxWkg: 5.5,  maxW: 420 },
+        { key: "20m", label: "20m", maxWkg: 5.0,  maxW: 380 }
       ];
       const size = 270;
       const cx = size / 2;
@@ -887,6 +929,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
         const a = angleFor(i);
         return [cx + Math.cos(a) * r * ratio, cy + Math.sin(a) * r * ratio];
       };
+      const valOf = (p, key) => Number(isWkg ? (p?.peaks?.[key]?.wkg || 0) : (p?.peaks?.[key]?.watts || 0));
 
       let rings = "";
       for (let l = 1; l <= levels; l++) {
@@ -899,17 +942,31 @@ function extractEstimatedFtpFromCurve(curveObj) {
       axes.forEach((ax, i) => {
         const [x, y] = pt(i, 1);
         const [lx, ly] = pt(i, 1.24);
-        const val = Number(prof?.peaks?.[ax.key]?.wkg || 0);
+        const val = valOf(prof, ax.key);
+        const valTxt = val > 0 ? (isWkg ? val.toFixed(2) : Math.round(val) + "W") : "--";
         spokes += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
         labels += `
           <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${ax.label}</text>
-          <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${ax.key === "4m" ? "#22c55e" : "#38bdf8"}" font-size="10.5" font-weight="700">${val > 0 ? val.toFixed(2) : "--"}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${ax.key === "4m" ? "#22c55e" : "#38bdf8"}" font-size="10.5" font-weight="700">${valTxt}</text>
         `;
       });
 
+      let allTimeLayer = "";
+      if (showAllTime && allProf && allProf.peaks && Object.keys(allProf.peaks).length) {
+        const allPts = axes.map((ax, i) => {
+          const val = valOf(allProf, ax.key);
+          const cap = isWkg ? ax.maxWkg : ax.maxW;
+          const ratio = Math.max(0.06, Math.min(1, val / cap));
+          return pt(i, ratio);
+        });
+        const allPoly = allPts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
+        allTimeLayer = `<polygon points="${allPoly}" fill="rgba(245,158,11,0.10)" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round"/>`;
+      }
+
       const dataPts = axes.map((ax, i) => {
-        const val = Number(prof?.peaks?.[ax.key]?.wkg || 0);
-        const ratio = Math.max(0.06, Math.min(1, val / ax.max));
+        const val = valOf(prof, ax.key);
+        const cap = isWkg ? ax.maxWkg : ax.maxW;
+        const ratio = Math.max(0.06, Math.min(1, val / cap));
         return pt(i, ratio);
       });
       const polyPoints = dataPts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
@@ -928,6 +985,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
           </defs>
           ${rings}
           ${spokes}
+          ${allTimeLayer}
           <polygon points="${polyPoints}" fill="url(#powerRadarFill)" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
           ${dots}
           ${labels}
@@ -940,38 +998,58 @@ function extractEstimatedFtpFromCurve(curveObj) {
       if (!host) return;
       const wt = getLatestWeight();
       const prof = get42dPowerProfile(wt);
+      const allProf = getAllTimePowerProfile(wt);
       if (!prof || !prof.peaks || !Object.keys(prof.peaks).length) {
         host.innerHTML = "";
         return;
       }
 
+      const isWkg = powerProfileUnit !== "w";
+      const showAll = Boolean(powerProfileShowAllTime);
       const order = ["5s", "1m", "4m", "8m", "20m"];
       const validKeys = order.filter(k => prof.peaks[k]);
       const cells = validKeys.map((k, idx) => {
         const p = prof.peaks[k];
+        const ap = allProf?.peaks?.[k];
         const highlight = k === "4m" ? "color:var(--green);" : "color:var(--text);";
         const borderRight = idx < validKeys.length - 1 ? "border-right:1px solid rgba(51,65,85,0.55);" : "";
+        let deltaHtml = "";
+        if (showAll && ap) {
+          const diff = isWkg ? (p.wkg - ap.wkg) : (p.watts - ap.watts);
+          const isPb = diff >= (isWkg ? -0.005 : -0.5);
+          const deltaTxt = isPb ? "PB!" : (isWkg ? diff.toFixed(2) : `${Math.round(diff)}W`);
+          deltaHtml = `<div style="font-size:10px; font-weight:700; color:${isPb ? "var(--green)" : "var(--amber)"}; margin-top:2px;">${deltaTxt}</div>`;
+        }
         return `
           <div style="padding:7px 4px; text-align:center; ${borderRight}">
             <div class="sub" style="font-size:10.5px;">${escapeHtml(k)}</div>
-            <div style="font-size:14px; font-weight:800; ${highlight}">${p.watts}W</div>
-            <div class="sub" style="font-size:10.5px;">${p.wkg.toFixed(2)} W/kg</div>
+            <div style="font-size:14px; font-weight:800; ${highlight}">${isWkg ? p.wkg.toFixed(2) : p.watts + "W"}</div>
+            <div class="sub" style="font-size:10.5px;">${isWkg ? p.watts + "W" : p.wkg.toFixed(2) + " W/kg"}</div>
+            ${deltaHtml}
           </div>
         `;
       }).join("");
 
       const gap = prof.gapTo5Wkg4m;
       const gapBadge = gap
-        ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : (gap.wkgGap > 0 ? "+" : "-") + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</span>`
+        ? `<div class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700; font-size:11px; margin-bottom:2px;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : "+" + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</div>`
         : "";
 
       host.innerHTML = `
         <div class="card" style="padding:11px 12px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <div class="kpi-label">Power Profile · 42d</div>
-            ${gapBadge}
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+            <div class="kpi-label">Power Profile &middot; 42d</div>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <button type="button" onclick="togglePowerProfileUnit()" style="padding:2px 8px; border-radius:999px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:10.5px; font-weight:700; cursor:pointer;">${isWkg ? "W/kg" : "W"}</button>
+              <div role="group" aria-label="Power curve comparison" style="display:inline-flex; border:1px solid var(--border); border-radius:999px; overflow:hidden; font-size:10.5px;">
+                <button type="button" onclick="setPowerProfileAllTime(false)" style="padding:2px 8px; border:0; cursor:pointer; font-weight:700; background:${!showAll ? "#0284c7" : "#0f172a"}; color:${!showAll ? "#fff" : "var(--muted)"};">42d</button>
+                <button type="button" onclick="setPowerProfileAllTime(true)" style="padding:2px 8px; border:0; cursor:pointer; font-weight:700; background:${showAll ? "#d97706" : "#0f172a"}; color:${showAll ? "#fff" : "var(--muted)"};">+ All-Time</button>
+              </div>
+            </div>
           </div>
-          ${buildPowerRadarSvg(prof)}
+          ${gapBadge}
+          ${buildPowerRadarSvg(prof, allProf, showAll, powerProfileUnit)}
+          ${showAll && (!allProf || !allProf.peaks) ? `<div class="sub" style="text-align:center; font-size:10.5px; color:var(--amber); margin-bottom:4px;">Sync to load your All-Time power curve from Intervals.icu.</div>` : ""}
           <div style="display:grid; grid-template-columns:repeat(${validKeys.length}, 1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
             ${cells}
           </div>
