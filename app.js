@@ -705,7 +705,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
           icuFetch(`/wellness?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/activities?oldest=${oldest}&newest=${newest}`),
           icuFetch(`/events?oldest=${newest}&newest=${future}`).catch(() => []),
-          icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,name,type,distance,total_elevation_gain,moving_time,start_date_local,icu_ignore_time,icu_joules,average_watts`).catch(() => [])
+          icuFetch(`/activities?oldest=${ytdOldest}&newest=${newest}&fields=id,name,type,distance,total_elevation_gain,moving_time,start_date_local,icu_ignore_time,icu_joules,average_watts,strava_id,external_id`).catch(() => [])
         ]);
 
         if (Array.isArray(ytdActivities) && ytdActivities.length) {
@@ -746,7 +746,9 @@ function extractEstimatedFtpFromCurve(curveObj) {
                 start_date_local: r.start_date_local || "",
                 moving_time: Number(r.moving_time) || 0,
                 distance: Number(r.distance) || 0,
-                kj
+                kj,
+                strava_id: r.strava_id || null,
+                external_id: r.external_id || null
               };
             })
             .filter(r => r.kj > 0)
@@ -1109,31 +1111,35 @@ function extractEstimatedFtpFromCurve(curveObj) {
       const windowLabel = (Array.isArray(ytd?.topEnergyRides) && ytd.topEnergyRides.length) ? String(ytdYear) : "14d";
 
       const topEnergyHtml = top3Energy.length
-        ? top3Energy.map((r, idx) => {
-            const dateStr = (r.start_date_local || "").slice(5, 10);
-            const distKm = ((r.distance || 0) / 1000).toFixed(1);
-            const rankColor = idx === 0 ? "var(--amber)" : idx === 1 ? "var(--accent)" : "var(--green)";
-            return `
-              <div class="ride-row" style="padding:7px 0; cursor:pointer;" onclick="goToPage(3); selectDebriefRide('${escapeHtml(String(r.id))}');">
-                <div style="min-width:0; flex:1; display:flex; align-items:center; gap:8px;">
-                  <span style="font-size:13px; font-weight:900; color:${rankColor}; width:18px; flex-shrink:0;">#${idx + 1}</span>
-                  <div style="min-width:0;">
-                    <div style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                      ${escapeHtml(getDisplayRideLabel(r))}
-                    </div>
-                    <div class="sub" style="font-size:11px;">
-                      ${escapeHtml(dateStr)} • ${fmtDur(r.moving_time)} • ${distKm} km
-                    </div>
+      ? top3Energy.map((r, idx) => {
+          const dateStr = (r.start_date_local || "").slice(5, 10);
+          const distKm = ((r.distance || 0) / 1000).toFixed(1);
+          const rankColor = idx === 0 ? "var(--amber)" : idx === 1 ? "var(--accent)" : "var(--green)";
+          const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
+          const stravaLink = stravaId
+            ? ` • <a href="https://www.strava.com/activities/${escapeHtml(String(stravaId))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--amber); font-weight:700; text-decoration:none;">Strava ↗</a>`
+            : "";
+          return `
+            <div class="ride-row" style="padding:7px 0; cursor:pointer;" onclick="goToPage(3); selectDebriefRide('${escapeHtml(String(r.id))}');">
+              <div style="min-width:0; flex:1; display:flex; align-items:center; gap:8px;">
+                <span style="font-size:13px; font-weight:900; color:${rankColor}; width:18px; flex-shrink:0;">#${idx + 1}</span>
+                <div style="min-width:0;">
+                  <div style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    ${escapeHtml(getDisplayRideLabel(r))}
+                  </div>
+                  <div class="sub" style="font-size:11px;">
+                    ${escapeHtml(dateStr)} • ${fmtDur(r.moving_time)} • ${distKm} km${stravaLink}
                   </div>
                 </div>
-                <div style="text-align:right; flex-shrink:0; margin-left:8px;">
-                  <div style="font-size:14px; font-weight:800; color:${rankColor};">${r.kj.toLocaleString()} kJ</div>
-                  <div class="sub" style="font-size:10.5px;">~${Math.round(r.kj * 0.14)}g carbs</div>
-                </div>
               </div>
-            `;
-          }).join("")
-        : `<div class="sub" style="color:var(--muted);">Tap Sync to load ${ytdYear} top rides by energy expenditure.</div>`;
+              <div style="text-align:right; flex-shrink:0; margin-left:8px;">
+                <div style="font-size:14px; font-weight:800; color:${rankColor};">${r.kj.toLocaleString()} kJ</div>
+                <div class="sub" style="font-size:10.5px;">~${Math.round(r.kj * 0.14)}g carbs</div>
+              </div>
+            </div>
+          `;
+        }).join("")
+      : `<div class="sub" style="color:var(--muted);">Tap Sync to load ${ytdYear} top rides by energy expenditure.</div>`;
 
       host.innerHTML = `
         <div class="card" style="padding:11px 12px; cursor:pointer;" onclick="goToPage(3)">
