@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=465").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=461").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -81,7 +81,6 @@ if ("serviceWorker" in navigator) {
 
     let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
     let powerCurve = null;
-    let allTimePowerCurve = null;
     let chartMode = "load";
     let activeCoachTab = "brief";
     let selectedClimbRideId = null;
@@ -552,22 +551,6 @@ if ("serviceWorker" in navigator) {
       return null;
     }
 
-    function getAllTimePowerProfile(weightKg = null) {
-      const raw = allTimePowerCurve?.raw || allTimePowerCurve;
-      if (raw && typeof raw === "object") {
-        const prof = extractPowerProfileFromCurve(raw, weightKg);
-        if (prof) return prof;
-      }
-      try {
-        const cached = safeJsonParse(localStorage.getItem("icu_cache_power_curve_all") || "null");
-        const cachedRaw = cached?.raw || cached;
-        if (cachedRaw && typeof cachedRaw === "object") {
-          return extractPowerProfileFromCurve(cachedRaw, weightKg);
-        }
-      } catch {}
-      return null;
-    }
-
     function pickPreferredPowerModel(curveObj) {
       if (!curveObj || !Array.isArray(curveObj.powerModels) || !curveObj.powerModels.length) return null;
       const models = curveObj.powerModels.filter(m => m && typeof m === "object");
@@ -642,37 +625,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
 
       try {
         return safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null");
-      } catch {
-        return null;
-      }
-    }
-
-    async function fetchAllTimePowerCurve() {
-      const candidates = [
-        `/power-curves?type=Ride&curves=all`,
-        `/power-curves?type=Ride&curves=all_time`,
-        `/power-curves?type=Ride&days=3650`,
-        `/power-curves?type=Ride&oldest=2010-01-01&newest=${isoDate(0)}`
-      ];
-
-      for (const path of candidates) {
-        try {
-          const data = await icuFetch(path);
-          if (!data) continue;
-          const arr = Array.isArray(data) ? data : (Array.isArray(data.list) ? data.list : null);
-          const curveObj = arr
-            ? (arr.find(item => item && (/all/i.test(String(item.id || "")) || /all/i.test(String(item.period || "")) || Number(item.days) >= 365)) || arr[0] || null)
-            : data;
-          if (curveObj) {
-            const parsed = { days: "all", raw: curveObj, eftp: extractEstimatedFtpFromCurve(curveObj) };
-            localStorage.setItem("icu_cache_power_curve_all", JSON.stringify(parsed));
-            return parsed;
-          }
-        } catch {}
-      }
-
-      try {
-        return safeJsonParse(localStorage.getItem("icu_cache_power_curve_all") || "null");
       } catch {
         return null;
       }
@@ -829,7 +781,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
           .filter(e => e.category === "WORKOUT");
 
         powerCurve = await fetchPowerCurves(42).catch(() => null);
-        allTimePowerCurve = await fetchAllTimePowerCurve().catch(() => null);
         if (!powerCurve?.eftp) {
           try {
             const prof = await icuFetch("");
@@ -881,7 +832,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
         cachedAllUpcomingEvents = safeJsonParse(localStorage.getItem("icu_cache_all_events") || "[]");
         if (!cachedAllUpcomingEvents.length && cachedUpcoming.length) cachedAllUpcomingEvents = [...cachedUpcoming];
         cachedWorkoutLibrary = safeJsonParse(localStorage.getItem("icu_cache_workout_library") || "[]");
-        allTimePowerCurve = safeJsonParse(localStorage.getItem("icu_cache_power_curve_all") || "null");
         recommended7DayPlan = safeJsonParse(localStorage.getItem("icu_rec_7day_plan_v1") || "{}");
       } catch {
         cachedWellness = [];
@@ -918,22 +868,14 @@ function extractEstimatedFtpFromCurve(curveObj) {
     }
 
 
-    function buildPowerRadarSvg(prof, allTimeProf = null) {
-      const baseAxes = [
+    function buildPowerRadarSvg(prof) {
+      const axes = [
         { key: "5s",  label: "5s",  max: 20.0 },
         { key: "1m",  label: "1m",  max: 10.0 },
         { key: "4m",  label: "4m",  max: 6.5 },
         { key: "8m",  label: "8m",  max: 5.5 },
         { key: "20m", label: "20m", max: 5.0 }
       ];
-      // Expand axis max dynamically if all-time best or 42d exceeds baseline
-      const axes = baseAxes.map(ax => {
-        const v42 = Number(prof?.peaks?.[ax.key]?.wkg || 0);
-        const vAll = Number(allTimeProf?.peaks?.[ax.key]?.wkg || 0);
-        const peak = Math.max(v42, vAll);
-        return { ...ax, max: peak > ax.max ? Math.ceil(peak * 1.1 * 2) / 2 : ax.max };
-      });
-
       const size = 270;
       const cx = size / 2;
       const cy = size / 2 + 4;
@@ -952,24 +894,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
         rings += `<polygon points="${pts}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
       }
 
-      const hasAllTime = Boolean(allTimeProf && allTimeProf.peaks && axes.some(ax => Number(allTimeProf.peaks[ax.key]?.wkg || 0) > 0));
-      let allTimeLayer = "";
-      if (hasAllTime) {
-        const allPts = axes.map((ax, i) => {
-          const val = Number(allTimeProf?.peaks?.[ax.key]?.wkg || 0);
-          const ratio = Math.max(0.06, Math.min(1, val / ax.max));
-          return pt(i, ratio);
-        });
-        const allPoly = allPts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
-        const allDots = allPts.map(([x, y]) =>
-          `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#f59e0b" stroke="#0f172a" stroke-width="1.2"/>`
-        ).join("");
-        allTimeLayer = `
-          <polygon points="${allPoly}" fill="rgba(245,158,11,0.10)" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3" stroke-linejoin="round"/>
-          ${allDots}
-        `;
-      }
-
       let spokes = "";
       let labels = "";
       axes.forEach((ax, i) => {
@@ -978,8 +902,8 @@ function extractEstimatedFtpFromCurve(curveObj) {
         const val = Number(prof?.peaks?.[ax.key]?.wkg || 0);
         spokes += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`;
         labels += `
-          <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">${ax.label}</text>
-          <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${ax.key === "4m" ? "#22c55e" : "#38bdf8"}" font-size="10.5" font-weight="700">${val > 0 ? val.toFixed(2) : "--"}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle" fill="#f8fafc" font-size="13.5" font-weight="700">${ax.label}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 10).toFixed(1)}" text-anchor="middle" fill="${ax.key === "4m" ? "#22c55e" : "#38bdf8"}" font-size="12.5" font-weight="800">${val > 0 ? val.toFixed(2) : "--"}</text>
         `;
       });
 
@@ -995,7 +919,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       }).join("");
 
       return `
-        <svg viewBox="0 0 ${size} ${size}" style="width:100%; max-width:270px; height:auto; display:block; margin:2px auto 6px; overflow:visible;">
+        <svg viewBox="0 0 ${size} ${size}" style="width:100%; max-width:310px; height:auto; display:block; margin:2px auto 8px; overflow:visible;">
           <defs>
             <radialGradient id="powerRadarFill" cx="50%" cy="50%" r="55%">
               <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
@@ -1004,7 +928,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
           </defs>
           ${rings}
           ${spokes}
-          ${allTimeLayer}
           <polygon points="${polyPoints}" fill="url(#powerRadarFill)" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
           ${dots}
           ${labels}
@@ -1021,25 +944,18 @@ function extractEstimatedFtpFromCurve(curveObj) {
         host.innerHTML = "";
         return;
       }
-      const allTimeProf = getAllTimePowerProfile(wt);
-      const hasAllTime = Boolean(allTimeProf && allTimeProf.peaks && Object.keys(allTimeProf.peaks).length);
 
       const order = ["5s", "1m", "4m", "8m", "20m"];
       const validKeys = order.filter(k => prof.peaks[k]);
       const cells = validKeys.map((k, idx) => {
         const p = prof.peaks[k];
-        const pb = allTimeProf?.peaks?.[k];
         const highlight = k === "4m" ? "color:var(--green);" : "color:var(--text);";
         const borderRight = idx < validKeys.length - 1 ? "border-right:1px solid rgba(51,65,85,0.55);" : "";
-        const pbLine = pb
-          ? `<div class="sub" style="font-size:10px; color:var(--amber); font-weight:600; margin-top:2px;">All ${pb.watts}W</div>`
-          : "";
         return `
           <div style="padding:7px 4px; text-align:center; ${borderRight}">
-            <div class="sub" style="font-size:10.5px;">${escapeHtml(k)}</div>
-            <div style="font-size:14px; font-weight:800; ${highlight}">${p.watts}W</div>
-            <div class="sub" style="font-size:10.5px;">${p.wkg.toFixed(2)} W/kg</div>
-            ${pbLine}
+            <div class="sub" style="font-size:12px; font-weight:700; color:#e2e8f0;">${escapeHtml(k)}</div>
+            <div style="font-size:16px; font-weight:800; ${highlight}">${p.watts}W</div>
+            <div class="sub" style="font-size:12px; color:#cbd5e1;">${p.wkg.toFixed(2)} W/kg</div>
           </div>
         `;
       }).join("");
@@ -1049,21 +965,13 @@ function extractEstimatedFtpFromCurve(curveObj) {
         ? `<span class="sub" style="color:${gap.wkgGap <= 0 ? "var(--green)" : "var(--amber)"}; font-weight:700;">4m 5.0 W/kg Gap: ${gap.wkgGap <= 0 ? "Target Hit!" : (gap.wkgGap > 0 ? "+" : "-") + Math.abs(gap.wkgGap).toFixed(2) + " W/kg"}</span>`
         : "";
 
-      const legendHtml = hasAllTime
-        ? `<div class="legend" style="justify-content:center; margin-top:0; margin-bottom:6px; gap:14px;">
-             <span><i class="dot" style="background:var(--accent);"></i>42-Day Best</span>
-             <span><i class="dot" style="background:var(--amber);"></i>All-Time Best</span>
-           </div>`
-        : "";
-
       host.innerHTML = `
         <div class="card" style="padding:11px 12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-            <div class="kpi-label">Power Profile · 42d${hasAllTime ? " vs All-Time" : ""}</div>
+            <div class="kpi-label">Power Profile · 42d</div>
             ${gapBadge}
           </div>
-          ${buildPowerRadarSvg(prof, allTimeProf)}
-          ${legendHtml}
+          ${buildPowerRadarSvg(prof)}
           <div style="display:grid; grid-template-columns:repeat(${validKeys.length}, 1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
             ${cells}
           </div>
@@ -1216,16 +1124,16 @@ function extractEstimatedFtpFromCurve(curveObj) {
               <div style="min-width:0; flex:1; display:flex; align-items:center; gap:8px;">
                 <span style="font-size:13px; font-weight:900; color:${rankColor}; width:18px; flex-shrink:0;">#${idx + 1}</span>
                 <div style="min-width:0;">
-                  <div style="font-size:13px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  <div style="font-size:14.5px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                     ${escapeHtml(getDisplayRideLabel(r))}
                   </div>
-                  <div class="sub" style="font-size:11px;">
+                  <div class="sub" style="font-size:12.5px;">
                     ${escapeHtml(dateStr)} • ${fmtDur(r.moving_time)} • ${distKm} km${stravaLink}
                   </div>
                 </div>
               </div>
               <div style="text-align:right; flex-shrink:0; margin-left:8px;">
-                <div style="font-size:14px; font-weight:800; color:${rankColor};">${r.kj.toLocaleString()} kJ</div>
+                <div style="font-size:15.5px; font-weight:800; color:${rankColor};">${r.kj.toLocaleString()} kJ</div>
                 <div class="sub" style="font-size:10.5px;">~${Math.round(r.kj * 0.14)}g carbs</div>
               </div>
             </div>
@@ -1242,15 +1150,15 @@ function extractEstimatedFtpFromCurve(curveObj) {
           ${ytd ? `
             <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; text-align:center;">
               <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
-                <div class="sub" style="font-size:11px;">Distance</div>
+                <div class="sub" style="font-size:12.5px;">Distance</div>
                 <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${Math.round(ytd.km).toLocaleString()} km</div>
               </div>
               <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
-                <div class="sub" style="font-size:11px;">Elevation</div>
+                <div class="sub" style="font-size:12.5px;">Elevation</div>
                 <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">${Math.round(ytd.elevM).toLocaleString()} m</div>
               </div>
               <div style="padding:8px 6px;">
-                <div class="sub" style="font-size:11px;">Rides / Hrs</div>
+                <div class="sub" style="font-size:12.5px;">Rides / Hrs</div>
                 <div style="font-size:15px; font-weight:800; margin-top:2px;">${ytd.rides} · ${Math.round(ytd.hours)}h</div>
               </div>
             </div>
@@ -1376,9 +1284,9 @@ function extractEstimatedFtpFromCurve(curveObj) {
           const wd = new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
           return `
           <div style="padding:8px 6px; text-align:center; ${i < daysArr.length - 1 ? "border-right:1px solid rgba(148,163,184,0.18);" : ""}">
-            <div class="sub" style="font-size:11px; color:var(--muted);">${wd}</div>
-            <div style="font-size:14px; font-weight:800; margin:2px 0; color:var(--text);">${Math.round(daily.temperature_2m_max?.[i] ?? 0)}°C</div>
-            <div style="font-size:10.5px; color:rgba(148,163,184,0.72);">Rain ${daily.precipitation_probability_max?.[i] ?? 0}% • ${Math.round(daily.wind_speed_10m_max?.[i] ?? 0)} km/h</div>
+            <div class="sub" style="font-size:12.5px; color:var(--muted);">${wd}</div>
+            <div style="font-size:16px; font-weight:800; margin:3px 0; color:var(--text);">${Math.round(daily.temperature_2m_max?.[i] ?? 0)}°C</div>
+            <div style="font-size:12px; color:#cbd5e1;">Rain ${daily.precipitation_probability_max?.[i] ?? 0}% • ${Math.round(daily.wind_speed_10m_max?.[i] ?? 0)} km/h</div>
           </div>`;
         }).join("");
 
@@ -1991,9 +1899,9 @@ ${trkptsXml}
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
             <div>
               <div class="kpi-label">Mallorca Camp Routes (&lt;80 km)</div>
-              <div class="sub" style="font-size:11px;">Port d'Alcúdia • Hill &amp; Flat Mix</div>
+              <div class="sub" style="font-size:12.5px;">Port d'Alcúdia • Hill &amp; Flat Mix</div>
             </div>
-            <button type="button" class="secondary" style="padding:5px 10px; font-size:11px; border-radius:7px; color:var(--accent); border-color:rgba(56,189,248,0.45); flex-shrink:0;" onclick="exportAllMallorcaRoutesGpx()">Export All GPX</button>
+            <button type="button" class="secondary" style="padding:5px 10px; font-size:12.5px; border-radius:7px; color:var(--accent); border-color:rgba(56,189,248,0.45); flex-shrink:0;" onclick="exportAllMallorcaRoutesGpx()">Export All GPX</button>
           </div>
           ${MALLORCA_CAMP_ROUTES.map((r, idx) => `
             <div class="climb-pill" style="cursor:pointer; ${idx === MALLORCA_CAMP_ROUTES.length - 1 ? "margin-bottom:0;" : ""}" onclick="simulateMallorcaRoute('${escapeHtml(r.id)}')">
@@ -2002,7 +1910,7 @@ ${trkptsXml}
                   <strong>${escapeHtml(r.title)}</strong>
                   <div class="sub" style="margin-top:2px;">${escapeHtml(r.meta)}</div>
                 </div>
-                <button type="button" class="secondary" style="padding:4px 9px; font-size:11px; border-radius:6px; color:var(--green); border-color:rgba(34,197,94,0.45); flex-shrink:0; white-space:nowrap;" onclick="exportMallorcaRouteGpx('${escapeHtml(r.id)}', event)">GPX ↓</button>
+                <button type="button" class="secondary" style="padding:4px 9px; font-size:12.5px; border-radius:6px; color:var(--green); border-color:rgba(34,197,94,0.45); flex-shrink:0; white-space:nowrap;" onclick="exportMallorcaRouteGpx('${escapeHtml(r.id)}', event)">GPX ↓</button>
               </div>
             </div>
           `).join("")}
@@ -2469,7 +2377,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
         <div style="background:#0f172a; border:1px solid ${m.role === "Ana" ? "var(--accent)" : "var(--border)"}; border-radius:9px; padding:10px 12px; font-size:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
             <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
-            ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:11px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
+            ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:12.5px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
           </div>
           <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
         </div>
@@ -2955,7 +2863,7 @@ Cooldown
         el.innerHTML = `
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
             <div>
-              <div class="kpi-label" style="color:var(--accent); font-size:11px;">Ride Classification</div>
+              <div class="kpi-label" style="color:var(--accent); font-size:12.5px;">Ride Classification</div>
               <div style="font-size:14px; font-weight:800; color:#fff; margin-top:2px;">${escapeHtml(titleText)}</div>
               <div class="sub" style="font-size:11.5px; color:#cbd5e1;">Not treated or rated as a workout.</div>
             </div>
@@ -2975,7 +2883,7 @@ Cooldown
           </div>
           <div style="min-width:0; flex:1;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <span class="kpi-label" style="color:#f8fafc; font-size:11px;">Workout Effectiveness</span>
+              <span class="kpi-label" style="color:#f8fafc; font-size:12.5px;">Workout Effectiveness</span>
               <span class="eff-pill eff-pill-${eff.tier}">${eff.label}</span>
             </div>
             <div style="font-size:13.5px; font-weight:800; color:#fff; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -3098,27 +3006,27 @@ Cooldown
           metricsEl.innerHTML = `
             <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); border-bottom:1px solid rgba(51,65,85,0.55); text-align:left;">
               <div style="font-size:15px; font-weight:800; color:var(--text); line-height:1.2;">${durStr}</div>
-              <div class="sub" style="font-size:11px; margin-top:2px;">Time${avgSpdKmh > 0 ? " • " + avgSpdKmh.toFixed(1) + " km/h" : ""}</div>
+              <div class="sub" style="font-size:12.5px; margin-top:2px;">Time${avgSpdKmh > 0 ? " • " + avgSpdKmh.toFixed(1) + " km/h" : ""}</div>
             </div>
             <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); border-bottom:1px solid rgba(51,65,85,0.55); text-align:left;">
               <div style="font-size:15px; font-weight:800; color:var(--text); line-height:1.2;">${distKm.toFixed(1)} km</div>
-              <div class="sub" style="font-size:11px; margin-top:2px;">Dist${kjWork != null ? " • " + kjWork + " kJ" : ""}</div>
+              <div class="sub" style="font-size:12.5px; margin-top:2px;">Dist${kjWork != null ? " • " + kjWork + " kJ" : ""}</div>
             </div>
             <div style="padding:8px 8px; border-bottom:1px solid rgba(51,65,85,0.55); text-align:left;">
               <div style="font-size:15px; font-weight:800; color:var(--green); line-height:1.2;">${elevM} m</div>
-              <div class="sub" style="font-size:11px; margin-top:2px;">Climb${distKm > 0.5 ? " • " + Math.round(elevM / distKm) + " m/km" : ""}</div>
+              <div class="sub" style="font-size:12.5px; margin-top:2px;">Climb${distKm > 0.5 ? " • " + Math.round(elevM / distKm) + " m/km" : ""}</div>
             </div>
             <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); text-align:left;">
               <div style="font-size:15px; font-weight:800; color:var(--accent); line-height:1.2;">${npW > 0 ? npW + " W" : "--"}</div>
-              <div class="sub" style="font-size:11px; margin-top:2px;">NP${avgW > 0 ? " • Avg " + avgW + "W" : ""}</div>
+              <div class="sub" style="font-size:12.5px; margin-top:2px;">NP${avgW > 0 ? " • Avg " + avgW + "W" : ""}</div>
             </div>
             <div style="padding:8px 8px; border-right:1px solid rgba(51,65,85,0.55); text-align:left;">
               <div style="font-size:15px; font-weight:800; color:var(--text); line-height:1.2;">${wkg} W/kg</div>
-              <div class="sub" style="font-size:11px; margin-top:2px;">${ifVal != null ? "IF " + ifVal.toFixed(2) : "IF --"}${viVal != null ? " • VI " + viVal.toFixed(2) : ""}</div>
+              <div class="sub" style="font-size:12.5px; margin-top:2px;">${ifVal != null ? "IF " + ifVal.toFixed(2) : "IF --"}${viVal != null ? " • VI " + viVal.toFixed(2) : ""}</div>
             </div>
             <div style="padding:8px 8px; text-align:left;">
               <div style="font-size:15px; font-weight:800; color:var(--amber); line-height:1.2;">${load} TSS</div>
-              <div class="sub" style="font-size:11px; margin-top:2px;">Load${avgHr > 0 ? " • " + avgHr + " bpm" : ""}</div>
+              <div class="sub" style="font-size:12.5px; margin-top:2px;">Load${avgHr > 0 ? " • " + avgHr + " bpm" : ""}</div>
             </div>
           `;
         }
@@ -3132,19 +3040,19 @@ Cooldown
             else if (ifVal >= 0.85) { stimLabel = "Sweet Spot / Tempo"; stimColor = "var(--amber)"; }
             else if (ifVal >= 0.72) { stimLabel = "Solid Aerobic Endurance"; stimColor = "var(--green)"; }
             else if (ifVal >= 0.60) { stimLabel = "Base Z2 Spin"; stimColor = "var(--accent)"; }
-            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:${stimColor};">Stimulus: ${stimLabel}</span>`);
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:12.5px; font-weight:700; color:${stimColor};">Stimulus: ${stimLabel}</span>`);
           }
           if (viVal != null) {
             const paceTag = viVal <= 1.05 ? "Steady Pacing" : (viVal <= 1.12 ? "Moderate Surge" : "Punchy / Variable");
-            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:var(--text);">Pacing: ${paceTag} (VI ${viVal.toFixed(2)})</span>`);
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:12.5px; font-weight:700; color:var(--text);">Pacing: ${paceTag} (VI ${viVal.toFixed(2)})</span>`);
           }
           if (avgW > 0 && avgHr > 0) {
             const ef = (npW / avgHr).toFixed(2);
-            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:var(--accent);">EF: ${ef} W/bpm</span>`);
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:12.5px; font-weight:700; color:var(--accent);">EF: ${ef} W/bpm</span>`);
           }
           if (kjWork != null && kjWork > 0) {
             const estCarbG = Math.round(kjWork * 0.14);
-            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:11px; font-weight:700; color:var(--green);">Refuel ~${estCarbG}g carbs</span>`);
+            pills.push(`<span style="background:#0f172a; border:1px solid var(--border); border-radius:999px; padding:4px 9px; font-size:12.5px; font-weight:700; color:var(--green);">Refuel ~${estCarbG}g carbs</span>`);
           }
           insightsEl.innerHTML = pills.join("");
         }
@@ -3206,8 +3114,8 @@ Cooldown
                   ${escapeHtml((r.start_date_local || "").slice(0, 10))} • ${fmtDur(r.moving_time)} • ${((r.distance || 0) / 1000).toFixed(1)} km • ${Math.round(r.total_elevation_gain || 0)} m
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-shrink:0;">
-                  ${stravaId ? `<a href="https://www.strava.com/activities/${escapeHtml(String(stravaId))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="font-size:11px; color:var(--amber); font-weight:700; text-decoration:none;">Strava ↗</a>` : ""}
-                  <a href="#" onclick="event.preventDefault(); event.stopPropagation(); analyzeRideClimb('${escapeHtml(String(r.id))}')" class="sub" style="font-size:11px; color:var(--green); font-weight:700; text-decoration:none;">Climb →</a>
+                  ${stravaId ? `<a href="https://www.strava.com/activities/${escapeHtml(String(stravaId))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="sub" style="font-size:12.5px; color:var(--amber); font-weight:700; text-decoration:none;">Strava ↗</a>` : ""}
+                  <a href="#" onclick="event.preventDefault(); event.stopPropagation(); analyzeRideClimb('${escapeHtml(String(r.id))}')" class="sub" style="font-size:12.5px; color:var(--green); font-weight:700; text-decoration:none;">Climb →</a>
                 </div>
               </div>
             </div>
@@ -4781,7 +4689,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
         const powerText = r.npW ? ` • NP ${r.npW}W` : (r.avgW ? ` • ${r.avgW}W` : "");
         const stravaUrl = r.id ? `https://www.strava.com/activities/${encodeURIComponent(r.id)}` : "";
         const linkBadge = stravaUrl
-          ? `<a href="${stravaUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--amber); font-size:11px; font-weight:700; text-decoration:none; white-space:nowrap;">Strava ↗</a>`
+          ? `<a href="${stravaUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--amber); font-size:12.5px; font-weight:700; text-decoration:none; white-space:nowrap;">Strava ↗</a>`
           : `<span class="sub" style="font-size:10px;">No activity ID</span>`;
 
         return `
@@ -4790,7 +4698,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
               <div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                 ${stravaUrl ? `<a href="${stravaUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--text); text-decoration:none;">${escapeHtml(r.name)}</a>` : escapeHtml(r.name)}
               </div>
-              <div class="sub" style="font-size:11px;">
+              <div class="sub" style="font-size:12.5px;">
                 ${escapeHtml(r.date)} • ${r.distKm} km • ${r.elevM} m • ${fmtDur(r.secs)}${powerText}
               </div>
             </div>
@@ -5482,7 +5390,7 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
               </div>
               <div style="display:flex; align-items:center; gap:6px;">
                 ${badgeHtml}
-                <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="openWorkoutBuilderForDate('${escapeHtml(d.dateStr)}')">+ Add</button>
+                <button type="button" class="secondary" style="padding:3px 8px; font-size:12.5px;" onclick="openWorkoutBuilderForDate('${escapeHtml(d.dateStr)}')">+ Add</button>
               </div>
             </div>
             ${scheduledHtml}
@@ -5849,14 +5757,14 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div style="min-width:0; flex:1;">
                 <div style="font-size:10.5px; color:var(--purple); font-weight:700;">${escapeHtml(w.folderName || "Library")}</div>
-                <div style="font-size:13px; font-weight:800; color:var(--text);">${escapeHtml(w.name)} <span style="font-size:11px; color:var(--accent); font-weight:700;">›</span></div>
+                <div style="font-size:13px; font-weight:800; color:var(--text);">${escapeHtml(w.name)} <span style="font-size:12.5px; color:var(--accent); font-weight:700;">›</span></div>
                 <div class="sub">${escapeHtml(w.type)}${durStr ? " • " + durStr : ""}${loadStr ? " • " + loadStr : ""}</div>
               </div>
               <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;" onclick="event.stopPropagation();">
-                <select id="libDateSel_${idx}" style="padding:4px 6px; font-size:11px; width:auto;">
+                <select id="libDateSel_${idx}" style="padding:4px 6px; font-size:12.5px; width:auto;">
                   ${targetDateOptions}
                 </select>
-                <button type="button" style="padding:5px 9px; font-size:11px;" onclick="scheduleLibraryWorkout(${idx})">Schedule</button>
+                <button type="button" style="padding:5px 9px; font-size:12.5px;" onclick="scheduleLibraryWorkout(${idx})">Schedule</button>
               </div>
             </div>
           </div>
@@ -6085,21 +5993,21 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
       if (parsed.sections.length > 0) {
         stepsHtml = parsed.sections.map(sec => {
           const repBadge = sec.repeats > 1
-            ? `<span style="background:rgba(245,158,11,0.18); color:var(--amber); border:1px solid rgba(245,158,11,0.45); border-radius:999px; padding:1px 8px; font-size:11px; font-weight:800;">Repeat ${sec.repeats}×</span>`
+            ? `<span style="background:rgba(245,158,11,0.18); color:var(--amber); border:1px solid rgba(245,158,11,0.45); border-radius:999px; padding:1px 8px; font-size:12.5px; font-weight:800;">Repeat ${sec.repeats}×</span>`
             : "";
           const rows = sec.steps.map(st => `
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 9px; background:#111827; border-left:3px solid ${st.zone.color}; border-radius:6px; margin-top:5px;">
               <div style="min-width:0; flex:1;">
                 <div style="font-weight:700; color:var(--text); font-size:13px;">
                   ${escapeHtml(st.durToken)}
-                  <span style="color:${st.zone.color}; font-size:11px; font-weight:800; margin-left:6px;">${escapeHtml(st.zone.key)} ${escapeHtml(st.zone.name)}</span>
+                  <span style="color:${st.zone.color}; font-size:12.5px; font-weight:800; margin-left:6px;">${escapeHtml(st.zone.key)} ${escapeHtml(st.zone.name)}</span>
                   ${st.cadence ? `<span class="sub" style="margin-left:6px;">• ${escapeHtml(st.cadence)}</span>` : ""}
                 </div>
                 <div class="sub" style="font-size:11.5px; margin-top:1px;">${escapeHtml(st.raw)}</div>
               </div>
               <div style="text-align:right; flex-shrink:0;">
                 <div style="font-weight:800; font-size:13px; color:var(--text);">${escapeHtml(st.wattsText || "--")}</div>
-                <div class="sub" style="font-size:11px;">${escapeHtml(st.pctText || "")}</div>
+                <div class="sub" style="font-size:12.5px;">${escapeHtml(st.pctText || "")}</div>
               </div>
             </div>
           `).join("");
@@ -6663,7 +6571,7 @@ function formatWorkoutDescriptionReadable(rawText, ftp) {
       <div style="background:rgba(2,6,23,0.45); border:1px solid rgba(148,163,184,0.18); border-radius:9px; padding:8px 9px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
           <span style="font-size:13px; font-weight:800; letter-spacing:0.03em; text-transform:uppercase; color:#f1f5f9;">${escapeHtml(blk.title)}</span>
-          ${headerMeta ? `<span style="font-size:11px; color:#94a3b8; font-weight:600;">${escapeHtml(headerMeta)}</span>` : ""}
+          ${headerMeta ? `<span style="font-size:12.5px; color:#94a3b8; font-weight:600;">${escapeHtml(headerMeta)}</span>` : ""}
         </div>
         <div style="display:flex; flex-direction:column; gap:5px;">
           ${rowsHtml}
@@ -6747,8 +6655,8 @@ function renderWorkoutProfileSvg(parsed, ftp) {
   return `
     <div style="background:#0b1220; border:1px solid var(--border); border-radius:10px; padding:10px 10px 6px; margin-bottom:2px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <span style="font-size:11px; font-weight:800; color:var(--accent); letter-spacing:0.04em; text-transform:uppercase;">Workout Profile</span>
-        <span style="font-size:11px; color:#94a3b8; font-weight:600;">FTP ${Math.round(Number(ftp) || DEFAULT_FTP)}W (dashed line)</span>
+        <span style="font-size:12.5px; font-weight:800; color:var(--accent); letter-spacing:0.04em; text-transform:uppercase;">Workout Profile</span>
+        <span style="font-size:12.5px; color:#94a3b8; font-weight:600;">FTP ${Math.round(Number(ftp) || DEFAULT_FTP)}W (dashed line)</span>
       </div>
       <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;" role="img" aria-label="Workout intensity profile chart">
         <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.28)" stroke-width="1"/>
