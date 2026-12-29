@@ -1,4 +1,4 @@
-const APP_VERSION = "v458";
+const APP_VERSION = "v460";
 const STORAGE_KEY = "coach_ana_settings";
 
 // Preserve silent TV layout support ONLY if loaded via ?tv=1 on Shield TV
@@ -8,6 +8,9 @@ if (urlParams.get("tv") === "1") {
 }
 
 const defaultSettings = {
+  athleteId: "i304327",
+  intervalsApiKey: "",
+  geminiApiKey: "",
   ftpOverride: "",
   targetWeight: 78.0,
   goal4mWkg: 5.0,
@@ -34,6 +37,9 @@ function applySettings(settings) {
   toggle.textContent = settings.largeText ? "On" : "Off";
   toggle.setAttribute("aria-pressed", String(Boolean(settings.largeText)));
 
+  document.getElementById("athleteIdInput").value = settings.athleteId || "";
+  document.getElementById("intervalsKeyInput").value = settings.intervalsApiKey || "";
+  document.getElementById("geminiKeyInput").value = settings.geminiApiKey || "";
   document.getElementById("ftpInput").value = settings.ftpOverride;
   document.getElementById("targetWtInput").value = settings.targetWeight;
   document.getElementById("goalWkgInput").value = settings.goal4mWkg;
@@ -41,6 +47,16 @@ function applySettings(settings) {
 
   document.getElementById("displayFtp").textContent = settings.ftpOverride ? `${settings.ftpOverride}W` : "255W";
   document.getElementById("displayWtGoal").textContent = `-8.5 kg → ${settings.targetWeight} kg`;
+}
+
+function bindSecretToggle(buttonId, inputId) {
+  const btn = document.getElementById(buttonId);
+  const input = document.getElementById(inputId);
+  btn.addEventListener("click", () => {
+    const isHidden = input.type === "password";
+    input.type = isHidden ? "text" : "password";
+    btn.textContent = isHidden ? "Hide" : "Show";
+  });
 }
 
 function updateSyncTime() {
@@ -51,15 +67,29 @@ function updateSyncTime() {
 }
 
 const settingsModal = document.getElementById("settingsModal");
-const openModal = () => settingsModal.classList.add("open");
-const closeModal = () => settingsModal.classList.remove("open");
+const openSettings = () => settingsModal.classList.add("open");
+const closeSettings = () => settingsModal.classList.remove("open");
 
-document.getElementById("openSettingsBtn").addEventListener("click", openModal);
-document.getElementById("closeSettingsBtn").addEventListener("click", closeModal);
-document.getElementById("closeSettingsTop").addEventListener("click", closeModal);
+document.getElementById("openSettingsBtn").addEventListener("click", openSettings);
+document.getElementById("closeSettingsBtn").addEventListener("click", closeSettings);
+document.getElementById("closeSettingsTop").addEventListener("click", closeSettings);
 settingsModal.addEventListener("click", (e) => {
-  if (e.target === settingsModal) closeModal();
+  if (e.target === settingsModal) closeSettings();
 });
+
+const helpModal = document.getElementById("helpModal");
+const openHelp = () => helpModal.classList.add("open");
+const closeHelp = () => helpModal.classList.remove("open");
+
+document.getElementById("openHelpBtn").addEventListener("click", openHelp);
+document.getElementById("closeHelpBtn").addEventListener("click", closeHelp);
+document.getElementById("closeHelpTop").addEventListener("click", closeHelp);
+helpModal.addEventListener("click", (e) => {
+  if (e.target === helpModal) closeHelp();
+});
+
+bindSecretToggle("toggleIntervalsKeyBtn", "intervalsKeyInput");
+bindSecretToggle("toggleGeminiKeyBtn", "geminiKeyInput");
 
 let currentSettings = loadSettings();
 applySettings(currentSettings);
@@ -71,6 +101,9 @@ document.getElementById("largeTextToggle").addEventListener("click", () => {
 });
 
 document.getElementById("saveSyncBtn").addEventListener("click", () => {
+  currentSettings.athleteId = document.getElementById("athleteIdInput").value.trim();
+  currentSettings.intervalsApiKey = document.getElementById("intervalsKeyInput").value.trim();
+  currentSettings.geminiApiKey = document.getElementById("geminiKeyInput").value.trim();
   currentSettings.ftpOverride = document.getElementById("ftpInput").value.trim();
   currentSettings.targetWeight = parseFloat(document.getElementById("targetWtInput").value) || 78.0;
   currentSettings.goal4mWkg = parseFloat(document.getElementById("goalWkgInput").value) || 5.0;
@@ -78,7 +111,7 @@ document.getElementById("saveSyncBtn").addEventListener("click", () => {
   saveSettings(currentSettings);
   applySettings(currentSettings);
   updateSyncTime();
-  closeModal();
+  closeSettings();
 });
 
 document.getElementById("syncBtn").addEventListener("click", updateSyncTime);

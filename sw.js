@@ -1,4 +1,4 @@
-const CACHE_NAME = "coach-ana-v458";
+const CACHE_NAME = "coach-ana-v460";
 const ASSETS = ["./", "./index.html", "./app.js", "./sw.js"];
 
 self.addEventListener("install", (event) => {

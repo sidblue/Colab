@@ -77,7 +77,8 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
+      font-weight: 700;
     }
     .icon-btn:active { background: var(--surface-2); }
     .sync-btn {
@@ -177,7 +178,7 @@
     .c-accent { color: var(--accent); }
     .c-warn { color: var(--warn); }
 
-    /* Modal / Drawer Settings */
+    /* Modal / Drawer */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -205,9 +206,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 4px;
     }
     .modal-header h2 { font-size: 1.15rem; font-weight: 700; }
+    .modal-subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
 
     .section-label {
       font-size: 0.72rem;
@@ -216,6 +222,24 @@
       text-transform: uppercase;
       color: var(--muted);
       margin: 14px 0 8px;
+    }
+
+    /* Credentials rows */
+    .cred-field {
+      margin-bottom: 12px;
+    }
+    .cred-field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+    }
+    .secret-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
     }
 
     /* Aligned 3-column Rider Profile Row */
@@ -308,6 +332,24 @@
       cursor: pointer;
     }
 
+    /* Help list styling */
+    .help-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .help-item h3 {
+      font-size: 0.9rem;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .help-item p {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+
     /* Collapsible Troubleshooting Footer */
     details.advanced-box {
       margin-top: 14px;
@@ -371,6 +413,7 @@
         <div class="sync-status" id="syncStatus">Synced --:--</div>
       </div>
       <div class="header-actions">
+        <button class="icon-btn" id="openHelpBtn" aria-label="Help" title="Help">?</button>
         <button class="icon-btn" id="openSettingsBtn" aria-label="Settings" title="Settings">⚙️</button>
         <button class="sync-btn" id="syncBtn">Sync</button>
       </div>
@@ -414,15 +457,66 @@
     </main>
   </div>
 
-  <!-- Clean Modal Settings Sheet (No TV clutter on mobile) -->
+  <!-- Help Modal (? Button) -->
+  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="helpTitle">Quick Guide &amp; Help</h2>
+        <button class="icon-btn" id="closeHelpTop" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-subtitle">How Coach Ana telemetry &amp; controls work</p>
+
+      <div class="help-item">
+        <h3>Form (TSB), Fatigue (ATL) &amp; Fitness (CTL)</h3>
+        <p>TSB is Fitness minus Fatigue. Positive values indicate freshness; negative values indicate productive training load or accumulated fatigue.</p>
+      </div>
+      <div class="help-item">
+        <h3>FTP &amp; Targets</h3>
+        <p>Leave FTP blank to auto-pull your 42-day eFTP from Intervals.icu, or enter a manual wattage override in Settings.</p>
+      </div>
+      <div class="help-item">
+        <h3>Easy-Read Text &amp; Cache</h3>
+        <p>Use the Aa+ toggle inside Settings to scale font sizes. If an update looks stuck on your phone, open Settings → Troubleshooting &amp; Cache → Reset Cache &amp; Reload.</p>
+      </div>
+      <div class="help-item">
+        <h3>Shield TV / D-Pad Mode</h3>
+        <p>TV controls are hidden on mobile. Append <code>?tv=1</code> to the URL on a TV browser to enable D-pad focus rings automatically.</p>
+      </div>
+
+      <button class="btn-primary" id="closeHelpBtn" type="button" style="width:100%; margin-top:8px;">Got it</button>
+    </div>
+  </div>
+
+  <!-- Clean Modal Settings Sheet -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal-sheet">
       <div class="modal-header">
         <h2 id="settingsTitle">Settings</h2>
         <button class="icon-btn" id="closeSettingsTop" aria-label="Close">✕</button>
       </div>
+      <p class="modal-subtitle">Credentials, rider targets, voice &amp; app cache</p>
 
-      <div class="section-label">Rider Profile & Targets</div>
+      <div class="section-label">API Credentials</div>
+      <div class="cred-field field">
+        <label for="athleteIdInput">Intervals.icu Athlete ID</label>
+        <input id="athleteIdInput" type="text" placeholder="i304327" autocomplete="off" />
+      </div>
+      <div class="cred-field field">
+        <label for="intervalsKeyInput">Intervals.icu API Key</label>
+        <div class="secret-row">
+          <input id="intervalsKeyInput" type="password" placeholder="Enter Intervals.icu API key" autocomplete="off" />
+          <button class="btn-secondary" id="toggleIntervalsKeyBtn" type="button">Show</button>
+        </div>
+      </div>
+      <div class="cred-field field">
+        <label for="geminiKeyInput">Gemini API Key</label>
+        <div class="secret-row">
+          <input id="geminiKeyInput" type="password" placeholder="Enter Gemini API key" autocomplete="off" />
+          <button class="btn-secondary" id="toggleGeminiKeyBtn" type="button">Show</button>
+        </div>
+      </div>
+
+      <div class="section-label">Rider Profile &amp; Targets</div>
       <div class="target-grid">
         <div class="field">
           <label for="ftpInput">FTP (W)</label>
@@ -438,7 +532,7 @@
         </div>
       </div>
 
-      <div class="section-label">Voice & Display</div>
+      <div class="section-label">Voice &amp; Display</div>
       <div class="field">
         <label for="voiceSelect">Coach Ana Voice (Gemini TTS)</label>
         <div class="voice-row">
@@ -475,7 +569,7 @@
         </div>
       </details>
 
-      <div class="version-footer">Coach Ana v458 • PWA Cache</div>
+      <div class="version-footer">Coach Ana v460 • PWA Cache</div>
     </div>
   </div>
 
