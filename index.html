@@ -1236,7 +1236,7 @@
       <div class="kpi-label" style="font-size:10.5px; margin-bottom:6px; color:var(--text);">API Credentials</div>
       <div class="field">
         <label for="athleteIdInput">Intervals.icu Athlete ID</label>
-        <input id="athleteIdInput" type="text" placeholder="i304327" />
+        <input id="athleteIdInput" type="text" placeholder="e.g. i123456 or 0" />
       </div>
       <div class="field">
         <label for="icuKeyInput">Intervals.icu API Key</label>
@@ -1308,7 +1308,10 @@
 
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding-top:10px; border-top:1px solid var(--border);">
         <span class="sub" style="font-size:11px;">Coach Ana v457 • PWA Cache</span>
-        <button type="button" class="secondary" onclick="clearAppCacheAndReload()" style="padding:5px 10px; font-size:11.5px; color:var(--amber); border-color:rgba(245,158,11,0.45);">Reset Cache &amp; Reload</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="secondary" onclick="clearAppCacheAndReload()" style="padding:5px 10px; font-size:11.5px; color:var(--amber); border-color:rgba(245,158,11,0.45);">Reset Cache &amp; Reload</button>
+          <button type="button" class="secondary" onclick="clearLocalDataAndReload()" style="padding:5px 10px; font-size:11.5px; color:#f87171; border-color:rgba(248,113,113,0.45);">Reset / Clear Data</button>
+        </div>
       </div>
     </div>
 

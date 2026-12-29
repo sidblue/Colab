@@ -254,7 +254,7 @@ if ("serviceWorker" in navigator) {
     // ============================================================
     function getCreds() {
       return {
-        athleteId: (localStorage.getItem("icu_athlete_id") || "i304327").trim(),
+        athleteId: (localStorage.getItem("icu_athlete_id") || "").trim(),
         icuKey: (localStorage.getItem("icu_key") || "").trim(),
         geminiKey: (localStorage.getItem("gemini_key") || "").trim()
       };
@@ -337,8 +337,16 @@ if ("serviceWorker" in navigator) {
       window.location.reload();
     }
 
+    function clearLocalDataAndReload() {
+      if (!confirm("Reset all saved credentials, targets, and local settings on this device?")) return;
+      try {
+        localStorage.clear();
+      } catch {}
+      window.location.reload();
+    }
+
     function saveKeys() {
-      const athleteId = document.getElementById("athleteIdInput")?.value.trim() || "i304327";
+      const athleteId = document.getElementById("athleteIdInput")?.value.trim() || "";
       const icuKey = document.getElementById("icuKeyInput")?.value.trim() || "";
       const geminiKey = document.getElementById("geminiKeyInput")?.value.trim() || "";
 
@@ -651,6 +659,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
     // ============================================================
     async function icuFetch(path, options = {}) {
       const { athleteId, icuKey } = getCreds();
+      if (!athleteId) throw new Error("Missing Intervals.icu Athlete ID. Tap the settings gear to configure.");
       if (!icuKey) throw new Error("Missing Intervals.icu API key. Tap the settings gear to configure.");
 
       const url = `https://intervals.icu/api/v1/athlete/${encodeURIComponent(athleteId)}${path}`;
@@ -681,10 +690,10 @@ function extractEstimatedFtpFromCurve(curveObj) {
     }
 
     async function syncAll(forceAi = false) {
-      const { icuKey } = getCreds();
-      if (!icuKey) {
+      const { athleteId, icuKey } = getCreds();
+      if (!athleteId || !icuKey) {
         toggleSettings(true);
-        setStatus("Add API keys");
+        setStatus(!athleteId ? "Add Athlete ID" : "Add API keys");
         return;
       }
 
