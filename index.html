@@ -98,7 +98,6 @@
         padding: 20px 28px 36px;
       }
 
-
     /* Overview Layout Enhancements */
     .overview-hero {
       display: flex;
@@ -909,6 +908,12 @@
       border-color: var(--accent);
     }
 
+    /* Hide TV button and TV mode toggle unless ?tv=1 / .tv-mode is active */
+    body:not(.tv-mode) #tvModeToggleBtn,
+    body:not(.tv-mode) #settingsTvModeRow {
+      display: none !important;
+    }
+
     /* Workout Effectiveness Rating */
     .eff-card {
       border-radius: 12px;
@@ -988,13 +993,12 @@
     .eff-bar-load { background: linear-gradient(90deg, #06b6d4, #38bdf8, #818cf8); }
     .eff-bar-int  { background: linear-gradient(90deg, #f59e0b, #fb923c, #f43f5e); }
     .eff-bar-exec { background: linear-gradient(90deg, #10b981, #34d399, #22d3ee); }
-  
+
     /* v442 Overview Polish */
     .top-nav { gap: 6px; scrollbar-width: none; }
     .top-nav::-webkit-scrollbar { display: none; }
     .card-header-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .metric-tile { border-color: rgba(148, 163, 184, 0.24); background: rgba(15, 23, 42, 0.72); }
-
 
     /* TV / D-pad Mode (Android TV / Shield TV) */
     body.tv-mode {
@@ -1042,20 +1046,20 @@
       font-size: 15px;
     }
 
-    /* High-visibility focus ring for TV remote / D-pad navigation */
-    button:focus,
-    button:focus-visible,
-    a:focus,
-    a:focus-visible,
-    input:focus,
-    input:focus-visible,
-    select:focus,
-    select:focus-visible,
-    textarea:focus,
-    textarea:focus-visible,
-    [tabindex]:focus,
-    [tabindex]:focus-visible,
-    .ride-row:focus {
+    /* High-visibility focus ring ONLY when TV / D-pad mode is active */
+    body.tv-mode button:focus,
+    body.tv-mode button:focus-visible,
+    body.tv-mode a:focus,
+    body.tv-mode a:focus-visible,
+    body.tv-mode input:focus,
+    body.tv-mode input:focus-visible,
+    body.tv-mode select:focus,
+    body.tv-mode select:focus-visible,
+    body.tv-mode textarea:focus,
+    body.tv-mode textarea:focus-visible,
+    body.tv-mode [tabindex]:focus,
+    body.tv-mode [tabindex]:focus-visible,
+    body.tv-mode .ride-row:focus {
       outline: 4px solid #10b981 !important;
       outline-offset: 3px !important;
       border-radius: 8px;
@@ -1201,7 +1205,7 @@
       <div id="statusText" class="sub">Ready</div>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
-      <button type="button" id="tvModeToggleBtn" class="secondary" aria-label="Toggle TV Mode" title="Toggle TV / D-pad remote mode" onclick="toggleTvMode()" style="padding:8px 10px; font-weight:800;">TV</button>
+      <button type="button" id="tvModeToggleBtn" class="secondary" aria-label="Toggle TV Mode" title="Toggle TV / D-pad remote mode" onclick="toggleTvMode()" style="display:none; padding:8px 10px; font-weight:800;">TV</button>
       <button type="button" id="easyReadToggleBtn" class="secondary" aria-label="Toggle larger easy-read text" title="Toggle larger text without glasses" onclick="toggleEasyReadMode()" style="padding:8px 10px; font-weight:800;">Aa+</button>
       <button type="button" id="metricsHelpBtn" class="secondary" aria-label="Explain key metrics" title="Key metrics guide" onclick="toggleMetricsHelp(true)" style="padding:8px 10px; font-weight:800;">?</button>
       <button type="button" id="settingsGearBtn" class="secondary" aria-label="Settings and API Keys" title="Settings &amp; API Keys" onclick="toggleSettings()" style="padding:8px 10px; display:inline-flex; align-items:center; justify-content:center;">
@@ -1233,6 +1237,13 @@
         <button type="button" class="secondary" onclick="toggleSettings(false)" aria-label="Close settings" style="padding:5px 10px; font-weight:800;">✕</button>
       </div>
 
+      <div id="setupBanner" style="display:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); border-radius:9px; padding:9px 11px; margin-bottom:10px; font-size:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div><strong>Optional First-Time Setup:</strong> Add Intervals.icu keys to sync telemetry. Gemini key is optional (free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent);">Google AI Studio</a>).</div>
+          <button type="button" class="secondary" onclick="dismissSetupBanner()" style="padding:3px 8px; font-size:11px; flex-shrink:0;">Skip</button>
+        </div>
+      </div>
+
       <div class="kpi-label" style="font-size:10.5px; margin-bottom:6px; color:var(--text);">API Credentials</div>
       <div class="field">
         <label for="athleteIdInput">Intervals.icu Athlete ID</label>
@@ -1246,9 +1257,9 @@
         </div>
       </div>
       <div class="field">
-        <label for="geminiKeyInput">Gemini API Key</label>
+        <label for="geminiKeyInput">Gemini API Key <span style="color:var(--muted); font-weight:500;">(Optional)</span></label>
         <div style="display:flex; gap:6px;">
-          <input id="geminiKeyInput" type="password" placeholder="Paste Google AI Studio key" style="flex:1;" />
+          <input id="geminiKeyInput" type="password" placeholder="Optional — free at aistudio.google.com/apikey" style="flex:1;" />
           <button type="button" class="secondary" onclick="toggleKeyVisibility('geminiKeyInput', this)" style="padding:0 10px; font-size:12px; flex-shrink:0;">Show</button>
         </div>
       </div>
@@ -1256,15 +1267,15 @@
       <div class="kpi-label" style="font-size:10.5px; margin:12px 0 6px; padding-top:10px; border-top:1px solid var(--border); color:var(--text);">Rider Profile &amp; Targets</div>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px;">
         <div>
-          <label for="settingsFtpInput">FTP Override (W)</label>
+          <label for="settingsFtpInput" style="white-space:nowrap;">FTP (W)</label>
           <input id="settingsFtpInput" type="number" min="100" max="600" step="1" placeholder="Auto (42d)" />
         </div>
         <div>
-          <label for="settingsTargetWeightInput">Target Wt (kg)</label>
+          <label for="settingsTargetWeightInput" style="white-space:nowrap;">Target Wt (kg)</label>
           <input id="settingsTargetWeightInput" type="number" min="45" max="130" step="0.5" value="78.0" />
         </div>
         <div>
-          <label for="settingsTargetWkgInput">4m Goal W/kg</label>
+          <label for="settingsTargetWkgInput" style="white-space:nowrap;">4m Goal W/kg</label>
           <input id="settingsTargetWkgInput" type="number" min="2.5" max="7.5" step="0.1" value="5.0" />
         </div>
       </div>
@@ -1292,14 +1303,13 @@
         </div>
         <button type="button" id="settingsEasyReadBtn" class="secondary" onclick="toggleEasyReadMode(); syncSettingsDrawerFields();" style="padding:6px 11px; font-size:12px;">Off</button>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:12px;">
+      <div id="settingsTvModeRow" style="display:none; justify-content:space-between; align-items:center; gap:8px; background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:8px 10px; margin-bottom:12px;">
         <div>
           <div style="font-size:13px; font-weight:700;">TV / D-Pad Mode (Shield TV)</div>
           <div class="sub" style="font-size:11px;">Wider layout, larger text &amp; remote focus rings</div>
         </div>
         <button type="button" id="settingsTvModeBtn" class="secondary" onclick="toggleTvMode();" style="padding:6px 11px; font-size:12px;">Off</button>
       </div>
-
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
         <button type="button" onclick="saveKeys()" style="flex:1; min-width:130px;">Save &amp; Sync</button>
@@ -1385,7 +1395,6 @@
             </div>
           </div>
 
-          
           <div id="weatherCard"></div>
           <div id="overviewSnapshotCards"></div>
           <div id="powerProfileCard"></div>
@@ -1722,7 +1731,6 @@
             </div>
             <div id="ridesList" class="sub">No rides recorded in the last 14 days.</div>
           </div>
-
         </section>
 
         <!-- PAGE 4: 7-DAY CALENDAR & INTERVALS.ICU WORKOUT PLANNER -->
@@ -1806,6 +1814,12 @@
   <script src="./app.js?v=464" defer></script>
   <script>
     (function () {
+      window.dismissSetupBanner = function () {
+        var el = document.getElementById("setupBanner");
+        if (el) el.style.display = "none";
+        try { localStorage.setItem("coach_ana_setup_dismissed", "1"); } catch (_) {}
+      };
+
       function applyTvMode(on) {
         document.body.classList.toggle("tv-mode", !!on);
         var btn = document.getElementById("tvModeToggleBtn");
@@ -1830,9 +1844,16 @@
       document.addEventListener("DOMContentLoaded", function () {
         var saved = null;
         try { saved = localStorage.getItem("coach_ana_tv_mode"); } catch (_) {}
-        var isTv = saved === "1" || (saved === null && /TV|Shield|AndroidTV|BRAVIA|AFT/i.test(navigator.userAgent || ""));
+        var isTv = saved === "1" || /TV|Shield|AndroidTV|BRAVIA|AFT/i.test(navigator.userAgent || "");
         applyTvMode(isTv);
         ensureFocusable();
+
+        try {
+          var dismissed = localStorage.getItem("coach_ana_setup_dismissed") === "1";
+          var ath = (document.getElementById("athleteIdInput") && document.getElementById("athleteIdInput").value || "").trim();
+          var banner = document.getElementById("setupBanner");
+          if (banner && !dismissed && !ath) banner.style.display = "block";
+        } catch (_) {}
 
         var list = document.getElementById("ridesList");
         if (list && window.MutationObserver) {
