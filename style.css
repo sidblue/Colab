@@ -28,3 +28,19 @@
       height: auto;
       margin: 0 auto;
     }
+/* Safe UI cleanup patch: hide TV button/toggle on non-TV viewports unless ?tv=1 / .tv-mode is active */
+body:not(.tv-mode) [data-tv-control],
+body:not(.tv-mode) .tv-btn,
+body:not(.tv-mode) .tv-toggle,
+body:not(.tv-mode) .tv-mode-row,
+body:not(.tv-mode) #tvBtn,
+body:not(.tv-mode) #tvModeBtn,
+body:not(.tv-mode) #tvModeToggle {
+  display: none !important;
+}
+
+/* Hide green focus outline unless TV/D-pad mode is explicitly active */
+body:not(.tv-mode) *:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
