@@ -1,4 +1,4 @@
-const APP_VERSION = "v460";
+const APP_VERSION = "v461";
 const STORAGE_KEY = "coach_ana_settings";
 
 // Preserve silent TV layout support ONLY if loaded via ?tv=1 on Shield TV
@@ -8,7 +8,8 @@ if (urlParams.get("tv") === "1") {
 }
 
 const defaultSettings = {
-  athleteId: "i304327",
+  onboardingComplete: false,
+  athleteId: "",
   intervalsApiKey: "",
   geminiApiKey: "",
   ftpOverride: "",
@@ -37,6 +38,7 @@ function applySettings(settings) {
   toggle.textContent = settings.largeText ? "On" : "Off";
   toggle.setAttribute("aria-pressed", String(Boolean(settings.largeText)));
 
+  // Settings modal inputs
   document.getElementById("athleteIdInput").value = settings.athleteId || "";
   document.getElementById("intervalsKeyInput").value = settings.intervalsApiKey || "";
   document.getElementById("geminiKeyInput").value = settings.geminiApiKey || "";
@@ -44,6 +46,14 @@ function applySettings(settings) {
   document.getElementById("targetWtInput").value = settings.targetWeight;
   document.getElementById("goalWkgInput").value = settings.goal4mWkg;
   document.getElementById("voiceSelect").value = settings.voice;
+
+  // Setup modal inputs
+  document.getElementById("setupAthleteId").value = settings.athleteId || "";
+  document.getElementById("setupIntervalsKey").value = settings.intervalsApiKey || "";
+  document.getElementById("setupGeminiKey").value = settings.geminiApiKey || "";
+  document.getElementById("setupFtp").value = settings.ftpOverride;
+  document.getElementById("setupTargetWt").value = settings.targetWeight;
+  document.getElementById("setupGoalWkg").value = settings.goal4mWkg;
 
   document.getElementById("displayFtp").textContent = settings.ftpOverride ? `${settings.ftpOverride}W` : "255W";
   document.getElementById("displayWtGoal").textContent = `-8.5 kg → ${settings.targetWeight} kg`;
@@ -65,6 +75,10 @@ function updateSyncTime() {
   const mm = String(now.getMinutes()).padStart(2, "0");
   document.getElementById("syncStatus").textContent = `Synced ${hh}:${mm}`;
 }
+
+const setupModal = document.getElementById("setupModal");
+const openSetup = () => setupModal.classList.add("open");
+const closeSetup = () => setupModal.classList.remove("open");
 
 const settingsModal = document.getElementById("settingsModal");
 const openSettings = () => settingsModal.classList.add("open");
@@ -90,10 +104,37 @@ helpModal.addEventListener("click", (e) => {
 
 bindSecretToggle("toggleIntervalsKeyBtn", "intervalsKeyInput");
 bindSecretToggle("toggleGeminiKeyBtn", "geminiKeyInput");
+bindSecretToggle("setupToggleIntervalsBtn", "setupIntervalsKey");
+bindSecretToggle("setupToggleGeminiBtn", "setupGeminiKey");
 
 let currentSettings = loadSettings();
 applySettings(currentSettings);
 updateSyncTime();
+
+// Auto-open optional first-time setup if onboarding not yet completed
+if (!currentSettings.onboardingComplete) {
+  openSetup();
+}
+
+document.getElementById("setupSaveBtn").addEventListener("click", () => {
+  currentSettings.athleteId = document.getElementById("setupAthleteId").value.trim();
+  currentSettings.intervalsApiKey = document.getElementById("setupIntervalsKey").value.trim();
+  currentSettings.geminiApiKey = document.getElementById("setupGeminiKey").value.trim();
+  currentSettings.ftpOverride = document.getElementById("setupFtp").value.trim();
+  currentSettings.targetWeight = parseFloat(document.getElementById("setupTargetWt").value) || 78.0;
+  currentSettings.goal4mWkg = parseFloat(document.getElementById("setupGoalWkg").value) || 5.0;
+  currentSettings.onboardingComplete = true;
+  saveSettings(currentSettings);
+  applySettings(currentSettings);
+  updateSyncTime();
+  closeSetup();
+});
+
+document.getElementById("setupSkipBtn").addEventListener("click", () => {
+  currentSettings.onboardingComplete = true;
+  saveSettings(currentSettings);
+  closeSetup();
+});
 
 document.getElementById("largeTextToggle").addEventListener("click", () => {
   currentSettings.largeText = !currentSettings.largeText;
@@ -108,6 +149,7 @@ document.getElementById("saveSyncBtn").addEventListener("click", () => {
   currentSettings.targetWeight = parseFloat(document.getElementById("targetWtInput").value) || 78.0;
   currentSettings.goal4mWkg = parseFloat(document.getElementById("goalWkgInput").value) || 5.0;
   currentSettings.voice = document.getElementById("voiceSelect").value;
+  currentSettings.onboardingComplete = true;
   saveSettings(currentSettings);
   applySettings(currentSettings);
   updateSyncTime();
