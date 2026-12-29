@@ -182,8 +182,8 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.82);
-      backdrop-filter: blur(5px);
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(4px);
       display: none;
       align-items: flex-end;
       justify-content: center;
@@ -191,11 +191,10 @@
       padding: 12px;
     }
     .modal-backdrop.open { display: flex; }
-    .modal-backdrop.center { align-items: center; }
     .modal-sheet {
       width: 100%;
       max-width: 560px;
-      max-height: 92vh;
+      max-height: 90vh;
       overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -223,30 +222,6 @@
       text-transform: uppercase;
       color: var(--muted);
       margin: 14px 0 8px;
-    }
-
-    .badge-optional {
-      display: inline-block;
-      margin-left: 6px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.68rem;
-      font-weight: 600;
-      vertical-align: middle;
-    }
-
-    .field-hint {
-      font-size: 0.74rem;
-      color: var(--muted);
-      margin-top: 5px;
-      line-height: 1.35;
-    }
-    .field-hint a {
-      color: var(--accent);
-      text-decoration: none;
     }
 
     /* Credentials rows */
@@ -355,18 +330,6 @@
       font-weight: 700;
       font-size: 0.96rem;
       cursor: pointer;
-    }
-    .link-btn {
-      display: block;
-      width: 100%;
-      margin-top: 10px;
-      padding: 8px;
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      font-size: 0.84rem;
-      cursor: pointer;
-      text-decoration: underline;
     }
 
     /* Help list styling */
@@ -494,58 +457,6 @@
     </main>
   </div>
 
-  <!-- Optional First-Time Setup / Onboarding Modal -->
-  <div class="modal-backdrop center" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupTitle">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h2 id="setupTitle">Welcome to Coach Ana</h2>
-      </div>
-      <p class="modal-subtitle">Quick optional setup to connect your telemetry and targets. Everything is stored locally on your device.</p>
-
-      <div class="section-label">1. Connect Telemetry</div>
-      <div class="cred-field field">
-        <label for="setupAthleteId">Intervals.icu Athlete ID</label>
-        <input id="setupAthleteId" type="text" placeholder="e.g. i304327" autocomplete="off" />
-      </div>
-      <div class="cred-field field">
-        <label for="setupIntervalsKey">Intervals.icu API Key</label>
-        <div class="secret-row">
-          <input id="setupIntervalsKey" type="password" placeholder="Paste your Intervals.icu API key" autocomplete="off" />
-          <button class="btn-secondary" id="setupToggleIntervalsBtn" type="button">Show</button>
-        </div>
-        <div class="field-hint">Find both in Intervals.icu → Settings → Developer Settings.</div>
-      </div>
-
-      <div class="cred-field field">
-        <label for="setupGeminiKey">Gemini API Key <span class="badge-optional">Optional</span></label>
-        <div class="secret-row">
-          <input id="setupGeminiKey" type="password" placeholder="Leave blank for browser voice only" autocomplete="off" />
-          <button class="btn-secondary" id="setupToggleGeminiBtn" type="button">Show</button>
-        </div>
-        <div class="field-hint">Free with a standard Google account at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. No paid Gemini subscription required.</div>
-      </div>
-
-      <div class="section-label">2. Set Rider Targets</div>
-      <div class="target-grid">
-        <div class="field">
-          <label for="setupFtp">FTP (W)</label>
-          <input id="setupFtp" type="number" placeholder="Auto (42d)" />
-        </div>
-        <div class="field">
-          <label for="setupTargetWt">Target Wt (kg)</label>
-          <input id="setupTargetWt" type="number" step="0.1" value="78.0" />
-        </div>
-        <div class="field">
-          <label for="setupGoalWkg">4m Goal (W/kg)</label>
-          <input id="setupGoalWkg" type="number" step="0.1" value="5.0" />
-        </div>
-      </div>
-
-      <button class="btn-primary" id="setupSaveBtn" type="button" style="width:100%; margin-top:16px;">Save &amp; Launch Coach Ana</button>
-      <button class="link-btn" id="setupSkipBtn" type="button">Skip for now &amp; preview dashboard</button>
-    </div>
-  </div>
-
   <!-- Help Modal (? Button) -->
   <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <div class="modal-sheet">
@@ -564,8 +475,8 @@
         <p>Leave FTP blank to auto-pull your 42-day eFTP from Intervals.icu, or enter a manual wattage override in Settings.</p>
       </div>
       <div class="help-item">
-        <h3>Gemini API Key (Optional)</h3>
-        <p>You only need a standard Google account to create a free key in Google AI Studio. Without one, Coach Ana uses your device's built-in browser voice.</p>
+        <h3>Easy-Read Text &amp; Cache</h3>
+        <p>Use the Aa+ toggle inside Settings to scale font sizes. If an update looks stuck on your phone, open Settings → Troubleshooting &amp; Cache → Reset Cache &amp; Reload.</p>
       </div>
       <div class="help-item">
         <h3>Shield TV / D-Pad Mode</h3>
@@ -598,9 +509,9 @@
         </div>
       </div>
       <div class="cred-field field">
-        <label for="geminiKeyInput">Gemini API Key <span class="badge-optional">Optional</span></label>
+        <label for="geminiKeyInput">Gemini API Key</label>
         <div class="secret-row">
-          <input id="geminiKeyInput" type="password" placeholder="Enter Gemini API key (optional)" autocomplete="off" />
+          <input id="geminiKeyInput" type="password" placeholder="Enter Gemini API key" autocomplete="off" />
           <button class="btn-secondary" id="toggleGeminiKeyBtn" type="button">Show</button>
         </div>
       </div>
@@ -658,7 +569,7 @@
         </div>
       </details>
 
-      <div class="version-footer">Coach Ana v461 • PWA Cache</div>
+      <div class="version-footer">Coach Ana v460 • PWA Cache</div>
     </div>
   </div>
 
