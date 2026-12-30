@@ -1,159 +1,46 @@
-:root {
-  --bg: #0b1020;
-  --surface: #131b31;
-  --surface-2: #192440;
-  --text: #eef2ff;
-  --muted: #9aa7c7;
-  --accent: #3b82f6;
-  --atl: #f97316;
-  --tsb: #10b981;
-  --border: rgba(255, 255, 255, 0.1);
+.splash-stack {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto auto auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .splash-header-label {
+      width: 100%;
+      font-size: clamp(32px, 8.5vw, 44px);
+      font-weight: 900;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-align: center;
+      margin-bottom: 0;
+      line-height: 1.05;
+      flex-shrink: 0;
+    }
+
+    .splash-logo-img {
+      display: block;
+      max-width: 340px;
+      width: 88vw;
+      height: auto;
+      margin: 0 auto;
+    }
+/* Safe UI cleanup patch: hide TV button/toggle on non-TV viewports unless ?tv=1 / .tv-mode is active */
+body:not(.tv-mode) [data-tv-control],
+body:not(.tv-mode) .tv-btn,
+body:not(.tv-mode) .tv-toggle,
+body:not(.tv-mode) .tv-mode-row,
+body:not(.tv-mode) #tvBtn,
+body:not(.tv-mode) #tvModeBtn,
+body:not(.tv-mode) #tvModeToggle {
+  display: none !important;
 }
 
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-}
-
-.app-shell {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 76px;
-}
-
-.topbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.brand { display: flex; align-items: center; gap: 12px; }
-.avatar { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; }
-h1, h2, h3 { margin: 0; }
-.subtitle, .muted { color: var(--muted); margin: 4px 0 0; font-size: 0.9rem; }
-
-.athlete-toggle { display: flex; gap: 6px; }
-.chip {
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text);
-  padding: 6px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-.chip.is-active { background: var(--accent); border-color: var(--accent); }
-
-.main-content { flex: 1; padding: 18px 20px; max-width: 1280px; width: 100%; margin: 0 auto; }
-.page { display: none; }
-.page.active { display: block; }
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 16px;
-}
-
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.badge {
-  font-size: 0.8rem;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.18);
-  color: #93c5fd;
-}
-
-.grid-12,
-#pageProgression .progression-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-@media (min-width: 1024px) {
-  .grid-12,
-  #pageProgression .progression-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-  .span-6 { grid-column: span 6; }
-  #pageProgression .span-8 { grid-column: span 8; }
-  #pageProgression .span-4 { grid-column: span 4; }
-  #pageProgression .span-12 { grid-column: 1 / -1; }
-}
-
-#pageProgression .progression-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.series-toggles { display: flex; gap: 12px; font-size: 0.9rem; }
-.series-toggles label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-
-#progressionChart { width: 100%; height: auto; display: block; background: var(--surface-2); border-radius: 10px; }
-
-.legend-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
-.slider-label { display: block; margin: 12px 0 6px; }
-#weightSlider { width: 100%; }
-
-.metric-list { display: grid; gap: 10px; margin: 14px 0 0; }
-.metric-list > div {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--surface-2);
-}
-.metric-list dt { color: var(--muted); }
-.metric-list dd { margin: 0; font-weight: 600; }
-
-.summary-strip { font-size: 0.95rem; line-height: 1.5; }
-.footer-version { margin-top: 16px; font-size: 0.8rem; color: var(--muted); }
-
-.bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  padding: 8px;
-  gap: 6px;
-}
-
-.nav-tab {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  padding: 10px 6px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-weight: 600;
-}
-.nav-tab.is-active {
-  background: var(--surface-2);
-  color: var(--text);
-  border-color: var(--border);
+/* Hide green focus outline unless TV/D-pad mode is explicitly active */
+body:not(.tv-mode) *:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
