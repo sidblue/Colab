@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=462").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=463").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -8,7 +8,7 @@ if ("serviceWorker" in navigator) {
     const DEFAULT_FTP = 255;
     let TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
     let TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
-    const MAX_PAGE_IDX = 4;
+    const MAX_PAGE_IDX = 5;
 
     let currentPageIdx = 0;
     let cachedWellness = [];
@@ -161,6 +161,11 @@ if ("serviceWorker" in navigator) {
           if (!cachedWorkoutLibrary.length && getCreds().icuKey) {
             loadIcuWorkoutLibrary(false);
           }
+        });
+      }
+      if (clamped === 5) {
+        requestAnimationFrame(() => {
+          renderMallorcaTab();
         });
       }
     }
@@ -907,7 +912,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       renderNutritionCard();
       drawTrendChart();
       drawDailyLoadChart();
-      renderMallorcaRoutes();
+      renderMallorcaTab();
       renderLocalAndTopClimbs();
       renderWorkoutBuilderState();
       renderUpcomingWorkouts();
@@ -1977,6 +1982,77 @@ ${trkptsXml}
         loadPresetIntoClimbSim("custom", route.simTitle, route.simMeta);
       } else {
         loadPresetIntoClimbSim(route.presetKey, route.simTitle, route.simMeta);
+      }
+    }
+
+    function renderMallorcaTab() {
+      const hero = document.getElementById("mallorcaHeroCard");
+      if (hero) {
+        const tripDate = new Date("2027-04-26T08:00:00");
+        const now = new Date();
+        const daysLeft = Math.max(0, Math.ceil((tripDate - now) / 86400000));
+        const weeksLeft = Math.max(0, Math.ceil(daysLeft / 7));
+
+        const wt = getLatestWeight();
+        const kgToGo = +(wt - TARGET_WEIGHT).toFixed(1);
+        const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
+        const prof = get42dPowerProfile(wt);
+        const p4m = prof?.peaks?.["4m"] || null;
+        const cur4mWkg = p4m ? p4m.wkg : null;
+        const target4mW = Math.round(TARGET_4M_WKG * TARGET_WEIGHT);
+        const gap4m = cur4mWkg != null ? +(TARGET_4M_WKG - cur4mWkg).toFixed(2) : null;
+
+        hero.innerHTML = `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+              <div>
+                <div class="kpi-label">Mallorca Camp · Port d'Alcúdia</div>
+                <div class="sub" style="font-size:12.5px;">26 April 2027 • 5-Day Climbing Block</div>
+              </div>
+              <span style="background:rgba(56,189,248,0.16); color:var(--accent); border:1px solid rgba(56,189,248,0.45); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:800;">
+                ${daysLeft}d · ${weeksLeft} wks
+              </span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center;">
+              <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 6px;">
+                <div class="sub" style="font-size:11.5px;">4m Power</div>
+                <div style="font-size:16px; font-weight:800; color:var(--green); margin-top:2px;">${cur4mWkg != null ? cur4mWkg.toFixed(2) : "--"} W/kg</div>
+                <div class="sub" style="font-size:11px;">${gap4m != null ? (gap4m <= 0 ? "Target hit" : `+${gap4m.toFixed(2)} to ${TARGET_4M_WKG.toFixed(1)}`) : `Goal ${target4mW}W`}</div>
+              </div>
+              <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 6px;">
+                <div class="sub" style="font-size:11.5px;">Weight Goal</div>
+                <div style="font-size:16px; font-weight:800; color:var(--amber); margin-top:2px;">${wt.toFixed(1)} kg</div>
+                <div class="sub" style="font-size:11px;">${kgToGo > 0 ? `-${kgToGo.toFixed(1)} → ${TARGET_WEIGHT.toFixed(0)} kg` : `At ${TARGET_WEIGHT.toFixed(0)} kg`}</div>
+              </div>
+              <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 6px;">
+                <div class="sub" style="font-size:11.5px;">eFTP / W/kg</div>
+                <div style="font-size:16px; font-weight:800; color:var(--accent); margin-top:2px;">${ftp}W</div>
+                <div class="sub" style="font-size:11px;">${(ftp / Math.max(30, wt)).toFixed(2)} W/kg</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      renderMallorcaRoutes();
+
+      const climbsHost = document.getElementById("mallorcaClimbsCard");
+      if (climbsHost && Array.isArray(TOP_TEN_CLIMBS)) {
+        const mallorcaClimbs = TOP_TEN_CLIMBS.filter(c => /mallorca/i.test(c.title));
+        climbsHost.innerHTML = `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div class="kpi-label">Key Mallorca Climbs</div>
+              <span class="sub" style="color:var(--amber); font-weight:700;">Tap to Simulate</span>
+            </div>
+            ${mallorcaClimbs.map((c, idx) => `
+              <div class="climb-pill" style="cursor:pointer; ${idx === mallorcaClimbs.length - 1 ? "margin-bottom:0;" : ""}" onclick="loadPresetIntoClimbSim('${escapeHtml(c.key)}', '${escapeHtml(c.title)}', '${escapeHtml(c.meta)}')">
+                <strong>${escapeHtml(c.title.replace(/^\d+\.\s*/, ""))}</strong>
+                <div class="sub">${escapeHtml(c.meta)}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
       }
     }
 
