@@ -8,7 +8,7 @@ if ("serviceWorker" in navigator) {
     const DEFAULT_FTP = 255;
     let TARGET_WEIGHT = Number(localStorage.getItem("icu_target_weight_kg")) || 78.0;
     let TARGET_4M_WKG = Number(localStorage.getItem("icu_target_4m_wkg")) || 5.0;
-    const MAX_PAGE_IDX = 5;
+    const MAX_PAGE_IDX = 6;
 
     let currentPageIdx = 0;
     let cachedWellness = [];

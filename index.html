@@ -1225,6 +1225,7 @@
     <button type="button" id="navBtn3" onclick="goToPage(3)">Debrief</button>
     <button type="button" id="navBtn4" onclick="goToPage(4)">7-Day Plan</button>
     <button type="button" id="navBtn5" onclick="goToPage(5)">Mallorca</button>
+    <button type="button" id="navBtn6" onclick="goToPage(6)">Mallorca Progress</button>
   </nav>
 
   <div class="container">
@@ -1786,6 +1787,26 @@
           <div id="mallorcaHeroCard"></div>
           <div id="mallorcaPlanCard"></div>
           <div id="mallorcaClimbsCard"></div>
+        </section>
+
+        <!-- PAGE 6: MALLORCA PROGRESS -->
+        <section id="page6" class="page-section">
+          <div class="card" style="padding:0; overflow:hidden;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); background:var(--card);">
+              <div>
+                <div class="kpi-label" style="color:var(--accent); margin:0;">Mallorca Prep Progression</div>
+                <div style="font-size:12px; color:var(--muted);">Port d'Alcúdia &middot; Target Apr 26, 2027</div>
+              </div>
+              <a href="./mallorca.html" target="_blank" rel="noopener" style="font-size:12px; color:var(--accent); text-decoration:none; padding:5px 10px; border:1px solid var(--border); border-radius:8px;">Open Fullscreen</a>
+            </div>
+            <iframe
+              id="mallorcaProgressFrame"
+              src="./mallorca.html"
+              title="Mallorca Prep Progression"
+              loading="lazy"
+              style="width:100%; min-height:78dvh; border:0; display:block; background:#070b12;"
+            ></iframe>
+          </div>
         </section>
       </div>
     </div>
