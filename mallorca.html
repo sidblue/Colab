@@ -65,8 +65,73 @@
         <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
         <span id="countdownDays">--d to Apr 26</span>
       </div>
-      <span class="text-[11px] font-mono text-slate-400">Sa Calobra · 7.4% Target</span>
+      <span id="dataSourceBadge" class="text-[11px] font-mono text-emerald-400">Syncing live…</span>
     </div>
+
+    <!-- Plain-English "Simple Progress" Hero Card -->
+    <section class="rounded-2xl bg-gradient-to-br from-[#131d31] via-[#0f172a] to-[#0c1a2b] border border-sky-500/35 p-4 space-y-3.5 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">Simple Progress View</div>
+          <h1 id="simpleHeadline" class="text-base sm:text-lg font-semibold text-white mt-0.5">You’re on track for Mallorca</h1>
+        </div>
+        <span id="simpleStatusPill" class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+          Building nicely
+        </span>
+      </div>
+
+      <!-- 3 Simple Big Progress Bars (no jargon) -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="rounded-xl bg-[#0b1120]/80 border border-slate-800 p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300 font-medium">Fitness Base</span>
+            <span id="simpleFitText" class="font-mono text-emerald-300">78 / 92</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="simpleFitBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-300" style="width: 85%;"></div>
+          </div>
+          <div id="simpleFitNote" class="text-[11px] text-slate-400">85% of your Mallorca target</div>
+        </div>
+
+        <div class="rounded-xl bg-[#0b1120]/80 border border-slate-800 p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300 font-medium">Climbing Power (4m)</span>
+            <span id="simplePowerText" class="font-mono text-sky-300">4.37 / 5.0 W/kg</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="simplePowerBar" class="h-full rounded-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-300" style="width: 87%;"></div>
+          </div>
+          <div id="simplePowerNote" class="text-[11px] text-slate-400">378 W at current weight</div>
+        </div>
+
+        <div class="rounded-xl bg-[#0b1120]/80 border border-slate-800 p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300 font-medium">Weight Goal</span>
+            <span id="simpleWeightText" class="font-mono text-amber-300">86.5 → 78 kg</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="simpleWeightBar" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300" style="width: 15%;"></div>
+          </div>
+          <div id="simpleWeightNote" class="text-[11px] text-slate-400">8.5 kg to go</div>
+        </div>
+      </div>
+
+      <!-- Simple 1-Line Freshness Indicator -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs border-t border-slate-800/80">
+        <span class="text-slate-400">Right now: <strong id="simpleFormText" class="text-white">Slightly tired (normal build)</strong></span>
+        <span id="simpleEftpSummary" class="font-mono text-slate-300">eFTP: 305 W (3.53 W/kg)</span>
+      </div>
+    </section>
+
+    <!-- Optional Toggle for Detailed Charts -->
+    <div class="flex items-center justify-between px-1 pt-1">
+      <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Detailed Data &amp; Charts</span>
+      <button type="button" id="toggleDetailsBtn" onclick="toggleDetails()" class="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white transition">
+        Hide Details
+      </button>
+    </div>
+
+    <div id="detailedSections" class="space-y-3.5">
 
     <!-- Compact 6-Card KPI Grid (3x2 on mobile, 6-up on desktop) -->
     <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
@@ -115,7 +180,7 @@
           <span id="kpiFtp" class="text-xl sm:text-2xl font-semibold font-mono text-white">305</span>
           <span class="text-[11px] text-slate-400">W</span>
         </div>
-        <p id="kpiFtpWkg" class="mt-1 text-[10.5px] font-mono text-sky-300">3.67 W/kg</p>
+        <p id="kpiFtpWkg" class="mt-1 text-[10.5px] font-mono text-sky-300">3.53 W/kg</p>
       </div>
 
       <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
@@ -127,7 +192,7 @@
           <span id="kpiClimbW" class="text-xl sm:text-2xl font-semibold font-mono text-white">378</span>
           <span class="text-[11px] text-slate-400">W</span>
         </div>
-        <p id="kpiClimbWkg" class="mt-1 text-[10.5px] font-mono text-emerald-300">4.55 W/kg</p>
+        <p id="kpiClimbWkg" class="mt-1 text-[10.5px] font-mono text-emerald-300">4.37 W/kg</p>
       </div>
 
       <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
@@ -136,10 +201,10 @@
           <span class="font-mono text-amber-300">→ 78.0</span>
         </div>
         <div class="mt-1 flex items-baseline gap-1.5">
-          <span id="kpiWeight" class="text-xl sm:text-2xl font-semibold font-mono text-white">83.0</span>
+          <span id="kpiWeight" class="text-xl sm:text-2xl font-semibold font-mono text-white">86.5</span>
           <span class="text-[11px] text-slate-400">kg</span>
         </div>
-        <p id="kpiWeightDelta" class="mt-1 text-[10.5px] text-slate-400">5.0 kg to target</p>
+        <p id="kpiWeightDelta" class="mt-1 text-[10.5px] text-slate-400">8.5 kg to target</p>
       </div>
     </section>
 
@@ -193,7 +258,7 @@
           <canvas id="fitnessCanvas" class="w-full h-full block"></canvas>
           <div
             id="fitnessTooltip"
-            class="pointer-events-none hidden absolute top-2.5 right-2.5 rounded-lg bg-slate-950/95 border border-slate-700 px-2.5 py-1.5 text-[11px] font-mono text-slate-200 shadow-lg"
+            class="pointer-events-none hidden absolute top-2.5 left-2.5 rounded-lg bg-slate-950/95 border border-slate-700 px-2.5 py-1.5 text-[11px] font-mono text-slate-200 shadow-lg"
           ></div>
         </div>
 
@@ -224,22 +289,22 @@
         <div class="rounded-xl bg-[#0b1120] border border-slate-800 p-3 space-y-1.5">
           <div class="flex items-center justify-between text-xs">
             <label for="weightSlider" class="text-slate-300 font-medium">Simulated Weight</label>
-            <span class="font-mono text-sky-300"><span id="sliderWeightVal">83.0</span> kg</span>
+            <span class="font-mono text-sky-300"><span id="sliderWeightVal">86.5</span> kg</span>
           </div>
           <input
             id="weightSlider"
             type="range"
             min="78"
-            max="86"
+            max="90"
             step="0.5"
-            value="83"
+            value="86.5"
             oninput="updateWeightSimulation(this.value)"
             class="w-full telemetry-slider"
           />
           <div class="flex justify-between text-[10px] font-mono text-slate-500">
             <span>78 kg target</span>
-            <span>82 kg</span>
-            <span>86 kg</span>
+            <span>84 kg</span>
+            <span>90 kg</span>
           </div>
         </div>
 
@@ -308,6 +373,7 @@
         </div>
       </div>
     </section>
+    </div>
   </main>
 
   <script>
@@ -318,13 +384,13 @@
       ftp: 305,
       climb4m: 378,
       sprint5s: 1080,
-      weight: 83.0,
+      weight: 86.5,
       targetWeight: 78.0,
       ramp: '+4.8/wk',
       compliancePct: '88% (15/17)',
       complianceWidth: 88,
       debrief:
-        'Your 4-minute climbing wattage is tracking ahead of schedule, and shedding 5.0 kg before Alcúdia unlocks roughly +0.29 W/kg on sustained 7%+ gradients. Hold ramp rate under 5.5 CTL/wk next week.',
+        'Your 4-minute climbing wattage is tracking ahead of schedule, and shedding 8.5 kg before Alcúdia unlocks roughly +0.48 W/kg on sustained 7%+ gradients. Hold ramp rate under 5.5 CTL/wk next week.',
       weeks: [
         { label: 'W-6', ctl: 64, atl: 68, tsb: -4, elev: 2900 },
         { label: 'W-4', ctl: 69, atl: 76, tsb: -7, elev: 3450 },
@@ -339,10 +405,107 @@
     };
 
     const STATE = {
-      simWeight: 83.0,
+      simWeight: 86.5,
       visibleSeries: { ctl: true, atl: true, tsb: true },
       hoverIndex: null
     };
+
+
+    function readLiveCoachAnaTelemetry() {
+      let live = {};
+      try {
+        // Common keys Coach Ana uses or stores in localStorage
+        const candidates = ['coach_ana_state', 'coach_ana_cache', 'icu_telemetry', 'coachAnaData'];
+        for (const k of candidates) {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              live = Object.assign(live, parsed);
+            }
+          }
+        }
+        // Check direct scalar overrides if saved
+        const wRaw = localStorage.getItem('coach_ana_weight') || localStorage.getItem('weight');
+        const ftpRaw = localStorage.getItem('coach_ana_ftp') || localStorage.getItem('eftp');
+        if (wRaw && !isNaN(parseFloat(wRaw))) live.weight = parseFloat(wRaw);
+        if (ftpRaw && !isNaN(parseFloat(ftpRaw))) live.ftp = parseFloat(ftpRaw);
+      } catch (e) {}
+
+      let usedLive = false;
+      if (typeof live.ctl === 'number' && live.ctl > 0) { DATA.ctl = Math.round(live.ctl); usedLive = true; }
+      if (typeof live.atl === 'number' && live.atl > 0) { DATA.atl = Math.round(live.atl); usedLive = true; }
+      if (typeof live.tsb === 'number') { DATA.tsb = Math.round(live.tsb); usedLive = true; }
+      if (typeof live.eftp === 'number' && live.eftp > 80) { DATA.ftp = Math.round(live.eftp); usedLive = true; }
+      else if (typeof live.ftp === 'number' && live.ftp > 80) { DATA.ftp = Math.round(live.ftp); usedLive = true; }
+      if (typeof live.weight === 'number' && live.weight > 40) {
+        DATA.weight = Number(live.weight.toFixed(1));
+        STATE.simWeight = DATA.weight;
+        const slider = document.getElementById('weightSlider');
+        if (slider) slider.value = DATA.weight;
+        usedLive = true;
+      }
+
+      const badge = document.getElementById('dataSourceBadge');
+      if (badge) {
+        badge.textContent = usedLive ? 'Live from Intervals.icu' : 'Baseline (sync to update)';
+        badge.className = usedLive
+          ? 'text-[11px] font-mono text-emerald-400'
+          : 'text-[11px] font-mono text-slate-400';
+      }
+    }
+
+    function renderSimpleProgress() {
+      const w = STATE.simWeight;
+      const targetCtl = 92;
+      const fitPct = Math.max(5, Math.min(100, Math.round((DATA.ctl / targetCtl) * 100)));
+      const climbWkg = DATA.climb4m / w;
+      const powerPct = Math.max(5, Math.min(100, Math.round((climbWkg / 5.0) * 100)));
+
+      // Weight progress from 88 kg baseline down to 78 kg target
+      const startW = Math.max(88.0, DATA.weight);
+      const wtPct = Math.max(0, Math.min(100, Math.round(((startW - w) / (startW - DATA.targetWeight)) * 100)));
+      const wtLeft = Math.max(0, w - DATA.targetWeight);
+
+      const elFitText = document.getElementById('simpleFitText');
+      if (elFitText) elFitText.textContent = `${DATA.ctl} / ${targetCtl}`;
+      const elFitBar = document.getElementById('simpleFitBar');
+      if (elFitBar) elFitBar.style.width = `${fitPct}%`;
+      const elFitNote = document.getElementById('simpleFitNote');
+      if (elFitNote) elFitNote.textContent = `${fitPct}% of your Mallorca target`;
+
+      const elPowText = document.getElementById('simplePowerText');
+      if (elPowText) elPowText.textContent = `${climbWkg.toFixed(2)} / 5.0 W/kg`;
+      const elPowBar = document.getElementById('simplePowerBar');
+      if (elPowBar) elPowBar.style.width = `${powerPct}%`;
+      const elPowNote = document.getElementById('simplePowerNote');
+      if (elPowNote) elPowNote.textContent = `${DATA.climb4m} W at ${w.toFixed(1)} kg`;
+
+      const elWtText = document.getElementById('simpleWeightText');
+      if (elWtText) elWtText.textContent = `${w.toFixed(1)} → ${DATA.targetWeight.toFixed(0)} kg`;
+      const elWtBar = document.getElementById('simpleWeightBar');
+      if (elWtBar) elWtBar.style.width = `${wtPct}%`;
+      const elWtNote = document.getElementById('simpleWeightNote');
+      if (elWtNote) elWtNote.textContent = wtLeft > 0 ? `${wtLeft.toFixed(1)} kg to go` : 'Target weight hit!';
+
+      const elForm = document.getElementById('simpleFormText');
+      if (elForm) {
+        if (DATA.tsb >= 10) elForm.textContent = 'Fresh & ready to push';
+        else if (DATA.tsb >= -10) elForm.textContent = 'Slightly tired (normal build)';
+        else elForm.textContent = 'Heavy fatigue — ease off soon';
+      }
+
+      const elEftp = document.getElementById('simpleEftpSummary');
+      if (elEftp) elEftp.textContent = `eFTP: ${DATA.ftp} W (${(DATA.ftp / w).toFixed(2)} W/kg)`;
+    }
+
+    function toggleDetails() {
+      const box = document.getElementById('detailedSections');
+      const btn = document.getElementById('toggleDetailsBtn');
+      if (!box || !btn) return;
+      const hidden = box.classList.toggle('hidden');
+      btn.textContent = hidden ? 'Show Details' : 'Hide Details';
+    }
 
     function updateCountdown() {
       const target = new Date('2027-04-26T00:00:00Z');
@@ -408,6 +571,7 @@
         `).join('');
 
       drawPowerCurveSvg();
+      renderSimpleProgress();
     }
 
     function drawPowerCurveSvg() {
@@ -584,6 +748,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      readLiveCoachAnaTelemetry();
       updateCountdown();
       bindCanvasHover();
       renderKpisAndPower();
