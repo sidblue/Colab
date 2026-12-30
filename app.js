@@ -2345,7 +2345,7 @@ Debrief this specific ride for me:
 Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verdict, (2) what it builds toward my Mallorca 5.0 W/kg 4-min climbing goal, and (3) immediate recovery/fuelling action.`;
         const reply = await callGemini(prompt);
         lastDebriefAnalysisText = reply;
-        if (inlineOut) inlineOut.textContent = reply;
+        if (inlineOut) inlineOut.innerHTML = formatCoachMarkdown(reply);
         if (typeof speakAnaPhrase === "function") {
           speakAnaPhrase(reply, { target: "debrief" });
         }
@@ -2380,7 +2380,7 @@ Give a crisp 3-bullet debrief (under 85 words total): (1) stimulus & pacing verd
             <div class="kpi-label" style="color:${m.role === "Ana" ? "var(--accent)" : "var(--muted)"};">${escapeHtml(m.role)}</div>
             ${m.role === "Ana" ? `<button type="button" data-chat-speak-idx="${idx}" class="secondary ${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "speaking-stop" : ""}" style="padding:3px 8px; font-size:12.5px; border-radius:6px;" onclick="speakChatReply(${idx})">${anaSpeechActiveTarget === `chat_${idx}` || anaSpeechActiveTarget === `chat_${idx}_loading` ? "Stop" : "Listen"}</button>` : ""}
           </div>
-          <div style="white-space:pre-wrap; line-height:1.5;">${escapeHtml(m.text)}</div>
+          <div style="white-space:pre-wrap; line-height:1.5;">${m.role === "Ana" ? formatCoachMarkdown(m.text) : escapeHtml(m.text)}</div>
         </div>
       `).join("");
     }
@@ -3211,7 +3211,7 @@ Cooldown
 
 Analyze climb pacing for "${ride?.name || activityId}" (${durLabel}, ${distKm} km, ${elevGain} m gain, NP ${npWatts}W, Avg HR ${Math.round(ride?.average_heartrate || 0)} bpm). Give 3 short, punchy bullet points (under 55 words total) on pacing discipline and 4-minute climb repeatability.`;
         const analysisText = await callGemini(prompt);
-        out.textContent = analysisText;
+        out.innerHTML = formatCoachMarkdown(analysisText);
 
         if (typeof speakAnaPhrase === "function") {
           speakAnaPhrase(analysisText, { target: "coach" });
@@ -6401,12 +6401,19 @@ function formatCoachMarkdown(text) {
     .replace(/\s*\(\s*protocolRef\s*:[^)]*\)/gi, "")
     .replace(/\s*protocolRef\s*:\s*[^.\n;)]+/gi, "")
     .replace(/^\s*-?\s*Protocol Rule\s*:.*$/gim, "")
+    .replace(/^\s*\*+\s+/gm, "• ")
+    .replace(/\*{3,}/g, "**")
     .replace(/\s{2,}/g, " ");
-  const safe = cleaned
+  let safe = cleaned
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-  return safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  safe = safe
+    .replace(/\*\*\*([^*]+)\*\*\*/g, "<strong><em>$1</em></strong>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[\s(>])\*([^*\n]+?)\*(?=[\s)<.,!?:;]|$)/g, "$1<em>$2</em>")
+    .replace(/\*+/g, "");
+  return safe;
 }
 
 if (document.readyState === "loading") {
