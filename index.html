@@ -1,181 +1,114 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Coach Ana — Mallorca Prep</title>
   <link rel="stylesheet" href="./style.css?v=466" />
 </head>
 <body>
   <div class="app-shell">
-    <header class="app-header">
+    <header class="topbar">
       <div class="brand">
-        <div class="brand-badge" aria-hidden="true">CA</div>
+        <img src="./ana-avatar.gif?v=466" alt="Coach Ana" class="avatar" onerror="this.style.display='none'" />
         <div>
           <h1>Coach Ana</h1>
-          <p class="subtitle">Training &amp; Mallorca Prep · v466</p>
+          <p class="subtitle">Intervals.icu Telemetry · Mallorca 2027</p>
         </div>
       </div>
-      <div class="athlete-switch" role="group" aria-label="Active rider">
-        <button type="button" class="chip active" data-athlete="rider" onclick="setAthlete('rider', this)">Rider</button>
-        <button type="button" class="chip" data-athlete="nikki" onclick="setAthlete('nikki', this)">Nikki</button>
+      <div class="athlete-toggle" role="group" aria-label="Athlete selector">
+        <button type="button" class="chip is-active" data-athlete="rider">Rider</button>
+        <button type="button" class="chip" data-athlete="nikki">Nikki</button>
       </div>
     </header>
 
-    <nav class="tab-bar" aria-label="Primary navigation">
-      <button type="button" class="nav-tab" data-page="page0" onclick="switchPage('page0')">Overview</button>
-      <button type="button" class="nav-tab" data-page="pagePlan" onclick="switchPage('pagePlan')">7-Day Plan</button>
-      <button type="button" class="nav-tab active" data-page="pageProgression" onclick="switchPage('pageProgression')">Mallorca</button>
-    </nav>
-
-    <main class="app-main">
-      <!-- Overview Tab -->
-      <section id="page0" class="page" aria-label="Overview">
+    <main class="main-content">
+      <section id="page0" class="page active" aria-label="Overview">
         <div class="grid-12">
-          <article id="weatherCard" class="card span-4">
-            <div class="card-head">
-              <h3>Conditions</h3>
-              <span class="muted">Bristol, UK</span>
-            </div>
-            <div class="stat-large">9°C · Light Wind</div>
-            <p class="muted">Good window for a steady endurance loop or indoor 4m climb block.</p>
+          <article class="card span-6" id="weatherCard">
+            <h2>Bristol &amp; Readiness</h2>
+            <p class="muted">Live daily snapshot. Switch to Progression for multi-week Mallorca trends.</p>
           </article>
-
-          <article id="overviewSnapshotCards" class="card span-8">
-            <div class="card-head">
-              <h3>Daily Readiness Snapshot</h3>
-              <span class="muted" id="ovAthleteLabel">Rider</span>
-            </div>
-            <div class="kpi-strip">
-              <div class="kpi-box">
-                <span class="kpi-label">CTL (Fitness)</span>
-                <strong id="ovCtl">--</strong>
-              </div>
-              <div class="kpi-box">
-                <span class="kpi-label">ATL (Fatigue)</span>
-                <strong id="ovAtl">--</strong>
-              </div>
-              <div class="kpi-box">
-                <span class="kpi-label">TSB (Form)</span>
-                <strong id="ovTsb">--</strong>
-              </div>
-              <div class="kpi-box">
-                <span class="kpi-label">Target Weight</span>
-                <strong id="ovWeight">78.0 kg</strong>
-              </div>
-            </div>
+          <article class="card span-6" id="overviewSnapshotCards">
+            <h2>Load Snapshot</h2>
+            <p class="muted">CTL / ATL / TSB synced via Intervals.icu state store.</p>
           </article>
-
-          <article id="powerProfileCard" class="card span-8">
-            <div class="card-head">
-              <h3>Current Power Profile</h3>
-              <span class="muted">42-day benchmarks</span>
-            </div>
-            <div class="anchor-grid" id="ovPowerAnchors"></div>
+          <article class="card span-6" id="powerProfileCard">
+            <h2>Power Anchors</h2>
+            <p class="muted">5s: 1067W · 4m: 365W · 20m: 305W (at 83.0 kg)</p>
           </article>
-
-          <article id="nutritionPlanCard" class="card span-4">
-            <div class="card-head">
-              <h3>Fuelling Note</h3>
-              <span class="muted">Endurance Block</span>
-            </div>
-            <p class="muted">Target 60–75 g carbs/hr on climbs over 90 min. Keep post-ride protein around 30–35 g to protect recovery while nudging weight toward 78 kg.</p>
+          <article class="card span-6" id="nutritionPlanCard">
+            <h2>Fueling &amp; Weight</h2>
+            <p class="muted">Target: 78.0 kg for Port d'Alcúdia climbs.</p>
           </article>
         </div>
       </section>
 
-      <!-- 7-Day Plan Tab -->
-      <section id="pagePlan" class="page" aria-label="7-Day Plan">
-        <div class="grid-12">
-          <article class="card span-12">
-            <div class="card-head">
-              <h3>7-Day Training Calendar</h3>
-              <span class="muted">Climb &amp; Threshold Progression</span>
-            </div>
-            <div id="planList" class="plan-list"></div>
-          </article>
-        </div>
+      <section id="page7Day" class="page" aria-label="7-Day Plan">
+        <article class="card">
+          <h2>7-Day Training Calendar</h2>
+          <div id="calendarList" class="muted">Scheduled sessions load here.</div>
+        </article>
       </section>
 
-      <!-- Mallorca Prep Progression Tab (Option 1) -->
-      <section id="pageProgression" class="page active" aria-label="Mallorca Prep Progression">
+      <section id="pageProgression" class="page" aria-label="Mallorca Prep Progression">
+        <header class="progression-header">
+          <div>
+            <h2>Mallorca Prep Progression</h2>
+            <p class="muted">Target: Port d'Alcúdia · 26 Apr 2027</p>
+          </div>
+          <div class="series-toggles">
+            <label><input type="checkbox" data-series="ctl" checked /> CTL</label>
+            <label><input type="checkbox" data-series="atl" checked /> ATL</label>
+            <label><input type="checkbox" data-series="tsb" checked /> TSB</label>
+          </div>
+        </header>
+
         <div class="progression-grid">
-          <!-- Hero / Countdown & Readiness -->
-          <article class="card span-12 prog-hero">
-            <div>
-              <div class="prog-eyebrow">Mallorca Prep · Port d'Alcúdia</div>
-              <h2 class="prog-title">Progression &amp; Climb Readiness</h2>
-              <p class="prog-sub" id="progCountdownText">Target: April 26, 2027</p>
-            </div>
-            <div class="prog-kpis">
-              <div class="kpi-box">
-                <span class="kpi-label">CTL (Fitness)</span>
-                <strong id="progCtlVal">--</strong>
-              </div>
-              <div class="kpi-box">
-                <span class="kpi-label">TSB (Form)</span>
-                <strong id="progTsbVal">--</strong>
-              </div>
-              <div class="kpi-box">
-                <span class="kpi-label">Est. 4m W/kg</span>
-                <strong id="prog4mWkg">--</strong>
-              </div>
-            </div>
-          </article>
-
-          <!-- Multi-week CTL / ATL / TSB Chart -->
-          <article class="card span-8">
+          <article class="card span-8" id="ctlTrajectoryCard">
             <div class="card-head">
               <h3>CTL / ATL / TSB Trajectory</h3>
-              <div class="prog-controls">
-                <button type="button" class="chip active" data-series="ctl" onclick="toggleProgSeries('ctl', this)">CTL</button>
-                <button type="button" class="chip active" data-series="atl" onclick="toggleProgSeries('atl', this)">ATL</button>
-                <button type="button" class="chip active" data-series="tsb" onclick="toggleProgSeries('tsb', this)">TSB</button>
-              </div>
+              <span class="badge" id="progressionDeltaBadge">Loading...</span>
             </div>
-            <div class="canvas-wrap">
-              <canvas id="progLoadCanvas" height="240"></canvas>
-            </div>
-            <div class="chart-legend">
-              <span><i class="dot dot-ctl"></i>CTL (Fitness)</span>
-              <span><i class="dot dot-atl"></i>ATL (Fatigue)</span>
-              <span><i class="dot dot-tsb"></i>TSB (Form)</span>
-            </div>
+            <svg id="progressionChart" viewBox="0 0 640 240" role="img" aria-label="CTL, ATL, and TSB chart"></svg>
+            <div id="progressionLegend" class="legend-row"></div>
           </article>
 
-          <!-- Weight & W/kg Simulator -->
-          <article class="card span-4">
-            <div class="card-head">
-              <h3>Weight &amp; W/kg Target</h3>
-              <span id="progWeightReadout" class="badge">83.0 kg</span>
-            </div>
-            <label for="progWeightSlider" class="sr-only">Body weight in kg</label>
-            <input id="progWeightSlider" class="slider" type="range" min="60" max="95" step="0.5" value="83" oninput="updateProgWeight(this.value)" />
-            <div class="slider-scale">
-              <span>60 kg</span>
-              <span>Goal: 78 kg</span>
-              <span>95 kg</span>
-            </div>
-            <div class="prog-metrics" id="progWkgRows"></div>
+          <article class="card span-4" id="wkgSimulatorCard">
+            <h3>W/kg &amp; Weight Target</h3>
+            <label for="weightSlider" class="slider-label">
+              Body weight: <strong id="weightReadout">83.0 kg</strong>
+            </label>
+            <input id="weightSlider" type="range" min="72" max="92" step="0.5" value="83" />
+            <dl class="metric-list" id="wkgReadouts">
+              <div><dt>5s Peak</dt><dd data-metric="w5s">—</dd></div>
+              <div><dt>4m Climb</dt><dd data-metric="w4m">—</dd></div>
+              <div><dt>20m / eFTP</dt><dd data-metric="w20m">—</dd></div>
+            </dl>
           </article>
 
-          <!-- Key Climb & Threshold Anchors -->
-          <article class="card span-12">
-            <div class="card-head">
-              <h3>Key Climb &amp; Threshold Anchors</h3>
-              <span class="muted" id="progAthleteLabel">Active rider: Rider</span>
-            </div>
-            <div class="prog-anchors" id="progAnchorsGrid"></div>
+          <article class="card span-12" id="blockReadinessCard">
+            <h3>Block Readiness &amp; Deltas</h3>
+            <div id="progressionSummary" class="summary-strip"></div>
           </article>
         </div>
+      </section>
+
+      <section id="pageSettings" class="page" aria-label="Settings">
+        <article class="card">
+          <h2>Settings</h2>
+          <p class="muted">Intervals.icu sync &amp; local athlete preferences.</p>
+          <footer class="footer-version">Coach Ana v466</footer>
+        </article>
       </section>
     </main>
 
-    <footer class="app-footer">
-      <span>Coach Ana · Build v466</span>
-      <span id="swStatus">SW: ready</span>
-    </footer>
+    <nav class="bottom-nav" aria-label="Primary navigation">
+      <button type="button" class="nav-tab is-active" data-page="page0">Overview</button>
+      <button type="button" class="nav-tab" data-page="page7Day">7-Day Plan</button>
+      <button type="button" class="nav-tab" data-page="pageProgression">Progression</button>
+      <button type="button" class="nav-tab" data-page="pageSettings">Settings</button>
+    </nav>
   </div>
 
   <script src="./app.js?v=466"></script>

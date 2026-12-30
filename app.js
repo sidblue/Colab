@@ -1,305 +1,186 @@
-const APP_VERSION = 'v466';
+const CACHE_VERSION = "coach-ana-v466";
 
-const ATHLETE_PROFILES = {
-  rider: {
-    name: 'Rider',
-    weightKg: 83.0,
-    goalWeightKg: 78.0,
-    anchors: [
-      { label: '5s Peak', watts: 1067 },
-      { label: '4m Climb', watts: 365 },
-      { label: '20m / eFTP', watts: 305 }
-    ],
-    baseCtl: 58
-  },
-  nikki: {
-    name: 'Nikki',
-    weightKg: 64.0,
-    goalWeightKg: 64.0,
-    anchors: [
-      { label: '5s Peak', watts: 620 },
-      { label: '4m Climb', watts: 215 },
-      { label: '20m / eFTP', watts: 185 }
-    ],
-    baseCtl: 42
+const state = {
+  activePage: "page0",
+  activeAthlete: "rider",
+  athletes: {
+    rider: {
+      weightKg: 83.0,
+      targetWeightKg: 78.0,
+      peaks: { p5s: 1067, p4m: 365, p20m: 305 },
+      wellnessHistory: [
+        { label: "W-8", ctl: 58, atl: 61, tsb: -3 },
+        { label: "W-6", ctl: 64, atl: 70, tsb: -6 },
+        { label: "W-4", ctl: 71, atl: 78, tsb: -7 },
+        { label: "W-2", ctl: 76, atl: 73, tsb: 3 },
+        { label: "Now", ctl: 80, atl: 85, tsb: -5 }
+      ]
+    },
+    nikki: {
+      weightKg: 64.0,
+      targetWeightKg: 62.0,
+      peaks: { p5s: 740, p4m: 265, p20m: 225 },
+      wellnessHistory: [
+        { label: "W-8", ctl: 48, atl: 50, tsb: -2 },
+        { label: "W-6", ctl: 52, atl: 56, tsb: -4 },
+        { label: "W-4", ctl: 57, atl: 61, tsb: -4 },
+        { label: "W-2", ctl: 60, atl: 57, tsb: 3 },
+        { label: "Now", ctl: 63, atl: 65, tsb: -2 }
+      ]
+    }
   }
 };
 
-const PLAN_DAYS = [
-  { day: 'Mon', title: 'Recovery Spin', detail: '45m Z1/Z2 · cadence 90+' },
-  { day: 'Tue', title: '4m Climb Repeats', detail: '4 x 4m @ 7.4% gradient (VO2)' },
-  { day: 'Wed', title: 'Endurance Base', detail: '90m steady Z2' },
-  { day: 'Thu', title: 'Sweet Spot Block', detail: '3 x 12m @ 88–92% FTP' },
-  { day: 'Fri', title: 'Rest / Mobility', detail: 'Off-bike core & hip mobility' },
-  { day: 'Sat', title: 'Long Aerobic Ride', detail: '3h+ hilly route (fuelling test)' },
-  { day: 'Sun', title: 'Tempo Progression', detail: '75m w/ 2 x 20m low Z3' }
-];
+const progressionCache = new Map();
 
-const PROG_STATE = {
-  targetDate: '2027-04-26',
-  activeAthlete: 'rider',
-  series: { ctl: true, atl: true, tsb: true },
-  weightKg: 83.0,
-  cache: {}
-};
-
-function switchPage(pageId) {
-  document.querySelectorAll('.page').forEach((el) => {
-    el.classList.toggle('active', el.id === pageId);
+function setActivePage(pageId) {
+  state.activePage = pageId;
+  document.querySelectorAll(".page").forEach((el) => {
+    el.classList.toggle("active", el.id === pageId);
   });
-  document.querySelectorAll('.nav-tab').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.page === pageId);
+  document.querySelectorAll(".nav-tab[data-page]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.page === pageId);
   });
-  if (pageId === 'pageProgression') {
-    renderProgressionView();
-  } else if (pageId === 'page0') {
-    renderOverview();
-  } else if (pageId === 'pagePlan') {
-    render7DayCalendar();
+  if (pageId === "pageProgression") {
+    renderProgressionView(state.activeAthlete);
   }
 }
 
-function setAthlete(key, btnEl) {
-  if (!ATHLETE_PROFILES[key]) return;
-  PROG_STATE.activeAthlete = key;
-  PROG_STATE.weightKg = ATHLETE_PROFILES[key].weightKg;
-
-  document.querySelectorAll('.athlete-switch .chip').forEach((b) => {
-    b.classList.toggle('active', b === btnEl);
+function setActiveAthlete(athleteKey) {
+  if (!state.athletes[athleteKey]) return;
+  state.activeAthlete = athleteKey;
+  document.querySelectorAll(".athlete-toggle .chip").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.athlete === athleteKey);
   });
-
-  renderOverview();
-  renderProgressionView();
-}
-
-function buildFallbackProgressionSeries(athleteKey, days = 84) {
-  const profile = ATHLETE_PROFILES[athleteKey] || ATHLETE_PROFILES.rider;
-  const out = [];
-  let ctl = profile.baseCtl;
-  let atl = ctl + 4;
-  const now = Date.now();
-  for (let i = days - 1; i >= 0; i--) {
-    const wave = Math.sin((days - i) / 7) * 8;
-    ctl = Math.max(30, ctl + (0.24 + wave * 0.015));
-    atl = Math.max(25, ctl + wave * 1.4);
-    const tsb = ctl - atl;
-    out.push({
-      date: new Date(now - i * 86400000).toISOString().slice(0, 10),
-      ctl: Number(ctl.toFixed(1)),
-      atl: Number(atl.toFixed(1)),
-      tsb: Number(tsb.toFixed(1))
-    });
-  }
-  return out;
-}
-
-async function loadProgressionData(athleteKey) {
-  if (PROG_STATE.cache[athleteKey]) {
-    return PROG_STATE.cache[athleteKey];
-  }
-  // Hook: replace with your Intervals.icu wellness fetch
-  const series = buildFallbackProgressionSeries(athleteKey, 84);
-  PROG_STATE.cache[athleteKey] = series;
-  return series;
-}
-
-async function renderOverview() {
-  const profile = ATHLETE_PROFILES[PROG_STATE.activeAthlete];
-  const series = await loadProgressionData(PROG_STATE.activeAthlete);
-  const latest = series[series.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
-
-  const labelEl = document.getElementById('ovAthleteLabel');
-  if (labelEl) labelEl.textContent = profile.name;
-
-  const ctlEl = document.getElementById('ovCtl');
-  const atlEl = document.getElementById('ovAtl');
-  const tsbEl = document.getElementById('ovTsb');
-  const wtEl = document.getElementById('ovWeight');
-  if (ctlEl) ctlEl.textContent = latest.ctl.toFixed(0);
-  if (atlEl) atlEl.textContent = latest.atl.toFixed(0);
-  if (tsbEl) tsbEl.textContent = (latest.tsb >= 0 ? '+' : '') + latest.tsb.toFixed(0);
-  if (wtEl) wtEl.textContent = `${profile.goalWeightKg.toFixed(1)} kg`;
-
-  const anchorsEl = document.getElementById('ovPowerAnchors');
-  if (anchorsEl) {
-    anchorsEl.innerHTML = profile.anchors
-      .map(
-        (a) =>
-          `<article class="card compact"><strong>${a.label}</strong><div class="muted">${a.watts} W · ${(a.watts / PROG_STATE.weightKg).toFixed(2)} W/kg</div></article>`
-      )
-      .join('');
+  if (state.activePage === "pageProgression") {
+    renderProgressionView(athleteKey);
   }
 }
 
-function render7DayCalendar() {
-  const listEl = document.getElementById('planList');
-  if (!listEl) return;
-  listEl.innerHTML = PLAN_DAYS.map(
-    (d) =>
-      `<div class="plan-item"><div><strong>${d.day} — ${d.title}</strong><div class="muted">${d.detail}</div></div><span class="badge">Planned</span></div>`
-  ).join('');
+async function loadProgressionSeries(athleteKey) {
+  if (progressionCache.has(athleteKey)) return progressionCache.get(athleteKey);
+  const athlete = state.athletes[athleteKey] || state.athletes.rider;
+  const payload = {
+    weightKg: athlete.weightKg,
+    targetWeightKg: athlete.targetWeightKg,
+    peaks: athlete.peaks,
+    series: athlete.wellnessHistory
+  };
+  progressionCache.set(athleteKey, payload);
+  return payload;
 }
 
-async function renderProgressionView() {
-  const profile = ATHLETE_PROFILES[PROG_STATE.activeAthlete];
-  const series = await loadProgressionData(PROG_STATE.activeAthlete);
-  const latest = series[series.length - 1] || { ctl: 0, atl: 0, tsb: 0 };
+function drawProgressionSvg(series) {
+  const svg = document.getElementById("progressionChart");
+  if (!svg || !Array.isArray(series) || !series.length) return;
 
-  const daysLeft = Math.max(
-    0,
-    Math.ceil((new Date(PROG_STATE.targetDate) - new Date()) / 86400000)
+  const active = new Set(
+    [...document.querySelectorAll("#pageProgression [data-series]:checked")].map((el) => el.dataset.series)
   );
-  const cdEl = document.getElementById('progCountdownText');
-  if (cdEl) cdEl.textContent = `Target: April 26, 2027 (${daysLeft} days to go)`;
 
-  const ctlEl = document.getElementById('progCtlVal');
-  const tsbEl = document.getElementById('progTsbVal');
-  if (ctlEl) ctlEl.textContent = latest.ctl.toFixed(0);
-  if (tsbEl) tsbEl.textContent = (latest.tsb >= 0 ? '+' : '') + latest.tsb.toFixed(0);
+  const w = 640;
+  const h = 240;
+  const padX = 36;
+  const padY = 24;
+  const vals = series.flatMap((d) => [d.ctl, d.atl, d.tsb]);
+  const minV = Math.min(...vals, -20);
+  const maxV = Math.max(...vals, 90);
 
-  const athleteEl = document.getElementById('progAthleteLabel');
-  if (athleteEl) athleteEl.textContent = `Active rider: ${profile.name}`;
+  const xAt = (i) => padX + (i * (w - padX * 2)) / Math.max(series.length - 1, 1);
+  const yAt = (v) => h - padY - ((v - minV) / (maxV - minV || 1)) * (h - padY * 2);
 
-  const slider = document.getElementById('progWeightSlider');
-  if (slider) slider.value = String(PROG_STATE.weightKg);
+  const pathFor = (key) =>
+    series.map((d, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(d[key]).toFixed(1)}`).join(" ");
 
-  updateProgWeight(PROG_STATE.weightKg);
-  drawProgressionCanvas(series);
-}
+  const zeroY = yAt(0).toFixed(1);
+  const labels = series
+    .map((d, i) => `<text x="${xAt(i).toFixed(1)}" y="${h - 6}" text-anchor="middle" fill="#9aa7c7" font-size="11">${d.label}</text>`)
+    .join("");
 
-function toggleProgSeries(key, btnEl) {
-  PROG_STATE.series[key] = !PROG_STATE.series[key];
-  if (btnEl) btnEl.classList.toggle('active', PROG_STATE.series[key]);
-  const data = PROG_STATE.cache[PROG_STATE.activeAthlete];
-  if (data) drawProgressionCanvas(data);
-}
+  svg.innerHTML = [
+    `<line x1="${padX}" y1="${zeroY}" x2="${w - padX}" y2="${zeroY}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 3" />`,
+    active.has("ctl") ? `<path d="${pathFor("ctl")}" fill="none" stroke="#3b82f6" stroke-width="3" />` : "",
+    active.has("atl") ? `<path d="${pathFor("atl")}" fill="none" stroke="#f97316" stroke-width="2.2" />` : "",
+    active.has("tsb") ? `<path d="${pathFor("tsb")}" fill="none" stroke="#10b981" stroke-width="2.2" stroke-dasharray="5 3" />` : "",
+    labels
+  ].join("");
 
-function updateProgWeight(kgValue) {
-  const profile = ATHLETE_PROFILES[PROG_STATE.activeAthlete];
-  const kg = Math.max(40, Number(kgValue) || profile.weightKg);
-  PROG_STATE.weightKg = kg;
-
-  const readout = document.getElementById('progWeightReadout');
-  if (readout) readout.textContent = `${kg.toFixed(1)} kg`;
-
-  const climb4m = profile.anchors.find((a) => a.label === '4m Climb');
-  const wkg4m = climb4m ? (climb4m.watts / kg).toFixed(2) : '--';
-  const topKpi = document.getElementById('prog4mWkg');
-  if (topKpi) topKpi.textContent = `${wkg4m} W/kg`;
-
-  const rowsEl = document.getElementById('progWkgRows');
-  if (rowsEl) {
-    rowsEl.innerHTML = profile.anchors
-      .map(
-        (a) =>
-          `<div class="wkg-row"><span>${a.label}</span><strong>${(a.watts / kg).toFixed(2)} W/kg</strong></div>`
-      )
-      .join('');
-  }
-
-  const anchorsEl = document.getElementById('progAnchorsGrid');
-  if (anchorsEl) {
-    anchorsEl.innerHTML = profile.anchors
-      .map(
-        (a) =>
-          `<article class="card compact"><strong>${a.label}</strong><div class="muted">${a.watts} W · ${(a.watts / kg).toFixed(2)} W/kg</div></article>`
-      )
-      .join('');
+  const legend = document.getElementById("progressionLegend");
+  if (legend) {
+    legend.innerHTML = [
+      `<span>CTL (Fitness)</span>`,
+      `<span>ATL (Fatigue)</span>`,
+      `<span>TSB (Form)</span>`
+    ].join(" · ");
   }
 }
 
-function drawProgressionCanvas(data) {
-  const canvas = document.getElementById('progLoadCanvas');
-  if (!canvas || !data.length) return;
-  const ctx = canvas.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth || 640;
-  const height = 240;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+async function renderProgressionView(athleteKey = state.activeAthlete) {
+  const page = document.getElementById("pageProgression");
+  if (!page) return;
 
-  const pad = { top: 16, right: 16, bottom: 26, left: 38 };
-  const plotW = width - pad.left - pad.right;
-  const plotH = height - pad.top - pad.bottom;
+  const data = await loadProgressionSeries(athleteKey);
+  const slider = document.getElementById("weightSlider");
+  const readout = document.getElementById("weightReadout");
 
-  const activeKeys = ['ctl', 'atl', 'tsb'].filter((k) => PROG_STATE.series[k]);
-  const vals = data.flatMap((d) => activeKeys.map((k) => d[k]));
-  const minV = Math.min(-30, ...(vals.length ? vals : [0]));
-  const maxV = Math.max(95, ...(vals.length ? vals : [95]));
+  const updateWkg = (kg) => {
+    const weight = Number(kg) || data.weightKg;
+    if (readout) readout.textContent = `${weight.toFixed(1)} kg`;
+    const setMetric = (key, watts) => {
+      const el = page.querySelector(`[data-metric="${key}"]`);
+      if (el && watts) el.textContent = `${(watts / weight).toFixed(2)} W/kg`;
+    };
+    setMetric("w5s", data.peaks.p5s);
+    setMetric("w4m", data.peaks.p4m);
+    setMetric("w20m", data.peaks.p20m);
+  };
 
-  const xAt = (i) => pad.left + (i / Math.max(1, data.length - 1)) * plotW;
-  const yAt = (v) => pad.top + (1 - (v - minV) / (maxV - minV || 1)) * plotH;
-
-  // Gridlines
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-  ctx.lineWidth = 1;
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '11px system-ui, sans-serif';
-  const steps = 4;
-  for (let s = 0; s <= steps; s++) {
-    const val = minV + ((maxV - minV) * s) / steps;
-    const y = yAt(val);
-    ctx.beginPath();
-    ctx.moveTo(pad.left, y);
-    ctx.lineTo(width - pad.right, y);
-    ctx.stroke();
-    ctx.fillText(Math.round(val).toString(), 6, y + 4);
+  if (slider) {
+    slider.value = String(data.weightKg);
+    slider.oninput = (e) => updateWkg(e.target.value);
   }
+  updateWkg(data.weightKg);
 
-  // Zero line for TSB reference
-  if (minV < 0 && maxV > 0) {
-    const y0 = yAt(0);
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
-    ctx.beginPath();
-    ctx.moveTo(pad.left, y0);
-    ctx.lineTo(width - pad.right, y0);
-    ctx.stroke();
-    ctx.restore();
+  drawProgressionSvg(data.series);
+
+  const first = data.series[0];
+  const last = data.series[data.series.length - 1];
+  const delta = (last.ctl - first.ctl).toFixed(1);
+  const badge = document.getElementById("progressionDeltaBadge");
+  if (badge) badge.textContent = `CTL ${delta >= 0 ? "+" : ""}${delta}`;
+
+  const summary = document.getElementById("progressionSummary");
+  if (summary) {
+    const targetWkg = (data.peaks.p20m / data.targetWeightKg).toFixed(2);
+    summary.textContent = `CTL ${first.ctl} → ${last.ctl} (${delta >= 0 ? "+" : ""}${delta}) · TSB ${last.tsb} · Projected 20m at ${data.targetWeightKg.toFixed(1)} kg: ${targetWkg} W/kg.`;
   }
-
-  const colors = { ctl: '#38bdf8', atl: '#f59e0b', tsb: '#34d399' };
-  activeKeys.forEach((key) => {
-    ctx.beginPath();
-    ctx.strokeStyle = colors[key];
-    ctx.lineWidth = 2.2;
-    data.forEach((pt, i) => {
-      const x = xAt(i);
-      const y = yAt(pt[key]);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-  });
 }
 
-window.addEventListener('resize', () => {
-  const active = document.getElementById('pageProgression');
-  if (active && active.classList.contains('active')) {
-    const data = PROG_STATE.cache[PROG_STATE.activeAthlete];
-    if (data) drawProgressionCanvas(data);
+function registerServiceWorker() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js?v=466").catch(() => {});
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const navBtn = e.target.closest(".nav-tab[data-page]");
+  if (navBtn) {
+    setActivePage(navBtn.dataset.page);
+    return;
+  }
+  const athleteBtn = e.target.closest(".athlete-toggle .chip[data-athlete]");
+  if (athleteBtn) {
+    setActiveAthlete(athleteBtn.dataset.athlete);
   }
 });
 
-document.addEventListener('DOMContentLoaded', () => {
-  renderOverview();
-  render7DayCalendar();
-  renderProgressionView();
-
-  const swStatus = document.getElementById('swStatus');
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker
-      .register('./sw.js?v=466')
-      .then(() => {
-        if (swStatus) swStatus.textContent = `SW: ${APP_VERSION} active`;
-      })
-      .catch(() => {
-        if (swStatus) swStatus.textContent = 'SW: offline mode';
-      });
-  } else if (swStatus) {
-    swStatus.textContent = 'SW: unsupported';
+document.addEventListener("change", (e) => {
+  if (e.target.closest("#pageProgression [data-series]")) {
+    renderProgressionView(state.activeAthlete);
   }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  setActivePage(state.activePage);
+  registerServiceWorker();
 });
