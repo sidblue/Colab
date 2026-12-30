@@ -2161,7 +2161,7 @@ Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5
           ? "\nCOACHING FOCUS: Break down my 42-day Power-Duration Curve (5s, 15s, 1m, 4m, 8m, 20m, 60m in W and W/kg), pinpoint my top physiological strength vs. biggest limiter relative to my Mallorca 4-min 5.0 W/kg goal, and give 2 concrete session prescriptions to close the gap."
           : "\nCOACHING RULE: Use my 42-day Power-Duration Curve (PDC) strengths/limiters and readiness metrics when giving pacing, interval, or training advice. Be specific with watts and W/kg.";
 
-        const wantsScheduleUpdate = /7[-\s]?day|week\s*plan|plan\s*(my|the)\s*week|replan|build\s*(my|a)?\s*(week|7[-\s]?day)|update\s*(my|the)?\s*(7[-\s]?day|calendar|plan|schedule)|move\s*(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|swap\s*(days|workouts|mon|tue|wed|thu|fri|sat|sun)|reschedule|adjust\s*(my|the)?\s*(week|plan|calendar)|recommend\s*a\s*7|(make|set|change|switch|turn)\s+(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\s+(to|into|a|an)|take\s+(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+off/i.test(q);
+        const wantsScheduleUpdate = /7[-\s]?day|week\s*plan|new\s*plan|plan\s*(my|the)\s*week|replan|build\s*(my|a)?\s*(week|7[-\s]?day)|update\s*(my|the)?\s*(7[-\s]?day|calendar|plan|schedule)|move\s*(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|swap\s*(days|workouts|mon|tue|wed|thu|fri|sat|sun)|reschedule|adjust\s*(my|the)?\s*(week|plan|calendar)|recommend\s*a\s*7|(make|set|change|switch|turn)\s+(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\s+(to|into|a|an)|take\s+(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+off/i.test(q);
         const scheduleJsonInstruction = wantsScheduleUpdate
           ? `\nCALENDAR SYNC RULE: Because the athlete is asking about their 7-day plan or schedule changes, AFTER your concise coaching response, append a valid JSON array wrapped in <PLAN_JSON>...</PLAN_JSON> tags containing all 7 days starting ${isoDate(0)}. Each object must have: {"date":"YYYY-MM-DD","title":"Session Name","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"Short reason","description":"- 15m 60% ${getEffectiveFtp()}w\n- 3x4m 112% ${getEffectiveFtp()}w\n- 10m 55% ${getEffectiveFtp()}w"}. For rest days set "isRest":true, "durationMins":0, "targetTSS":0, "description":"".`
           : "";
@@ -2172,7 +2172,7 @@ Athlete question: ${q}
 
 Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific with numbers, and actionable.`;
         const rawReply = await callGemini(prompt);
-        const parsedReply = extractAndApplyCoachPlanJson(rawReply);
+        const parsedReply = extractAndApplyCoachPlanJson(rawReply, { allowProseFallback: wantsScheduleUpdate });
         coachChatHistory.push({ role: "Ana", text: parsedReply.cleanText });
         if (parsedReply.updatedCount > 0) {
           setStatus(`Coach Ana updated ${parsedReply.updatedCount} day${parsedReply.updatedCount === 1 ? "" : "s"} on your 7-Day Calendar`);
@@ -2185,29 +2185,163 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
       }
     }
 
-    function extractAndApplyCoachPlanJson(rawText) {
-      if (!rawText || typeof rawText !== "string") return { cleanText: "", updatedCount: 0 };
-      const match = rawText.match(/<PLAN_JSON>([\s\S]*?)<\/PLAN_JSON>/i);
-      if (!match) return { cleanText: rawText.trim(), updatedCount: 0 };
+    function resolveMonthDayToIso(monthStr, dayNum, refDateStr) {
+      const months = {
+        jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
+        apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
+        aug: 7, august: 7, sep: 8, sept: 8, september: 8,
+        oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
+      };
+      const mIdx = months[String(monthStr || "").toLowerCase()];
+      const day = Number(dayNum);
+      if (mIdx == null || !Number.isFinite(day) || day < 1 || day > 31) return null;
 
-      const cleanText = rawText.replace(/<PLAN_JSON>[\s\S]*?<\/PLAN_JSON>/gi, "").trim();
-      let jsonStr = match[1].trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
-      if (jsonStr.startsWith("{") && !jsonStr.startsWith("[")) {
-        const obj = safeJsonParse(jsonStr, null);
-        if (obj && Array.isArray(obj.days)) jsonStr = JSON.stringify(obj.days);
+      const base = new Date(`${refDateStr || isoDate(0)}T12:00:00`);
+      let year = base.getFullYear();
+      const baseMonth = base.getMonth();
+      if (baseMonth === 11 && mIdx === 0) year += 1;
+      else if (baseMonth === 0 && mIdx === 11) year -= 1;
+
+      const d = new Date(year, mIdx, day, 12, 0, 0);
+      if (d.getMonth() !== mIdx) return null;
+      return formatLocalDateIso(d);
+    }
+
+    function parseFreeformPlanFromReply(rawText, ftp = DEFAULT_FTP) {
+      if (!rawText || typeof rawText !== "string") return [];
+      const refIso = isoDate(0);
+      const lines = rawText.split(/\r?\n/);
+      const results = [];
+      const seenDates = new Set();
+
+      const datePattern = /(?:\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s*\(?\s*)?([A-Za-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\s*\)?\s*(?:–|-|:|—)\s*(.+)/i;
+      const isoPattern = /^\s*[-*•]?\s*(\d{4}-\d{2}-\d{2})\s*(?:–|-|:|—)\s*(.+)/;
+
+      for (const rawLine of lines) {
+        const line = rawLine.replace(/^\s*[-*•]+\s*/, "").replace(/\*\*/g, "").trim();
+        if (!line) continue;
+
+        let dateStr = null;
+        let rest = "";
+
+        const isoMatch = line.match(isoPattern);
+        if (isoMatch) {
+          dateStr = isoMatch[1];
+          rest = isoMatch[2].trim();
+        } else {
+          const m = line.match(datePattern);
+          if (m) {
+            dateStr = resolveMonthDayToIso(m[1], m[2], refIso);
+            rest = m[3].trim();
+          }
+        }
+
+        if (!dateStr || seenDates.has(dateStr)) continue;
+
+        const isRest = /\b(full\s*rest|rest\s*day|off\s*day|day\s*off)\b/i.test(rest) &&
+          !/\b(ride|spin|climb|commute|vo2|sweet\s*spot)\b/i.test(rest);
+        const titlePart = rest.split(":")[0].replace(/\([^)]*\)/g, "").trim();
+        const title = isRest ? "Rest & Recovery Day" : (titlePart.slice(0, 64) || "Coach Session");
+
+        let durationMins = 0;
+        if (!isRest) {
+          const hrMatch = rest.match(/(\d+(?:\.\d+)?)\s*h(?:r|ours?)?(?:\s*(\d+)\s*m)?/i);
+          const minMatch = rest.match(/(\d+)\s*m(?:in)?\b/i);
+          if (hrMatch) durationMins = Math.round(Number(hrMatch[1]) * 60 + Number(hrMatch[2] || 0));
+          else if (minMatch) durationMins = Number(minMatch[1]);
+          else durationMins = 60;
+        }
+
+        const tssMatch = rest.match(/~?\s*(\d+)\s*TSS/i);
+        const targetTSS = isRest ? 0 : (tssMatch ? Number(tssMatch[1]) : Math.max(20, Math.round(durationMins * 0.85)));
+
+        const pctMatch = rest.match(/(\d+)\s*%\s*(?:of\s*)?FTP/i);
+        const wattsMatch = rest.match(/(\d+)\s*-\s*(\d+)\s*W/i);
+        let description = "";
+        if (!isRest) {
+          const p = pctMatch
+            ? Number(pctMatch[1])
+            : (wattsMatch
+                ? Math.max(45, Math.min(130, Math.round(((Number(wattsMatch[1]) + Number(wattsMatch[2])) / 2 / ftp) * 100)))
+                : 68);
+          const wMain = Math.round((ftp * p) / 100);
+          description = `Warmup\n- 10m 55% ${Math.round(ftp * 0.55)}w\n\nMain Set\n- ${Math.max(15, durationMins - 20)}m ${p}% ${wMain}w\n\nCooldown\n- 10m 50% ${Math.round(ftp * 0.50)}w`;
+        }
+
+        seenDates.add(dateStr);
+        results.push({
+          date: dateStr,
+          title,
+          isRest,
+          durationMins,
+          targetTSS,
+          rationale: rest.slice(0, 180),
+          description
+        });
       }
-      const parsed = safeJsonParse(jsonStr, null);
+      return results;
+    }
+
+    async function autoReconcileCoachPlanToIcu(daysArray) {
+      const { icuKey } = getCreds();
+      if (!icuKey || !Array.isArray(daysArray) || !daysArray.length) return null;
+      if (localStorage.getItem("coach_plan_auto_icu_sync") === "0") return null;
+
+      const counts = { created: 0, updated: 0, deleted: 0, failed: 0 };
+      for (const d of daysArray) {
+        const dateStr = String(d?.date || "").slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+        try {
+          const res = await syncCoachDayToIcu(dateStr, { replaceExisting: true, silent: true });
+          if (counts[res.action] != null) counts[res.action]++;
+        } catch {
+          counts.failed++;
+        }
+      }
+      return counts;
+    }
+
+    function extractAndApplyCoachPlanJson(rawText, opts = {}) {
+      if (!rawText || typeof rawText !== "string") return { cleanText: "", updatedCount: 0, parsedFromProse: false };
+      const match = rawText.match(/<PLAN_JSON>([\s\S]*?)<\/PLAN_JSON>/i);
+      const cleanText = rawText.replace(/<PLAN_JSON>[\s\S]*?<\/PLAN_JSON>/gi, "").trim();
+      let parsed = null;
+      let parsedFromProse = false;
+
+      if (match) {
+        let jsonStr = match[1].trim().replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+        if (jsonStr.startsWith("{") && !jsonStr.startsWith("[")) {
+          const obj = safeJsonParse(jsonStr, null);
+          if (obj && Array.isArray(obj.days)) jsonStr = JSON.stringify(obj.days);
+        }
+        parsed = safeJsonParse(jsonStr, null);
+      } else if (opts.allowProseFallback) {
+        const proseDays = parseFreeformPlanFromReply(cleanText, Number(getEffectiveFtp()) || DEFAULT_FTP);
+        if (proseDays.length >= 2) {
+          parsed = proseDays;
+          parsedFromProse = true;
+        }
+      }
+
       if (Array.isArray(parsed) && parsed.length) {
         const checked = validateAndSanitizePlanDays(parsed);
- PlanStore.saveDays(checked.validDays);
- if (typeof render7DayCalendar === "function") render7DayCalendar();
- if (checked.warnings.length && typeof setStatus === "function") setStatus(checked.warnings[0]);
+        PlanStore.saveDays(checked.validDays);
+        if (typeof render7DayCalendar === "function") render7DayCalendar();
+        if (checked.warnings.length && typeof setStatus === "function") setStatus(checked.warnings[0]);
+        autoReconcileCoachPlanToIcu(checked.validDays).then(counts => {
+          if (counts && (counts.updated || counts.created || counts.deleted)) {
+            setStatus(`ICU synced: +${counts.created} new, ${counts.updated} updated, -${counts.deleted} cleared`);
+            if (typeof syncAll === "function") syncAll(false);
+          }
+        }).catch(() => {});
+        const suffix = parsedFromProse ? " (parsed from reply)" : "";
         return {
-          cleanText: `${cleanText}\n\n✓ 7-Day Calendar updated (${parsed.length} days synced).`,
-          updatedCount: parsed.length
+          cleanText: `${cleanText}\n\n✓ 7-Day Calendar updated (${checked.validDays.length} days synced${suffix}).`,
+          updatedCount: checked.validDays.length,
+          parsedFromProse
         };
       }
-      return { cleanText, updatedCount: 0 };
+      return { cleanText, updatedCount: 0, parsedFromProse: false };
     }
 
     async function generateCoach7DayPlan(fromCalendarTab = false) {
@@ -5307,8 +5441,16 @@ Give 3 concise, high-impact coaching bullets (under 85 words total):
           ev.category === "NOTE" && /rest|recovery\s*day|off/i.test(`${ev.name || ""} ${ev.description || ""}`)
         );
         let badgeHtml = `<span style="background:rgba(56,189,248,0.14); color:var(--accent); border:1px solid rgba(56,189,248,0.4); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700;">Open Slot</span>`;
+        const hasNewerCoachOverride = Boolean(
+          hasScheduled &&
+          d.recommendation?.isCoachOverride &&
+          d.recommendation?.updatedAt &&
+          !d.scheduledEvents.some(ev => String(ev.name || "").trim().toLowerCase() === String(d.recommendation?.name || "").trim().toLowerCase())
+        );
         if (hasRestNote) {
           badgeHtml = `<span style="background:rgba(148,163,184,0.18); color:var(--muted); border:1px solid var(--border); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700;">Rest Day · ICU Note</span>`;
+        } else if (hasNewerCoachOverride) {
+          badgeHtml = `<span style="background:rgba(245,158,11,0.18); color:var(--amber); border:1px solid rgba(245,158,11,0.5); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:800;">ICU Out of Sync</span>`;
         } else if (hasScheduled) {
           badgeHtml = `<span style="background:rgba(34,197,94,0.16); color:var(--green); border:1px solid rgba(34,197,94,0.45); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:700;">✓ Scheduled in ICU</span>`;
         } else if (hasCompleted) {
