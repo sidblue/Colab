@@ -19,13 +19,15 @@
     };
   </script>
   <style>
-    /* Custom telemetry scrollbar & subtle glass grid polish */
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #090d16; }
+    html, body {
+      background: #0b1120;
+      margin: 0;
+      padding: 0;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
     ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #334155; }
 
-    /* Custom range slider for live weight recalculation */
     input[type="range"].telemetry-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -40,367 +42,329 @@
       width: 18px;
       height: 18px;
       border-radius: 9999px;
-      background: #10b981;
-      border: 2px solid #ecfdf5;
+      background: #38bdf8;
+      border: 2px solid #f0f9ff;
       cursor: pointer;
-      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
     }
     input[type="range"].telemetry-slider::-moz-range-thumb {
       width: 18px;
       height: 18px;
       border-radius: 9999px;
-      background: #10b981;
-      border: 2px solid #ecfdf5;
+      background: #38bdf8;
+      border: 2px solid #f0f9ff;
       cursor: pointer;
     }
   </style>
 </head>
-<body class="bg-[#070b12] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200 min-h-screen">
-  <!-- Main PWA Shell -->
-  <div class="min-h-screen flex flex-col">
+<body class="bg-[#0b1120] text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <main class="max-w-[1360px] mx-auto px-3 sm:px-4 py-3 space-y-3.5">
+    <!-- Slim Status Strip -->
+    <div class="flex items-center justify-between gap-2 px-1">
+      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900 border border-sky-500/35 text-[11px] font-mono text-sky-300">
+        <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>
+        <span id="countdownDays">--d to Apr 26</span>
+      </div>
+      <span class="text-[11px] font-mono text-slate-400">Sa Calobra · 7.4% Target</span>
+    </div>
 
-    <!-- Main Content Container -->
-    <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
-      <!-- ==================== PROGRESSION VIEW ==================== -->
-      <section id="viewProgression" class="space-y-4">
-        <!-- Compact Countdown Strip -->
+    <!-- Compact 6-Card KPI Grid (3x2 on mobile, 6-up on desktop) -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
+      <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Fitness (CTL)</span>
+          <span class="font-mono text-emerald-400">+14</span>
+        </div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiCtl" class="text-xl sm:text-2xl font-semibold font-mono text-white">78</span>
+          <span class="text-[11px] text-slate-400">pts</span>
+        </div>
+        <p class="mt-1 text-[10.5px] text-slate-400">Peak target 92</p>
+      </div>
+
+      <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Fatigue (ATL)</span>
+          <span class="font-mono text-amber-400">Mod</span>
+        </div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiAtl" class="text-xl sm:text-2xl font-semibold font-mono text-white">86</span>
+          <span class="text-[11px] text-slate-400">pts</span>
+        </div>
+        <p class="mt-1 text-[10.5px] text-slate-400">Winter build</p>
+      </div>
+
+      <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Form (TSB)</span>
+          <span class="font-mono text-sky-400">Build</span>
+        </div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiTsb" class="text-xl sm:text-2xl font-semibold font-mono text-white">-8</span>
+          <span class="text-[11px] text-slate-400">TSB</span>
+        </div>
+        <p class="mt-1 text-[10.5px] text-slate-400">Peak +12 to +20</p>
+      </div>
+
+      <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>eFTP / 20m</span>
+          <span class="font-mono text-emerald-400">+11 W</span>
+        </div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiFtp" class="text-xl sm:text-2xl font-semibold font-mono text-white">305</span>
+          <span class="text-[11px] text-slate-400">W</span>
+        </div>
+        <p id="kpiFtpWkg" class="mt-1 text-[10.5px] font-mono text-sky-300">3.67 W/kg</p>
+      </div>
+
+      <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>4-Min Climb</span>
+          <span class="font-mono text-emerald-400">7.4%</span>
+        </div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiClimbW" class="text-xl sm:text-2xl font-semibold font-mono text-white">378</span>
+          <span class="text-[11px] text-slate-400">W</span>
+        </div>
+        <p id="kpiClimbWkg" class="mt-1 text-[10.5px] font-mono text-emerald-300">4.55 W/kg</p>
+      </div>
+
+      <div class="rounded-xl bg-[#131d31] border border-slate-700/70 p-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Body Weight</span>
+          <span class="font-mono text-amber-300">→ 78.0</span>
+        </div>
+        <div class="mt-1 flex items-baseline gap-1.5">
+          <span id="kpiWeight" class="text-xl sm:text-2xl font-semibold font-mono text-white">83.0</span>
+          <span class="text-[11px] text-slate-400">kg</span>
+        </div>
+        <p id="kpiWeightDelta" class="mt-1 text-[10.5px] text-slate-400">5.0 kg to target</p>
+      </div>
+    </section>
+
+    <!-- Primary Charts Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+      <!-- Fitness & Form Trajectory (8 cols) -->
+      <div class="lg:col-span-8 rounded-2xl bg-[#131d31] border border-slate-700/70 p-3.5 sm:p-4 flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-xs font-mono text-cyan-300">
-            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-            <span id="countdownDays">--d to Apr 26</span>
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-white">Fitness &amp; Form Trajectory</h2>
+            <p class="text-[11.5px] text-slate-400">CTL, ATL &amp; TSB projection to Apr 26 peak</p>
           </div>
-          <span class="text-[11px] font-mono text-slate-400">Sa Calobra · 7.4% Climb Prep</span>
-        </div>
-        <!-- 6-Card KPI Strip -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
-          <!-- CTL -->
-          <div class="rounded-2xl bg-[#0e1524] border border-slate-800/90 p-4 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>Fitness (CTL)</span>
-              <span class="font-mono text-emerald-400">+14</span>
-            </div>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span id="kpiCtl" class="text-2xl font-semibold font-mono text-white">78</span>
-              <span class="text-xs text-slate-400">pts</span>
-            </div>
-            <p class="mt-1.5 text-[11px] text-slate-400">6-wk trend · Peak target 92</p>
-          </div>
-
-          <!-- ATL -->
-          <div class="rounded-2xl bg-[#0e1524] border border-slate-800/90 p-4 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>Fatigue (ATL)</span>
-              <span class="font-mono text-amber-400">Mod</span>
-            </div>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span id="kpiAtl" class="text-2xl font-semibold font-mono text-white">86</span>
-              <span class="text-xs text-slate-400">pts</span>
-            </div>
-            <p class="mt-1.5 text-[11px] text-slate-400">Absorbing winter block</p>
-          </div>
-
-          <!-- TSB -->
-          <div class="rounded-2xl bg-[#0e1524] border border-slate-800/90 p-4 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>Form (TSB)</span>
-              <span id="kpiTsbBadge" class="font-mono text-cyan-400">Build</span>
-            </div>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span id="kpiTsb" class="text-2xl font-semibold font-mono text-white">-8</span>
-              <span class="text-xs text-slate-400">TSB</span>
-            </div>
-            <p class="mt-1.5 text-[11px] text-slate-400">Taper target +12 to +20</p>
-          </div>
-
-          <!-- eFTP / 20m -->
-          <div class="rounded-2xl bg-[#0e1524] border border-slate-800/90 p-4 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>eFTP / 20m</span>
-              <span class="font-mono text-emerald-400">+11 W</span>
-            </div>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span id="kpiFtp" class="text-2xl font-semibold font-mono text-white">305</span>
-              <span class="text-xs text-slate-400">W</span>
-            </div>
-            <p id="kpiFtpWkg" class="mt-1.5 text-[11px] font-mono text-cyan-300">3.67 W/kg @ 83.0 kg</p>
-          </div>
-
-          <!-- 4-Min Climb -->
-          <div class="rounded-2xl bg-[#0e1524] border border-slate-800/90 p-4 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>4-Min Climb</span>
-              <span class="font-mono text-emerald-400">7.4%</span>
-            </div>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span id="kpiClimbW" class="text-2xl font-semibold font-mono text-white">378</span>
-              <span class="text-xs text-slate-400">W</span>
-            </div>
-            <p id="kpiClimbWkg" class="mt-1.5 text-[11px] font-mono text-emerald-300">4.55 W/kg · Sa Calobra</p>
-          </div>
-
-          <!-- Body Weight -->
-          <div class="rounded-2xl bg-[#0e1524] border border-slate-800/90 p-4 flex flex-col justify-between">
-            <div class="flex items-center justify-between text-xs text-slate-400">
-              <span>Body Weight</span>
-              <span class="font-mono text-amber-300">→ 78.0</span>
-            </div>
-            <div class="mt-2 flex items-baseline gap-2">
-              <span id="kpiWeight" class="text-2xl font-semibold font-mono text-white">83.0</span>
-              <span class="text-xs text-slate-400">kg</span>
-            </div>
-            <p id="kpiWeightDelta" class="mt-1.5 text-[11px] text-slate-400">5.0 kg to Mallorca race weight</p>
-          </div>
+          <span id="rampBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Ramp: +4.8/wk
+          </span>
         </div>
 
-        <!-- 12-Column Desktop Telemetry Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <!-- Multi-Week Fitness & Form Chart (8 cols) -->
-          <div class="lg:col-span-8 rounded-2xl bg-[#0e1524] border border-slate-800/90 p-5 flex flex-col gap-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h2 class="text-base font-semibold text-white">Fitness &amp; Form Trajectory</h2>
-                <p class="text-xs text-slate-400">Multi-week CTL, ATL &amp; TSB projection through April 26, 2027 taper/peak</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span id="rampBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  Ramp: +4.8 CTL/wk
-                </span>
-              </div>
-            </div>
+        <!-- Single-Row 3-Up Toggle Grid -->
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <button
+            type="button"
+            data-series="ctl"
+            onclick="toggleSeries('ctl')"
+            class="series-btn inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-medium transition whitespace-nowrap"
+          >
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            CTL
+          </button>
+          <button
+            type="button"
+            data-series="atl"
+            onclick="toggleSeries('atl')"
+            class="series-btn inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 font-medium transition whitespace-nowrap"
+          >
+            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            ATL
+          </button>
+          <button
+            type="button"
+            data-series="tsb"
+            onclick="toggleSeries('tsb')"
+            class="series-btn inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/40 font-medium transition whitespace-nowrap"
+          >
+            <span class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+            TSB
+          </button>
+        </div>
 
-            <!-- Clickable Series Toggles -->
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <button
-                type="button"
-                data-series="ctl"
-                onclick="toggleSeries('ctl')"
-                class="series-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 font-medium transition"
-              >
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                CTL (Fitness)
-              </button>
-              <button
-                type="button"
-                data-series="atl"
-                onclick="toggleSeries('atl')"
-                class="series-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/40 font-medium transition"
-              >
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                ATL (Fatigue)
-              </button>
-              <button
-                type="button"
-                data-series="tsb"
-                onclick="toggleSeries('tsb')"
-                class="series-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 font-medium transition"
-              >
-                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
-                TSB (Form)
-              </button>
-              <span class="ml-auto text-[11px] text-slate-400 hidden sm:inline">Hover chart to inspect week</span>
-            </div>
+        <!-- Responsive Canvas -->
+        <div class="relative w-full h-[250px] sm:h-[290px] rounded-xl bg-[#0b1120] border border-slate-800 overflow-hidden">
+          <canvas id="fitnessCanvas" class="w-full h-full block"></canvas>
+          <div
+            id="fitnessTooltip"
+            class="pointer-events-none hidden absolute top-2.5 right-2.5 rounded-lg bg-slate-950/95 border border-slate-700 px-2.5 py-1.5 text-[11px] font-mono text-slate-200 shadow-lg"
+          ></div>
+        </div>
 
-            <!-- Responsive Canvas Container -->
-            <div class="relative w-full h-[300px] sm:h-[330px] rounded-xl bg-[#090e18] border border-slate-800/80 overflow-hidden">
-              <canvas id="fitnessCanvas" class="w-full h-full block"></canvas>
-              <div
-                id="fitnessTooltip"
-                class="pointer-events-none hidden absolute top-3 right-3 rounded-xl bg-slate-950/95 border border-slate-700/90 px-3 py-2 text-xs font-mono text-slate-200 shadow-lg"
-              ></div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div class="rounded-xl bg-slate-900/70 border border-slate-800/80 px-3.5 py-2.5">
-                <span class="text-slate-400">Jan–Feb Base</span>
-                <p class="font-mono text-white mt-0.5">CTL 64 → 84 · Sweet spot &amp; Z2</p>
-              </div>
-              <div class="rounded-xl bg-slate-900/70 border border-slate-800/80 px-3.5 py-2.5">
-                <span class="text-slate-400">Mar–Mid Apr Build</span>
-                <p class="font-mono text-white mt-0.5">CTL 84 → 96 · Threshold &amp; climbs</p>
-              </div>
-              <div class="rounded-xl bg-slate-900/70 border border-slate-800/80 px-3.5 py-2.5">
-                <span class="text-slate-400">Apr 26 Peak Window</span>
-                <p class="font-mono text-emerald-300 mt-0.5">Target TSB +14 · CTL ~92</p>
-              </div>
-            </div>
+        <!-- 3-Column Phase Summary -->
+        <div class="grid grid-cols-3 gap-2 text-[11px]">
+          <div class="rounded-lg bg-[#0b1120] border border-slate-800 px-2.5 py-2">
+            <div class="text-slate-400">Base</div>
+            <div class="font-mono text-white mt-0.5">64 → 84</div>
           </div>
-
-          <!-- Power Curve & W/kg Progression (4 cols) -->
-          <div class="lg:col-span-4 rounded-2xl bg-[#0e1524] border border-slate-800/90 p-5 flex flex-col gap-4">
-            <div>
-              <h2 class="text-base font-semibold text-white">Power Curve &amp; W/kg</h2>
-              <p class="text-xs text-slate-400">42-Day vs Season/All-Time · Live mass simulation</p>
-            </div>
-
-            <!-- Interactive Weight Slider -->
-            <div class="rounded-xl bg-[#090e18] border border-slate-800/80 p-3.5 space-y-2">
-              <div class="flex items-center justify-between text-xs">
-                <label for="weightSlider" class="text-slate-300 font-medium">Simulated Weight</label>
-                <span class="font-mono text-emerald-300"><span id="sliderWeightVal">83.0</span> kg</span>
-              </div>
-              <input
-                id="weightSlider"
-                type="range"
-                min="78"
-                max="86"
-                step="0.5"
-                value="83"
-                oninput="updateWeightSimulation(this.value)"
-                class="w-full telemetry-slider"
-              />
-              <div class="flex justify-between text-[10px] font-mono text-slate-500">
-                <span>78.0 kg (Target)</span>
-                <span>82.0 kg</span>
-                <span>86.0 kg</span>
-              </div>
-            </div>
-
-            <!-- SVG Power Curve Comparison -->
-            <div class="rounded-xl bg-[#090e18] border border-slate-800/80 p-3">
-              <svg id="powerCurveSvg" viewBox="0 0 360 185" class="w-full h-auto overflow-visible" aria-label="Power Curve Comparison">
-                <!-- Grid & paths injected via JS -->
-              </svg>
-              <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> 42-Day
-                </span>
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="w-3 h-0.5 bg-cyan-400 inline-block border-b border-dashed"></span> Season / All-Time
-                </span>
-              </div>
-            </div>
-
-            <!-- Key Anchor Efforts -->
-            <div id="anchorEfforts" class="space-y-2 text-xs">
-              <!-- Populated via JS -->
-            </div>
+          <div class="rounded-lg bg-[#0b1120] border border-slate-800 px-2.5 py-2">
+            <div class="text-slate-400">Build</div>
+            <div class="font-mono text-white mt-0.5">84 → 96</div>
           </div>
+          <div class="rounded-lg bg-[#0b1120] border border-sky-500/30 px-2.5 py-2">
+            <div class="text-sky-300">Apr 26</div>
+            <div class="font-mono text-emerald-300 mt-0.5">TSB +14</div>
+          </div>
+        </div>
+      </div>
 
-          <!-- Climb & Block Readiness Panel (12 cols) -->
-          <div class="lg:col-span-12 rounded-2xl bg-[#0e1524] border border-slate-800/90 p-5">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <!-- Weekly Elevation & kJ Bars (7 cols) -->
-              <div class="lg:col-span-7 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 class="text-base font-semibold text-white">Climb &amp; Block Readiness</h2>
-                    <p class="text-xs text-slate-400">Weekly elevation gain (m) &amp; work (kJ) across the last 6 blocks</p>
-                  </div>
-                  <span class="text-xs font-mono text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-2.5 py-1 rounded-lg">
-                    Sa Calobra Readiness: 74%
-                  </span>
-                </div>
+      <!-- Power Curve & Weight Simulator (4 cols) -->
+      <div class="lg:col-span-4 rounded-2xl bg-[#131d31] border border-slate-700/70 p-3.5 sm:p-4 flex flex-col gap-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold text-white">Power Curve &amp; W/kg</h2>
+          <p class="text-[11.5px] text-slate-400">42-day vs season · drag to simulate mass</p>
+        </div>
 
-                <div id="climbBarsContainer" class="grid grid-cols-6 gap-2 sm:gap-3 items-end h-44 pt-4 px-2 rounded-xl bg-[#090e18] border border-slate-800/80">
-                  <!-- Populated via JS -->
-                </div>
-              </div>
+        <div class="rounded-xl bg-[#0b1120] border border-slate-800 p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="weightSlider" class="text-slate-300 font-medium">Simulated Weight</label>
+            <span class="font-mono text-sky-300"><span id="sliderWeightVal">83.0</span> kg</span>
+          </div>
+          <input
+            id="weightSlider"
+            type="range"
+            min="78"
+            max="86"
+            step="0.5"
+            value="83"
+            oninput="updateWeightSimulation(this.value)"
+            class="w-full telemetry-slider"
+          />
+          <div class="flex justify-between text-[10px] font-mono text-slate-500">
+            <span>78 kg target</span>
+            <span>82 kg</span>
+            <span>86 kg</span>
+          </div>
+        </div>
 
-              <!-- Key Session Compliance + Coach Ana Debrief (5 cols) -->
-              <div class="lg:col-span-5 space-y-4">
-                <div class="rounded-xl bg-[#090e18] border border-slate-800/80 p-4 space-y-3">
-                  <div class="flex items-center justify-between text-xs">
-                    <span class="font-medium text-slate-200">Key Session Compliance</span>
-                    <span id="compliancePct" class="font-mono text-emerald-400">88% (15/17)</span>
-                  </div>
-                  <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
-                    <div id="complianceBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400" style="width: 88%;"></div>
-                  </div>
-                  <div class="grid grid-cols-3 gap-2 pt-1 text-[11px] font-mono">
-                    <div class="rounded-lg bg-slate-900/90 p-2 border border-slate-800">
-                      <div class="text-slate-400">VO2 / Climb</div>
-                      <div class="text-white mt-0.5">5 / 6</div>
-                    </div>
-                    <div class="rounded-lg bg-slate-900/90 p-2 border border-slate-800">
-                      <div class="text-slate-400">Threshold</div>
-                      <div class="text-white mt-0.5">4 / 4</div>
-                    </div>
-                    <div class="rounded-lg bg-slate-900/90 p-2 border border-slate-800">
-                      <div class="text-slate-400">Long Z2</div>
-                      <div class="text-white mt-0.5">6 / 7</div>
-                    </div>
-                  </div>
-                </div>
+        <div class="rounded-xl bg-[#0b1120] border border-slate-800 p-2.5">
+          <svg id="powerCurveSvg" viewBox="0 0 360 175" class="w-full h-auto overflow-visible" aria-label="Power Curve Comparison"></svg>
+          <div class="mt-1.5 flex items-center justify-between text-[10.5px] text-slate-400 px-1">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> 42-Day
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-0.5 bg-sky-400 inline-block border-b border-dashed"></span> Season
+            </span>
+          </div>
+        </div>
 
-                <!-- Coach Ana Debrief Callout -->
-                <div class="rounded-xl bg-gradient-to-br from-emerald-500/10 via-[#0b1322] to-cyan-500/10 border border-emerald-500/30 p-4">
-                  <div class="flex items-center gap-2 text-xs font-semibold text-emerald-300 uppercase tracking-wider mb-1.5">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    Coach Ana Debrief
-                  </div>
-                  <p id="coachDebriefText" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                    Your 4-minute climbing wattage is tracking ahead of schedule, and shedding 5.0 kg before Alcúdia unlocks roughly +0.29 W/kg on sustained 7%+ gradients. Hold ramp rate under 5.5 CTL/wk next week.
-                  </p>
-                </div>
-              </div>
+        <div id="anchorEfforts" class="space-y-1.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Bottom Readiness & Debrief Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+      <div class="lg:col-span-7 rounded-2xl bg-[#131d31] border border-slate-700/70 p-3.5 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-white">Climb Readiness</h2>
+            <p class="text-[11.5px] text-slate-400">Weekly elevation gain (m) across blocks</p>
+          </div>
+          <span class="text-[11px] font-mono text-sky-300 bg-sky-500/10 border border-sky-500/30 px-2.5 py-1 rounded-lg">
+            Sa Calobra: 74%
+          </span>
+        </div>
+        <div id="climbBarsContainer" class="grid grid-cols-7 gap-1.5 sm:gap-2.5 items-end h-36 pt-3 px-2 pb-2 rounded-xl bg-[#0b1120] border border-slate-800"></div>
+      </div>
+
+      <div class="lg:col-span-5 flex flex-col gap-3">
+        <div class="rounded-2xl bg-[#131d31] border border-slate-700/70 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-200">Key Session Compliance</span>
+            <span id="compliancePct" class="font-mono text-emerald-400">88% (15/17)</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="complianceBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-400" style="width: 88%;"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-[10.5px] font-mono">
+            <div class="rounded-lg bg-[#0b1120] p-2 border border-slate-800">
+              <div class="text-slate-400">VO2</div>
+              <div class="text-white mt-0.5">5 / 6</div>
+            </div>
+            <div class="rounded-lg bg-[#0b1120] p-2 border border-slate-800">
+              <div class="text-slate-400">Threshold</div>
+              <div class="text-white mt-0.5">4 / 4</div>
+            </div>
+            <div class="rounded-lg bg-[#0b1120] p-2 border border-slate-800">
+              <div class="text-slate-400">Long Z2</div>
+              <div class="text-white mt-0.5">6 / 7</div>
             </div>
           </div>
         </div>
-      </section>
-    </main>
-  </div>
+
+        <div class="rounded-2xl bg-gradient-to-br from-emerald-500/10 via-[#131d31] to-sky-500/10 border border-emerald-500/30 p-3.5">
+          <div class="flex items-center gap-2 text-[11px] font-semibold text-emerald-300 uppercase tracking-wider mb-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            Coach Ana Debrief
+          </div>
+          <p id="coachDebriefText" class="text-xs text-slate-200 leading-relaxed"></p>
+        </div>
+      </div>
+    </section>
+  </main>
 
   <script>
-    // ==================== ATHLETE TELEMETRY DATA ====================
-    const ATHLETE_DATA = {
-      rider: {
-        ctl: 78,
-        atl: 86,
-        tsb: -8,
-        ftp: 305,
-        climb4m: 378,
-        sprint5s: 1080,
-        weight: 83.0,
-        targetWeight: 78.0,
-        ramp: '+4.8 CTL/wk',
-        compliancePct: '88% (15/17)',
-        complianceWidth: 88,
-        debrief:
-          'Your 4-minute climbing wattage is tracking ahead of schedule, and shedding 5.0 kg before Alcúdia unlocks roughly +0.29 W/kg on sustained 7%+ gradients. Hold ramp rate under 5.5 CTL/wk next week.',
-        weeks: [
-          { label: 'W-6', ctl: 64, atl: 68, tsb: -4, elev: 2900, kj: 2150 },
-          { label: 'W-4', ctl: 69, atl: 76, tsb: -7, elev: 3450, kj: 2480 },
-          { label: 'W-2', ctl: 74, atl: 83, tsb: -9, elev: 3820, kj: 2690 },
-          { label: 'Now', ctl: 78, atl: 86, tsb: -8, elev: 4120, kj: 2860 },
-          { label: 'Mar', ctl: 88, atl: 94, tsb: -6, elev: 4650, kj: 3120 },
-          { label: 'Apr 12', ctl: 96, atl: 98, tsb: -2, elev: 4900, kj: 3250 },
-          { label: 'Apr 26', ctl: 92, atl: 78, tsb: 14, elev: 2400, kj: 1750, isTarget: true }
-        ],
-        curve42d: [1080, 790, 520, 378, 336, 305, 282],
-        curveSeason: [1120, 810, 505, 362, 325, 298, 276]
-      }
+    const DATA = {
+      ctl: 78,
+      atl: 86,
+      tsb: -8,
+      ftp: 305,
+      climb4m: 378,
+      sprint5s: 1080,
+      weight: 83.0,
+      targetWeight: 78.0,
+      ramp: '+4.8/wk',
+      compliancePct: '88% (15/17)',
+      complianceWidth: 88,
+      debrief:
+        'Your 4-minute climbing wattage is tracking ahead of schedule, and shedding 5.0 kg before Alcúdia unlocks roughly +0.29 W/kg on sustained 7%+ gradients. Hold ramp rate under 5.5 CTL/wk next week.',
+      weeks: [
+        { label: 'W-6', ctl: 64, atl: 68, tsb: -4, elev: 2900 },
+        { label: 'W-4', ctl: 69, atl: 76, tsb: -7, elev: 3450 },
+        { label: 'W-2', ctl: 74, atl: 83, tsb: -9, elev: 3820 },
+        { label: 'Now', ctl: 78, atl: 86, tsb: -8, elev: 4120 },
+        { label: 'Mar', ctl: 88, atl: 94, tsb: -6, elev: 4650 },
+        { label: 'Apr 12', ctl: 96, atl: 98, tsb: -2, elev: 4900 },
+        { label: 'Apr 26', ctl: 92, atl: 78, tsb: 14, elev: 2400, isTarget: true }
+      ],
+      curve42d: [1080, 790, 520, 378, 336, 305, 282],
+      curveSeason: [1120, 810, 505, 362, 325, 298, 276]
     };
 
     const STATE = {
-      athlete: 'rider',
       simWeight: 83.0,
       visibleSeries: { ctl: true, atl: true, tsb: true },
       hoverIndex: null
     };
 
-    // ==================== COUNTDOWN TO APRIL 26, 2027 ====================
     function updateCountdown() {
       const target = new Date('2027-04-26T00:00:00Z');
       const now = new Date();
-      const diffMs = target.getTime() - now.getTime();
-      const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+      const days = Math.max(0, Math.ceil((target.getTime() - now.getTime()) / 86400000));
       const el = document.getElementById('countdownDays');
       if (el) el.textContent = `${days}d to Apr 26`;
     }
 
     function toggleSeries(key) {
       STATE.visibleSeries[key] = !STATE.visibleSeries[key];
+      const palette = {
+        ctl: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+        atl: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+        tsb: 'bg-sky-500/15 text-sky-300 border-sky-500/40'
+      };
       document.querySelectorAll('.series-btn').forEach((btn) => {
         const s = btn.getAttribute('data-series');
         const active = STATE.visibleSeries[s];
-        const palette = {
-          ctl: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
-          atl: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
-          tsb: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
-        };
         btn.className = active
-          ? `series-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border font-medium transition ${palette[s]}`
-          : 'series-btn inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/70 text-slate-500 border border-slate-800 font-medium transition';
+          ? `series-btn inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg border font-medium transition whitespace-nowrap ${palette[s]}`
+          : 'series-btn inline-flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg bg-[#0b1120] text-slate-500 border border-slate-800 font-medium transition whitespace-nowrap';
       });
       drawFitnessChart();
     }
@@ -412,131 +376,100 @@
       renderKpisAndPower();
     }
 
-    // ==================== RENDER FUNCTIONS ====================
     function renderKpisAndPower() {
-      const d = ATHLETE_DATA[STATE.athlete];
       const w = STATE.simWeight;
+      document.getElementById('kpiCtl').textContent = DATA.ctl;
+      document.getElementById('kpiAtl').textContent = DATA.atl;
+      document.getElementById('kpiTsb').textContent = DATA.tsb > 0 ? `+${DATA.tsb}` : DATA.tsb;
+      document.getElementById('kpiFtp').textContent = DATA.ftp;
+      document.getElementById('kpiClimbW').textContent = DATA.climb4m;
+      document.getElementById('kpiWeight').textContent = DATA.weight.toFixed(1);
+      document.getElementById('kpiWeightDelta').textContent = `${Math.max(0, DATA.weight - DATA.targetWeight).toFixed(1)} kg to target`;
+      document.getElementById('rampBadge').textContent = `Ramp: ${DATA.ramp}`;
+      document.getElementById('compliancePct').textContent = DATA.compliancePct;
+      document.getElementById('complianceBar').style.width = `${DATA.complianceWidth}%`;
+      document.getElementById('coachDebriefText').textContent = DATA.debrief;
 
-      document.getElementById('kpiCtl').textContent = d.ctl;
-      document.getElementById('kpiAtl').textContent = d.atl;
-      document.getElementById('kpiTsb').textContent = d.tsb > 0 ? `+${d.tsb}` : d.tsb;
-      document.getElementById('kpiFtp').textContent = d.ftp;
-      document.getElementById('kpiClimbW').textContent = d.climb4m;
-      document.getElementById('kpiWeight').textContent = d.weight.toFixed(1);
-
-      const deltaToTarget = Math.max(0, d.weight - d.targetWeight).toFixed(1);
-      document.getElementById('kpiWeightDelta').textContent = `${deltaToTarget} kg to Mallorca race weight`;
-      document.getElementById('rampBadge').textContent = `Ramp: ${d.ramp}`;
-      document.getElementById('compliancePct').textContent = d.compliancePct;
-      document.getElementById('complianceBar').style.width = `${d.complianceWidth}%`;
-      document.getElementById('coachDebriefText').textContent = d.debrief;
-
-      // Live simulated W/kg updates
       document.getElementById('sliderWeightVal').textContent = w.toFixed(1);
-      const ftpWkg = (d.ftp / w).toFixed(2);
-      const climbWkg = (d.climb4m / w).toFixed(2);
-      document.getElementById('kpiFtpWkg').textContent = `${ftpWkg} W/kg @ ${w.toFixed(1)} kg`;
-      document.getElementById('kpiClimbWkg').textContent = `${climbWkg} W/kg · Sa Calobra`;
+      document.getElementById('kpiFtpWkg').textContent = `${(DATA.ftp / w).toFixed(2)} W/kg`;
+      document.getElementById('kpiClimbWkg').textContent = `${(DATA.climb4m / w).toFixed(2)} W/kg`;
 
-      // Anchor effort breakdown
       const anchors = [
-        { label: '5s Sprint', watts: d.sprint5s, color: 'text-slate-200' },
-        { label: '4m Climb (7.4%)', watts: d.climb4m, color: 'text-emerald-300' },
-        { label: '20m / eFTP', watts: d.ftp, color: 'text-cyan-300' }
+        { label: '5s Sprint', watts: DATA.sprint5s, color: 'text-slate-200' },
+        { label: '4m Climb', watts: DATA.climb4m, color: 'text-emerald-300' },
+        { label: '20m / eFTP', watts: DATA.ftp, color: 'text-sky-300' }
       ];
-      const anchorContainer = document.getElementById('anchorEfforts');
-      anchorContainer.innerHTML = anchors
-        .map((a) => {
-          const wkg = (a.watts / w).toFixed(2);
-          return `
-            <div class="flex items-center justify-between rounded-xl bg-slate-900/75 border border-slate-800/80 px-3 py-2">
-              <span class="text-slate-300">${a.label}</span>
-              <span class="font-mono ${a.color}">${a.watts} W <span class="text-slate-400">(${wkg} W/kg)</span></span>
-            </div>
-          `;
-        })
-        .join('');
+      document.getElementById('anchorEfforts').innerHTML = anchors
+        .map((a) => `
+          <div class="flex items-center justify-between rounded-lg bg-[#0b1120] border border-slate-800 px-3 py-1.5">
+            <span class="text-slate-300">${a.label}</span>
+            <span class="font-mono ${a.color}">${a.watts} W <span class="text-slate-400">(${(a.watts / w).toFixed(2)})</span></span>
+          </div>
+        `).join('');
 
-      drawPowerCurveSvg(d);
+      drawPowerCurveSvg();
     }
 
-    function drawPowerCurveSvg(d) {
+    function drawPowerCurveSvg() {
       const svg = document.getElementById('powerCurveSvg');
       if (!svg) return;
       const labels = ['5s', '15s', '1m', '4m', '8m', '20m', '60m'];
-      const maxVal = Math.max(...d.curveSeason, ...d.curve42d) * 1.08;
-      const padL = 32;
-      const padR = 14;
-      const padT = 16;
-      const padB = 26;
+      const maxVal = Math.max(...DATA.curveSeason, ...DATA.curve42d) * 1.08;
+      const padL = 16, padR = 16, padT = 14, padB = 24;
       const width = 360 - padL - padR;
-      const height = 185 - padT - padB;
+      const height = 175 - padT - padB;
 
-      const toPoints = (arr) =>
-        arr
-          .map((val, idx) => {
-            const x = padL + (idx / (arr.length - 1)) * width;
-            const y = padT + height - (val / maxVal) * height;
-            return `${x.toFixed(1)},${y.toFixed(1)}`;
-          })
-          .join(' ');
+      const toPoints = (arr) => arr.map((val, idx) => {
+        const x = padL + (idx / (arr.length - 1)) * width;
+        const y = padT + height - (val / maxVal) * height;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
 
-      const gridLines = [0.25, 0.5, 0.75, 1]
-        .map((frac) => {
-          const y = padT + height - frac * height;
-          return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + width}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-dasharray="3 3" stroke-width="1" />`;
-        })
-        .join('');
+      const gridLines = [0.25, 0.5, 0.75, 1].map((f) => {
+        const y = padT + height - f * height;
+        return `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + width}" y2="${y.toFixed(1)}" stroke="#1e293b" stroke-dasharray="3 3" stroke-width="1" />`;
+      }).join('');
 
-      const xLabels = labels
-        .map((lbl, idx) => {
-          const x = padL + (idx / (labels.length - 1)) * width;
-          const highlight = lbl === '4m' ? 'fill="#34d399" font-weight="600"' : 'fill="#94a3b8"';
-          return `<text x="${x.toFixed(1)}" y="176" text-anchor="middle" font-size="10" font-family="monospace" ${highlight}>${lbl}</text>`;
-        })
-        .join('');
+      const xLabels = labels.map((lbl, idx) => {
+        const x = padL + (idx / (labels.length - 1)) * width;
+        const hl = lbl === '4m' ? 'fill="#34d399" font-weight="600"' : 'fill="#94a3b8"';
+        return `<text x="${x.toFixed(1)}" y="167" text-anchor="middle" font-size="10" font-family="monospace" ${hl}>${lbl}</text>`;
+      }).join('');
 
-      // Highlight 4m marker on 42-day curve
       const idx4m = 3;
       const x4m = padL + (idx4m / (labels.length - 1)) * width;
-      const y4m = padT + height - (d.curve42d[idx4m] / maxVal) * height;
+      const y4m = padT + height - (DATA.curve42d[idx4m] / maxVal) * height;
 
       svg.innerHTML = `
         ${gridLines}
-        <polyline fill="none" stroke="#22d3ee" stroke-width="1.8" stroke-dasharray="4 3" points="${toPoints(d.curveSeason)}" />
-        <polyline fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${toPoints(d.curve42d)}" />
+        <polyline fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" points="${toPoints(DATA.curveSeason)}" />
+        <polyline fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${toPoints(DATA.curve42d)}" />
         <circle cx="${x4m.toFixed(1)}" cy="${y4m.toFixed(1)}" r="4.5" fill="#10b981" stroke="#ecfdf5" stroke-width="1.5" />
         ${xLabels}
       `;
     }
 
     function drawClimbBars() {
-      const d = ATHLETE_DATA[STATE.athlete];
       const container = document.getElementById('climbBarsContainer');
-      const maxElev = Math.max(...d.weeks.map((w) => w.elev));
-
-      container.innerHTML = d.weeks
-        .map((w) => {
-          const pct = Math.max(14, Math.round((w.elev / maxElev) * 100));
-          const barColor = w.isTarget
-            ? 'from-cyan-400 to-emerald-400'
-            : 'from-emerald-500/80 to-emerald-400/50';
-          return `
-            <div class="flex flex-col items-center justify-end h-full gap-1.5">
-              <span class="text-[10px] font-mono text-slate-300">${(w.elev / 1000).toFixed(1)}k</span>
-              <div class="w-full max-w-[44px] rounded-t-lg bg-gradient-to-t ${barColor} transition-all duration-300" style="height: ${pct}%"></div>
-              <span class="text-[10px] font-mono ${w.isTarget ? 'text-cyan-300 font-semibold' : 'text-slate-400'}">${w.label}</span>
-            </div>
-          `;
-        })
-        .join('');
+      const maxElev = Math.max(...DATA.weeks.map((w) => w.elev));
+      container.innerHTML = DATA.weeks.map((w) => {
+        const pct = Math.max(16, Math.round((w.elev / maxElev) * 100));
+        const barColor = w.isTarget ? 'from-sky-400 to-emerald-400' : 'from-emerald-500/80 to-emerald-400/50';
+        return `
+          <div class="flex flex-col items-center justify-end h-full gap-1">
+            <span class="text-[9.5px] font-mono text-slate-300">${(w.elev / 1000).toFixed(1)}k</span>
+            <div class="w-full max-w-[38px] rounded-t-md bg-gradient-to-t ${barColor}" style="height: ${pct}%"></div>
+            <span class="text-[9.5px] font-mono ${w.isTarget ? 'text-sky-300 font-semibold' : 'text-slate-400'}">${w.label}</span>
+          </div>
+        `;
+      }).join('');
     }
 
     function drawFitnessChart() {
       const canvas = document.getElementById('fitnessCanvas');
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
+      if (!rect.width || !rect.height) return;
 
       const dpr = window.devicePixelRatio || 1;
       canvas.width = Math.round(rect.width * dpr);
@@ -545,59 +478,49 @@
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const w = rect.width;
-      const h = rect.height;
-      const pad = { top: 24, right: 20, bottom: 34, left: 42 };
+      const w = rect.width, h = rect.height;
+      const pad = { top: 22, right: 16, bottom: 28, left: 34 };
       const plotW = w - pad.left - pad.right;
       const plotH = h - pad.top - pad.bottom;
 
-      const weeks = ATHLETE_DATA[STATE.athlete].weeks;
-      const minVal = -30;
-      const maxVal = 120;
-
+      const weeks = DATA.weeks;
+      const minVal = -30, maxVal = 120;
       const toX = (i) => pad.left + (i / (weeks.length - 1)) * plotW;
       const toY = (val) => pad.top + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
 
       ctx.clearRect(0, 0, w, h);
 
-      // Horizontal grid lines
-      const ticks = [-20, 0, 40, 80, 110];
-      ctx.font = '11px ui-monospace, monospace';
+      ctx.font = '10px ui-monospace, monospace';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-
-      ticks.forEach((t) => {
+      [-20, 0, 40, 80, 110].forEach((t) => {
         const y = toY(t);
         ctx.strokeStyle = t === 0 ? '#334155' : '#162033';
-        ctx.lineWidth = t === 0 ? 1.5 : 1;
+        ctx.lineWidth = t === 0 ? 1.4 : 1;
         ctx.beginPath();
         ctx.moveTo(pad.left, y);
         ctx.lineTo(w - pad.right, y);
         ctx.stroke();
-
         ctx.fillStyle = '#64748b';
-        ctx.fillText(String(t), pad.left - 8, y);
+        ctx.fillText(String(t), pad.left - 6, y);
       });
 
-      // Target Apr 26 vertical dashed marker
-      const targetIdx = weeks.length - 1;
-      const targetX = toX(targetIdx);
+      const targetX = toX(weeks.length - 1);
       ctx.save();
-      ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
-      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(targetX, pad.top);
       ctx.lineTo(targetX, pad.top + plotH);
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = '#67e8f9';
-      ctx.font = '10px ui-monospace, monospace';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '9.5px ui-monospace, monospace';
       ctx.textAlign = 'right';
-      ctx.fillText('APR 26 PEAK', targetX - 6, pad.top + 8);
+      ctx.fillText('PEAK', targetX - 5, pad.top + 8);
 
-      // Helper to stroke a series
       const drawLine = (key, color, width) => {
         if (!STATE.visibleSeries[key]) return;
         ctx.strokeStyle = color;
@@ -606,35 +529,29 @@
         ctx.lineCap = 'round';
         ctx.beginPath();
         weeks.forEach((pt, idx) => {
-          const x = toX(idx);
-          const y = toY(pt[key]);
+          const x = toX(idx), y = toY(pt[key]);
           if (idx === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         });
         ctx.stroke();
-
         weeks.forEach((pt, idx) => {
-          const x = toX(idx);
-          const y = toY(pt[key]);
-          const isHover = STATE.hoverIndex === idx;
           ctx.fillStyle = color;
           ctx.beginPath();
-          ctx.arc(x, y, isHover ? 5.5 : 3.2, 0, Math.PI * 2);
+          ctx.arc(toX(idx), toY(pt[key]), STATE.hoverIndex === idx ? 5 : 3, 0, Math.PI * 2);
           ctx.fill();
         });
       };
 
       drawLine('atl', '#fbbf24', 2);
-      drawLine('ctl', '#34d399', 2.8);
-      drawLine('tsb', '#22d3ee', 2);
+      drawLine('ctl', '#34d399', 2.6);
+      drawLine('tsb', '#38bdf8', 2);
 
-      // X-axis labels
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       weeks.forEach((pt, idx) => {
-        ctx.fillStyle = pt.isTarget ? '#67e8f9' : '#94a3b8';
-        ctx.font = pt.isTarget ? '600 11px ui-monospace, monospace' : '11px ui-monospace, monospace';
-        ctx.fillText(pt.label, toX(idx), pad.top + plotH + 10);
+        ctx.fillStyle = pt.isTarget ? '#7dd3fc' : '#94a3b8';
+        ctx.font = pt.isTarget ? '600 10px ui-monospace, monospace' : '10px ui-monospace, monospace';
+        ctx.fillText(pt.label, toX(idx), pad.top + plotH + 8);
       });
     }
 
@@ -645,24 +562,14 @@
 
       const handleMove = (clientX) => {
         const rect = canvas.getBoundingClientRect();
-        const padLeft = 42;
-        const padRight = 20;
-        const plotW = rect.width - padLeft - padRight;
-        const weeks = ATHLETE_DATA[STATE.athlete].weeks;
-        const relX = Math.max(0, Math.min(plotW, clientX - rect.left - padLeft));
-        const idx = Math.round((relX / plotW) * (weeks.length - 1));
-
+        const plotW = rect.width - 34 - 16;
+        const relX = Math.max(0, Math.min(plotW, clientX - rect.left - 34));
+        const idx = Math.round((relX / plotW) * (DATA.weeks.length - 1));
         STATE.hoverIndex = idx;
         drawFitnessChart();
-
-        const pt = weeks[idx];
+        const pt = DATA.weeks[idx];
         tooltip.classList.remove('hidden');
-        tooltip.innerHTML = `
-          <div class="text-white font-semibold mb-1">${pt.label} ${pt.isTarget ? '· Mallorca Peak' : ''}</div>
-          <div class="text-emerald-300">CTL: ${pt.ctl}</div>
-          <div class="text-amber-300">ATL: ${pt.atl}</div>
-          <div class="text-cyan-300">TSB: ${pt.tsb > 0 ? `+${pt.tsb}` : pt.tsb}</div>
-        `;
+        tooltip.innerHTML = `<div class="text-white font-semibold">${pt.label}</div><div class="text-emerald-300">CTL ${pt.ctl}</div><div class="text-amber-300">ATL ${pt.atl}</div><div class="text-sky-300">TSB ${pt.tsb > 0 ? '+' + pt.tsb : pt.tsb}</div>`;
       };
 
       canvas.addEventListener('mousemove', (e) => handleMove(e.clientX));
@@ -671,30 +578,19 @@
         tooltip.classList.add('hidden');
         drawFitnessChart();
       });
-      canvas.addEventListener(
-        'touchmove',
-        (e) => {
-          if (e.touches && e.touches[0]) handleMove(e.touches[0].clientX);
-        },
-        { passive: true }
-      );
-    }
-
-    function renderAll() {
-      renderKpisAndPower();
-      drawClimbBars();
-      drawFitnessChart();
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) handleMove(e.touches[0].clientX);
+      }, { passive: true });
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       updateCountdown();
       bindCanvasHover();
-      renderAll();
-    });
-
-    window.addEventListener('resize', () => {
+      renderKpisAndPower();
+      drawClimbBars();
       drawFitnessChart();
     });
+    window.addEventListener('resize', drawFitnessChart);
   </script>
 </body>
 </html>
