@@ -58,68 +58,19 @@
 <body class="bg-[#070b12] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200 min-h-screen">
   <!-- Main PWA Shell -->
   <div class="min-h-screen flex flex-col">
-    <!-- Sticky Top Bar -->
-    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0b101b]/90 backdrop-blur-md">
-      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <!-- Brand + Countdown -->
-        <div class="flex flex-wrap items-center justify-between sm:justify-start gap-3">
-          <div class="flex items-center gap-3">
-            <!-- Inline SVG Coach Ana Emblem -->
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 via-cyan-500/15 to-slate-900 border border-emerald-400/30 flex items-center justify-center shrink-0">
-              <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="5.5" cy="17.5" r="3.5" />
-                <circle cx="18.5" cy="17.5" r="3.5" />
-                <path d="M15 6h-5l-3 5.5h5.5L15 17.5" stroke-linecap="round" stroke-linejoin="round" />
-                <path d="M12 6l3 11.5" stroke-linecap="round" />
-              </svg>
-            </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-semibold tracking-tight text-white text-sm sm:text-base">Coach Ana</span>
-                <span class="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  Mallorca Prep
-                </span>
-              </div>
-              <p class="text-xs text-slate-400">Port d'Alcúdia, Mallorca · Target Apr 26, 2027</p>
-            </div>
-          </div>
 
-          <!-- Countdown Pill -->
-          <div id="countdownBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-xs font-mono text-cyan-300">
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-5 py-4 space-y-4">
+      <!-- ==================== PROGRESSION VIEW ==================== -->
+      <section id="viewProgression" class="space-y-4">
+        <!-- Compact Countdown Strip -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-cyan-500/30 text-xs font-mono text-cyan-300">
             <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
             <span id="countdownDays">--d to Apr 26</span>
           </div>
+          <span class="text-[11px] font-mono text-slate-400">Sa Calobra · 7.4% Climb Prep</span>
         </div>
-
-        <!-- Athlete Switcher + Navigation Tabs -->
-        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3">
-          <!-- Athlete Switcher -->
-          <div class="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800" role="group" aria-label="Athlete Switcher">
-            <button
-              id="btnAthleteRider"
-              type="button"
-              onclick="setAthlete('rider')"
-              class="px-3 py-1.5 rounded-lg text-xs font-medium transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-            >
-              Rider
-            </button>
-            <button
-              id="btnAthleteNikki"
-              type="button"
-              onclick="setAthlete('nikki')"
-              class="px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 border border-transparent"
-            >
-              Nikki
-            </button>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- Main Content Container -->
-    <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-      <!-- ==================== PROGRESSION VIEW ==================== -->
-      <section id="viewProgression" class="space-y-6">
         <!-- 6-Card KPI Strip -->
         <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
           <!-- CTL -->
@@ -417,32 +368,6 @@
         ],
         curve42d: [1080, 790, 520, 378, 336, 305, 282],
         curveSeason: [1120, 810, 505, 362, 325, 298, 276]
-      },
-      nikki: {
-        ctl: 66,
-        atl: 71,
-        tsb: -5,
-        ftp: 242,
-        climb4m: 304,
-        sprint5s: 845,
-        weight: 64.5,
-        targetWeight: 61.5,
-        ramp: '+3.9 CTL/wk',
-        compliancePct: '94% (16/17)',
-        complianceWidth: 94,
-        debrief:
-          'Consistency is your biggest edge right now—16 of 17 key sessions nailed. Keep threshold intervals crisp and protect recovery before the mid-March Mallorca elevation block.',
-        weeks: [
-          { label: 'W-6', ctl: 54, atl: 57, tsb: -3, elev: 2400, kj: 1620 },
-          { label: 'W-4', ctl: 59, atl: 64, tsb: -5, elev: 2850, kj: 1840 },
-          { label: 'W-2', ctl: 63, atl: 70, tsb: -7, elev: 3180, kj: 2010 },
-          { label: 'Now', ctl: 66, atl: 71, tsb: -5, elev: 3420, kj: 2150 },
-          { label: 'Mar', ctl: 75, atl: 79, tsb: -4, elev: 3890, kj: 2390 },
-          { label: 'Apr 12', ctl: 82, atl: 83, tsb: -1, elev: 4100, kj: 2510 },
-          { label: 'Apr 26', ctl: 79, atl: 66, tsb: 13, elev: 1950, kj: 1350, isTarget: true }
-        ],
-        curve42d: [845, 620, 412, 304, 268, 242, 224],
-        curveSeason: [870, 635, 398, 291, 259, 236, 218]
       }
     };
 
@@ -461,36 +386,6 @@
       const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
       const el = document.getElementById('countdownDays');
       if (el) el.textContent = `${days}d to Apr 26`;
-    }
-
-    // ==================== ATHLETE SWITCHING ====================
-    function setAthlete(athleteKey) {
-      if (!ATHLETE_DATA[athleteKey]) return;
-      STATE.athlete = athleteKey;
-      const data = ATHLETE_DATA[athleteKey];
-
-      // Update slider bounds & value smoothly for the selected athlete
-      const slider = document.getElementById('weightSlider');
-      const minW = athleteKey === 'rider' ? 78 : 58;
-      const maxW = athleteKey === 'rider' ? 86 : 72;
-      slider.min = String(minW);
-      slider.max = String(maxW);
-      slider.value = String(data.weight);
-      STATE.simWeight = data.weight;
-
-      // Toggle buttons
-      const btnRider = document.getElementById('btnAthleteRider');
-      const btnNikki = document.getElementById('btnAthleteNikki');
-      btnRider.className =
-        athleteKey === 'rider'
-          ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-          : 'px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 border border-transparent';
-      btnNikki.className =
-        athleteKey === 'nikki'
-          ? 'px-3 py-1.5 rounded-lg text-xs font-medium transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-          : 'px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 border border-transparent';
-
-      renderAll();
     }
 
     function toggleSeries(key) {
