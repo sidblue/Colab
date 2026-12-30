@@ -20,6 +20,8 @@ if ("serviceWorker" in navigator) {
     let recommended7DayPlan = {};
     const PLAN_STORE_KEY = "icu_rec_7day_plan_v1";
 
+    let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
+
     const PlanStore = {
       getOverrides() {
         const raw = safeJsonParse(localStorage.getItem(PLAN_STORE_KEY), {});
@@ -79,7 +81,6 @@ if ("serviceWorker" in navigator) {
       }
     }
 
-    let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
     let powerCurve = null;
     let chartMode = "load";
     let activeCoachTab = "brief";
@@ -6125,7 +6126,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=460", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=461", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
