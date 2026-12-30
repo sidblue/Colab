@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=461").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=462").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -19,8 +19,6 @@ if ("serviceWorker" in navigator) {
     let cachedWorkoutLibrary = [];
     let recommended7DayPlan = {};
     const PLAN_STORE_KEY = "icu_rec_7day_plan_v1";
-
-    let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
 
     const PlanStore = {
       getOverrides() {
@@ -81,6 +79,7 @@ if ("serviceWorker" in navigator) {
       }
     }
 
+    let skippedPlanDates = safeJsonParse(localStorage.getItem("icu_skipped_plan_dates_v1"), {});
     let powerCurve = null;
     let chartMode = "load";
     let activeCoachTab = "brief";
@@ -2162,7 +2161,7 @@ Write a crisp daily brief (120–160 words) as Ana for Mallorca climbing prep (5
           ? "\nCOACHING FOCUS: Break down my 42-day Power-Duration Curve (5s, 15s, 1m, 4m, 8m, 20m, 60m in W and W/kg), pinpoint my top physiological strength vs. biggest limiter relative to my Mallorca 4-min 5.0 W/kg goal, and give 2 concrete session prescriptions to close the gap."
           : "\nCOACHING RULE: Use my 42-day Power-Duration Curve (PDC) strengths/limiters and readiness metrics when giving pacing, interval, or training advice. Be specific with watts and W/kg.";
 
-        const wantsScheduleUpdate = /7[-\s]?day|week\s*plan|plan\s*(my|the)\s*week|update\s*(my|the)?\s*(calendar|plan|schedule)|move\s*(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|swap\s*(days|workouts)|reschedule|adjust\s*(my|the)?\s*(week|plan|calendar)|recommend\s*a\s*7/i.test(q);
+        const wantsScheduleUpdate = /7[-\s]?day|week\s*plan|plan\s*(my|the)\s*week|replan|build\s*(my|a)?\s*(week|7[-\s]?day)|update\s*(my|the)?\s*(7[-\s]?day|calendar|plan|schedule)|move\s*(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|swap\s*(days|workouts|mon|tue|wed|thu|fri|sat|sun)|reschedule|adjust\s*(my|the)?\s*(week|plan|calendar)|recommend\s*a\s*7|(make|set|change|switch|turn)\s+(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\s+(to|into|a|an)|take\s+(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+off/i.test(q);
         const scheduleJsonInstruction = wantsScheduleUpdate
           ? `\nCALENDAR SYNC RULE: Because the athlete is asking about their 7-day plan or schedule changes, AFTER your concise coaching response, append a valid JSON array wrapped in <PLAN_JSON>...</PLAN_JSON> tags containing all 7 days starting ${isoDate(0)}. Each object must have: {"date":"YYYY-MM-DD","title":"Session Name","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"Short reason","description":"- 15m 60% ${getEffectiveFtp()}w\n- 3x4m 112% ${getEffectiveFtp()}w\n- 10m 55% ${getEffectiveFtp()}w"}. For rest days set "isRest":true, "durationMins":0, "targetTSS":0, "description":"".`
           : "";
@@ -2201,6 +2200,7 @@ Respond directly as Ana, a sharp road cycling coach. Keep it concise, specific w
       if (Array.isArray(parsed) && parsed.length) {
         const checked = validateAndSanitizePlanDays(parsed);
  PlanStore.saveDays(checked.validDays);
+ if (typeof render7DayCalendar === "function") render7DayCalendar();
  if (checked.warnings.length && typeof setStatus === "function") setStatus(checked.warnings[0]);
         return {
           cleanText: `${cleanText}\n\n✓ 7-Day Calendar updated (${parsed.length} days synced).`,
@@ -2229,10 +2229,10 @@ Rules:
 2. Winter Commute Baseline (Mon–Fri): 30m AM + 30m PM easy commute (Z1–Z2, ~35–50 TSS/day, ~175–250 TSS/week already spoken for). Do NOT add junk miles.
 3. Quality Extension Pattern: Keep Mon, Wed, Fri strictly easy Z1–Z2 commutes. Use a 15–20m extension on the PM commute (45–50m total evening leg) for Tue (Key Session #1: 4×4m VO2max/climbing @ ${ftp}W eFTP) and Thu (Key Session #2: 2×12m or 3×8m Sweet Spot/Threshold). Auto-downgrade Thursday to 30m easy if TSB < -12.
 4. Weekend Structure: Saturday is Rest (or optional 30m easy) to protect freshness; Sunday is the locked Hard Group Ride anchor with mates (~160–185 TSS, Tempo/Sweet Spot/VO2 spikes). Treat Monday's commute strictly as a Z1–Z2 recovery flush to absorb Sunday's load before Tuesday's VO2max session.
-5. Citations & honesty: Include "protocolRef" (e.g. "DIST-01", "REC-01") on every day object, and note any missing telemetry in "rationale" instead of guessing.
+5. Honesty: Note any missing telemetry in "rationale" instead of guessing. Do NOT mention protocolRef, rule IDs, or reference rules.
 6. Output: First 3–4 concise bullets on the block's TSB forecast and climbing focus, then <PLAN_JSON>[ ... ]</PLAN_JSON> with all 7 days.
 Schema per day:
-{"date":"YYYY-MM-DD","title":"Workout Title","protocolRef":"DIST-01","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"...","description":"Warmup\n- 15m 60% ${Math.round(ftp * 0.60)}w\n\nMain Set 4x\n- 4m 110% ${Math.round(ftp * 1.10)}w\n- 3m 50% ${Math.round(ftp * 0.50)}w\n\nCooldown\n- 10m 55% ${Math.round(ftp * 0.55)}w"}
+{"date":"YYYY-MM-DD","title":"Workout Title","isRest":false,"durationMins":60,"targetTSS":55,"rationale":"...","description":"Warmup\n- 15m 60% ${Math.round(ftp * 0.60)}w\n\nMain Set 4x\n- 4m 110% ${Math.round(ftp * 1.10)}w\n- 3m 50% ${Math.round(ftp * 0.50)}w\n\nCooldown\n- 10m 55% ${Math.round(ftp * 0.55)}w"}
 7. KAROO RULE: Never use inline repeats like "2x20m ... (5m ...)" or parenthesized watts. Put "Main Set Nx" on its own line, keep step durations summing to durationMins, and use isRest:true / durationMins:0 / targetTSS:0 / description:"" for rest days.`;
 
         const rawReply = await callGemini(prompt);
@@ -6126,7 +6126,7 @@ var coachProtocolsCache = window.coachProtocolsCache || null;
 async function loadCoachProtocols() {
   if (coachProtocolsCache) return coachProtocolsCache;
   try {
-    const res = await fetch("./protocols.json?v=461", { cache: "no-store" });
+    const res = await fetch("./protocols.json?v=460", { cache: "no-store" });
     if (res.ok) {
       coachProtocolsCache = await res.json();
       if (typeof renderScienceAiBar === "function") renderScienceAiBar();
@@ -6270,9 +6270,6 @@ function buildScienceTelemetrySnapshot() {
     lines.push(`- Durability (${dur.sampleCount} rides >=40m): avg ${dur.avgKjPerHour ?? "N/A"} kJ/h, EF ${dur.avgEfficiencyFactor ?? "N/A"}, ${dur.highWorkRides} rides >=1500 kJ.`);
   }
   lines.push(`- 7-Day Load Forecast: CTL ${forecast.projectedCtl}, ATL ${forecast.projectedAtl}, TSB ${forecast.projectedTsb >= 0 ? "+" : ""}${forecast.projectedTsb}.`);
-  if (coachProtocolsCache?.guardrails?.citationRule) {
-    lines.push(`- Protocol Rule: ${coachProtocolsCache.guardrails.citationRule}`);
-  }
   return lines.join("\n");
 }
 
@@ -6403,6 +6400,7 @@ function formatCoachMarkdown(text) {
   const cleaned = String(text || "")
     .replace(/\s*\(\s*protocolRef\s*:[^)]*\)/gi, "")
     .replace(/\s*protocolRef\s*:\s*[^.\n;)]+/gi, "")
+    .replace(/^\s*-?\s*Protocol Rule\s*:.*$/gim, "")
     .replace(/\s{2,}/g, " ");
   const safe = cleaned
     .replace(/&/g, "&amp;")
