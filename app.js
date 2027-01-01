@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=477").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=478").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7208,9 +7208,9 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
-// --- Integrated Intervals.icu Activity Streams Module (v477) ---
+// --- Integrated Intervals.icu Activity Streams Module (v478) ---
 (function () {
-  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v1_";
+  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v2_";
   const STREAM_MEMORY_CACHE = new Map();
   const STREAM_INFLIGHT = new Map();
 
@@ -7312,12 +7312,32 @@ document.addEventListener("DOMContentLoaded", function () {
     if (STREAM_INFLIGHT.has(id)) return STREAM_INFLIGHT.get(id);
 
     const promise = (async () => {
-      if (typeof icuFetch !== "function") {
-        throw new Error("icuFetch is not available yet.");
-      }
+      const { icuKey } = typeof getCreds === "function" ? getCreds() : {};
+      if (!icuKey) throw new Error("Missing Intervals.icu API key.");
+
       const types = "time,distance,watts,heartrate,cadence,altitude";
-      const path = `/api/v1/activity/${encodeURIComponent(id)}/streams?types=${encodeURIComponent(types)}`;
-      const raw = await icuFetch(path);
+      const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(id)}/streams?types=${encodeURIComponent(types)}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      let res;
+      try {
+        res = await fetch(url, {
+          signal: controller.signal,
+          headers: {
+            "Authorization": "Basic " + btoa("API_KEY:" + icuKey),
+            "Accept": "application/json"
+          }
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120) || res.statusText}`);
+      }
+
+      const raw = await res.json();
       const normalized = normalizeStreamsPayload(raw);
       writeCachedStreams(id, normalized);
       return normalized;
@@ -7513,7 +7533,7 @@ document.addEventListener("DOMContentLoaded", function () {
     } catch (err) {
       if (ui && ui.summary) ui.summary.textContent = "Stream unavailable";
       if (ui && ui.notice) {
-        ui.notice.textContent = "No power stream available (stream fetch failed).";
+        ui.notice.textContent = "Stream fetch failed: " + (err && err.message ? err.message : String(err));
         ui.notice.style.display = "block";
       }
     }
