@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=476").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=477").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7208,10 +7208,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
-// --- Integrated Intervals.icu Activity Streams Module (v476) ---
-// Coach Ana · Intervals.icu Activity Streams Fetcher & Debrief Chart Drop-In
-// Compatible with index_8.html (v471) and existing app.js globals (icuFetch, cachedRides, selectedDebriefRideId, getEffectiveFtp, escHtml).
-
+// --- Integrated Intervals.icu Activity Streams Module (v477) ---
 (function () {
   const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v1_";
   const STREAM_MEMORY_CACHE = new Map();
@@ -7242,7 +7239,6 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!id) return;
     STREAM_MEMORY_CACHE.set(id, data);
     try {
-      // Prune oldest stream cache entries if localStorage gets tight
       const keys = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -7293,7 +7289,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     if (typeof payload === "object") {
-      // Some ICU responses wrap streams under { streams: [...] } or { data: {...} }
       if (Array.isArray(payload.streams)) return normalizeStreamsPayload(payload.streams);
       for (const [k, v] of Object.entries(payload)) {
         if (Array.isArray(v)) {
@@ -7317,12 +7312,12 @@ document.addEventListener("DOMContentLoaded", function () {
     if (STREAM_INFLIGHT.has(id)) return STREAM_INFLIGHT.get(id);
 
     const promise = (async () => {
-      if (typeof window.icuFetch !== "function") {
+      if (typeof icuFetch !== "function") {
         throw new Error("icuFetch is not available yet.");
       }
       const types = "time,distance,watts,heartrate,cadence,altitude";
       const path = `/api/v1/activity/${encodeURIComponent(id)}/streams?types=${encodeURIComponent(types)}`;
-      const raw = await window.icuFetch(path);
+      const raw = await icuFetch(path);
       const normalized = normalizeStreamsPayload(raw);
       writeCachedStreams(id, normalized);
       return normalized;
@@ -7461,7 +7456,6 @@ document.addEventListener("DOMContentLoaded", function () {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    // Subtle horizontal grid
     const pad = { l: 8, r: 8, t: 10, b: 14 };
     ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
     ctx.lineWidth = 1;
@@ -7525,30 +7519,31 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // Wrap existing renderRideDebrief once app.js loads
-  function installDebriefHook() {
-    const orig = window.renderRideDebrief;
-    if (typeof orig !== "function" || orig.__streamsHooked) return;
-    const wrapped = function (...args) {
+  function installRidesTabHook() {
+    if (typeof renderRidesTab !== "function" || renderRidesTab.__streamsHooked) return;
+    const orig = renderRidesTab;
+    renderRidesTab = function (...args) {
       const res = orig.apply(this, args);
-      const rides = Array.isArray(window.cachedRides) ? window.cachedRides : [];
-      const selectedId = window.selectedDebriefRideId;
-      const ride = rides.find((r) => String(r.id) === String(selectedId)) || rides[0] || null;
+      const rides = Array.isArray(cachedRides) ? cachedRides : [];
+      const ride = rides.find((r) => String(r.id) === String(selectedDebriefRideId)) || rides[0] || null;
       loadDebriefStreamsForRide(ride);
       return res;
     };
-    wrapped.__streamsHooked = true;
-    window.renderRideDebrief = wrapped;
+    renderRidesTab.__streamsHooked = true;
+    window.renderRidesTab = renderRidesTab;
   }
 
   window.fetchActivityStreams = fetchActivityStreams;
   window.renderRideStreamChart = renderRideStreamChart;
   window.loadDebriefStreamsForRide = loadDebriefStreamsForRide;
 
+  installRidesTabHook();
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", installDebriefHook);
+    document.addEventListener("DOMContentLoaded", () => {
+      installRidesTabHook();
+      ensureStreamUiElements();
+    });
   } else {
-    installDebriefHook();
+    ensureStreamUiElements();
   }
-  setTimeout(installDebriefHook, 0);
 })();
