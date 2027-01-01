@@ -1053,6 +1053,205 @@
       border-color: #10b981;
     }
   </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style id="debrief-power-map-styles">
+    .dpm-card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(9, 14, 28, 0.98));
+      border: 1px solid rgba(51, 65, 85, 0.85);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .dpm-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .dpm-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .dpm-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 999px;
+      padding: 3px 6px;
+    }
+    .dpm-pills-label {
+      font-size: 10px;
+      color: #94a3b8;
+      margin-right: 3px;
+      font-weight: 600;
+    }
+    .dpm-pill {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .dpm-pill[data-dur="5s"].active { background: rgba(244, 63, 94, 0.22); color: #fda4af; border-color: #f43f5e; }
+    .dpm-pill[data-dur="1m"].active { background: rgba(249, 115, 22, 0.22); color: #fdba74; border-color: #f97316; }
+    .dpm-pill[data-dur="5m"].active { background: rgba(234, 179, 8, 0.22); color: #fde047; border-color: #eab308; }
+    .dpm-pill[data-dur="20m"].active { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border-color: #38bdf8; }
+    .dpm-pill[data-dur="all"].active { background: rgba(148, 163, 184, 0.2); color: #f8fafc; border-color: #64748b; }
+
+    #debriefPowerMapWrap {
+      position: relative;
+      width: 100%;
+      height: 280px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      background: #0b1120;
+      margin-bottom: 10px;
+    }
+    #debriefPowerMap {
+      width: 100%;
+      height: 100%;
+      background: #0b1120;
+    }
+    .dpm-map-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      color: #94a3b8;
+      font-size: 12px;
+      background: rgba(11, 17, 32, 0.88);
+      z-index: 450;
+    }
+    .dpm-pin {
+      display: inline-flex;
+      flex-direction: column;
+      white-space: nowrap;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+      border: 1.5px solid rgba(255,255,255,0.65);
+      transform: translate(-50%, -115%);
+      line-height: 1.2;
+      pointer-events: auto;
+    }
+    .dpm-pin span.sub {
+      font-size: 9px;
+      font-weight: 600;
+      opacity: 0.92;
+    }
+    .dpm-pin-5s { background: rgba(225, 29, 72, 0.92); border-color: #fda4af; }
+    .dpm-pin-1m { background: rgba(234, 88, 12, 0.92); border-color: #fdba74; }
+    .dpm-pin-5m { background: rgba(202, 138, 4, 0.94); border-color: #fde047; color: #0f172a; }
+    .dpm-pin-20m { background: rgba(2, 132, 199, 0.92); border-color: #7dd3fc; }
+
+    #debriefPowerProfileWrap {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 8px 10px 6px;
+      margin-bottom: 10px;
+    }
+    #debriefPowerProfileCanvas {
+      width: 100%;
+      height: 120px;
+      display: block;
+    }
+
+    .dpm-grid-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #e2e8f0;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dpm-efforts-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 520px) {
+      .dpm-efforts-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .dpm-effort-card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 8px 9px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .dpm-effort-card:hover { transform: translateY(-1px); }
+    .dpm-effort-card.active { border-width: 1.5px; }
+    .dpm-effort-label { font-size: 10px; font-weight: 700; color: #94a3b8; margin-bottom: 2px; }
+    .dpm-effort-watts { font-size: 17px; font-weight: 900; line-height: 1.1; }
+    .dpm-effort-wkg { font-size: 11px; color: #cbd5e1; margin-top: 2px; font-weight: 600; }
+    .dpm-effort-km { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+    .dpm-effort-badge {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .dpm-ana-card {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: linear-gradient(135deg, rgba(88, 28, 135, 0.25), rgba(15, 23, 42, 0.92));
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .dpm-ana-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid rgba(192, 132, 252, 0.7);
+      flex-shrink: 0;
+    }
+    .dpm-ana-name {
+      font-size: 11px;
+      font-weight: 800;
+      color: #d8b4fe;
+      margin-bottom: 2px;
+    }
+    .dpm-ana-text {
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+  </style>
 </head>
 <body>
   <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
@@ -1671,7 +1870,52 @@
 
             <div id="workoutEffectivenessCard" style="display:none;"></div>
 
-            <div id="postRideZoneWrap" style="display:none; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px; margin-bottom:10px;">
+                        <!-- RIDE DEBRIEF: BEST POWER ON MAP -->
+            <div id="debriefPowerMapCard" class="dpm-card">
+              <div class="dpm-header">
+                <div class="dpm-title">Ride Debrief: Best Power on Map</div>
+                <div class="dpm-pills" id="dpmFilterPills">
+                  <span class="dpm-pills-label">Show on Map:</span>
+                  <button type="button" class="dpm-pill active" data-dur="all" onclick="setDebriefPowerFilter('all')">All</button>
+                  <button type="button" class="dpm-pill" data-dur="5s" onclick="setDebriefPowerFilter('5s')">5s</button>
+                  <button type="button" class="dpm-pill" data-dur="1m" onclick="setDebriefPowerFilter('1m')">1m</button>
+                  <button type="button" class="dpm-pill" data-dur="5m" onclick="setDebriefPowerFilter('5m')">5m</button>
+                  <button type="button" class="dpm-pill" data-dur="20m" onclick="setDebriefPowerFilter('20m')">20m</button>
+                </div>
+              </div>
+
+              <div id="debriefPowerMapWrap">
+                <div id="debriefPowerMap"></div>
+                <div id="debriefPowerMapStatus" class="dpm-map-empty" style="display:flex;">
+                  <div style="font-weight:700; color:#e2e8f0; margin-bottom:4px;">Waiting for ride streams</div>
+                  <div>Sync Intervals.icu and select a ride to plot GPS &amp; peak power pins.</div>
+                </div>
+              </div>
+
+              <div id="debriefPowerProfileWrap">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <span style="font-size:10px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.06em;">Elevation &amp; Power Profile (Synced)</span>
+                  <span id="dpmProfileLegend" style="font-size:10px; color:#94a3b8;">5s · 1m · 5m · 20m pins</span>
+                </div>
+                <canvas id="debriefPowerProfileCanvas"></canvas>
+              </div>
+
+              <div class="dpm-grid-title">
+                <span>Best Power Efforts <span style="font-weight:600; color:#94a3b8; font-size:11px;">(Intervals.icu Streams)</span></span>
+                <span id="dpmWeightTag" style="font-size:10px; color:#94a3b8; font-weight:600;"></span>
+              </div>
+              <div id="debriefBestEffortsGrid" class="dpm-efforts-grid"></div>
+
+              <div class="dpm-ana-card" id="dpmAnaCard">
+                <img src="./ana-avatar.gif" alt="Coach Ana" class="dpm-ana-avatar" onerror="this.style.display='none'" />
+                <div>
+                  <div class="dpm-ana-name">Coach Ana:</div>
+                  <div class="dpm-ana-text" id="dpmAnaText">Select a ride with power &amp; GPS streams to see where your biggest efforts landed.</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="postRideZoneWrap"  style="display:none; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:10px; margin-bottom:10px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
                 <div class="kpi-label">Power Zone Distribution</div>
                 <div id="postRideZoneSummary" class="sub" style="color:var(--text); font-weight:600;"></div>
