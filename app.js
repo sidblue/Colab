@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=480").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=481").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7208,9 +7208,9 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
-// --- Integrated Intervals.icu Activity Streams Module (v480 · Best Power on Map + Route/Profile Polish) ---
+// --- Integrated Intervals.icu Activity Streams Module (v481 · Outdoor GPS Fix) ---
 (function () {
-  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v4_";
+  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v5_";
   const STREAM_MEMORY_CACHE = new Map();
   const STREAM_INFLIGHT = new Map();
 
@@ -7278,10 +7278,11 @@ document.addEventListener("DOMContentLoaded", function () {
     };
     if (!payload) return out;
 
-    const assignChannel = (type, arr) => {
+    const assignChannel = (type, arr, itemObj) => {
       if (!Array.isArray(arr) || !arr.length) return;
       const key = String(type || "").toLowerCase();
-      out.rawTypes.push(key);
+      if (!out.rawTypes.includes(key)) out.rawTypes.push(key);
+
       if (key === "time" || key === "seconds") out.time = arr;
       else if (key === "distance") out.distance = arr;
       else if (key === "watts" || key === "power" || key === "watts_calc") {
@@ -7289,8 +7290,14 @@ document.addEventListener("DOMContentLoaded", function () {
       } else if (key === "heartrate" || key === "hr") out.heartrate = arr;
       else if (key === "cadence") out.cadence = arr;
       else if (key === "altitude" || key === "elevation" || key === "fixed_altitude") out.altitude = arr;
-      else if (key === "latlng") out.latlng = arr;
-      else if (key === "lat" || key === "latitude") out.lat = arr;
+      else if (key === "latlng") {
+        // Intervals.icu returns latlng as either [[lat,lng], ...] OR { data: [lats], data2: [lngs] }
+        if (itemObj && Array.isArray(itemObj.data2) && itemObj.data2.length === arr.length && typeof arr[0] === "number") {
+          out.latlng = arr.map((la, i) => [la, itemObj.data2[i]]);
+        } else {
+          out.latlng = arr;
+        }
+      } else if (key === "lat" || key === "latitude") out.lat = arr;
       else if (key === "lng" || key === "lon" || key === "longitude") out.lng = arr;
     };
 
@@ -7299,13 +7306,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!item || typeof item !== "object") continue;
         const type = item.type || item.name || item.stream;
         const data = item.data || item.values;
-        if (type && Array.isArray(data)) assignChannel(type, data);
+        if (type && Array.isArray(data)) assignChannel(type, data, item);
       }
     } else if (typeof payload === "object") {
       if (Array.isArray(payload.streams)) return normalizeStreamsPayload(payload.streams);
       for (const [k, v] of Object.entries(payload)) {
-        if (Array.isArray(v)) assignChannel(k, v);
-        else if (v && typeof v === "object" && Array.isArray(v.data)) assignChannel(v.type || k, v.data);
+        if (Array.isArray(v)) assignChannel(k, v, null);
+        else if (v && typeof v === "object" && Array.isArray(v.data)) assignChannel(v.type || k, v.data, v);
       }
     }
 
@@ -7445,8 +7452,8 @@ document.addEventListener("DOMContentLoaded", function () {
         card.appendChild(wrap);
       }
     }
-    if (!wrap.dataset.v480) {
-      wrap.dataset.v480 = "1";
+    if (!wrap.dataset.v481) {
+      wrap.dataset.v481 = "1";
       wrap.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
           <div>
@@ -7524,7 +7531,6 @@ document.addEventListener("DOMContentLoaded", function () {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    // Terrain contour lines
     ctx.strokeStyle = "rgba(56,189,248,0.08)";
     ctx.lineWidth = 1;
     for (let x = 20; x < cssW; x += 34) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cssH); ctx.stroke(); }
@@ -7600,7 +7606,6 @@ document.addEventListener("DOMContentLoaded", function () {
       labels.push({ cfg, eff, mx, my });
     }
 
-    // Draw non-overlapping callout pills
     const placed = [];
     ctx.font = "700 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
     for (const item of labels) {
@@ -7704,7 +7709,6 @@ document.addEventListener("DOMContentLoaded", function () {
     if (hasAlt) drawLine(alt, "rgba(148,163,184,0.7)", "rgba(148,163,184,0.16)", 1.35);
     if (hasWatts) drawLine(watts, "rgba(56,189,248,0.88)", "rgba(56,189,248,0.10)", 1.15);
 
-    // Non-overlapping bottom effort labels
     activeMarkers.sort((a, b) => a.xm - b.xm);
     let lastRight = -Infinity;
     ctx.font = "700 9.5px -apple-system, BlinkMacSystemFont, sans-serif";
@@ -7773,7 +7777,8 @@ document.addEventListener("DOMContentLoaded", function () {
       const pts = (streams?.watts || streams?.altitude || []).length || 0;
       const distKm = ride?.distance ? `${(ride.distance / 1000).toFixed(1)} km` : "";
       const hasGps = extractValidLatLng(streams).length >= 5;
-      ui.summary.textContent = [distKm, pts ? `${pts.toLocaleString()} pts` : "", hasGps ? "GPS" : "Indoor"].filter(Boolean).join(" • ") || "Loaded";
+      const tag = hasGps ? "GPS" : "Indoor";
+      ui.summary.textContent = [distKm, pts ? `${pts.toLocaleString()} pts` : "", tag].filter(Boolean).join(" • ") || "Loaded";
     }
   }
 
@@ -7807,27 +7812,40 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  function installRidesTabHook() {
-    if (typeof renderRidesTab !== "function" || renderRidesTab.__streamsHooked) return;
-    const orig = renderRidesTab;
-    renderRidesTab = function (...args) {
-      const res = orig.apply(this, args);
-      const rides = Array.isArray(cachedRides) ? cachedRides : [];
-      const ride = rides.find((r) => String(r.id) === String(selectedDebriefRideId)) || rides[0] || null;
-      loadDebriefStreamsForRide(ride);
-      return res;
-    };
-    renderRidesTab.__streamsHooked = true;
-    window.renderRidesTab = renderRidesTab;
+  function installHooks() {
+    if (typeof renderRidesTab === "function" && !renderRidesTab.__streamsHooked) {
+      const orig = renderRidesTab;
+      renderRidesTab = function (...args) {
+        const res = orig.apply(this, args);
+        const rides = Array.isArray(cachedRides) ? cachedRides : [];
+        const ride = rides.find((r) => String(r.id) === String(selectedDebriefRideId)) || rides[0] || null;
+        loadDebriefStreamsForRide(ride);
+        return res;
+      };
+      renderRidesTab.__streamsHooked = true;
+      window.renderRidesTab = renderRidesTab;
+    }
+    if (typeof selectDebriefRide === "function" && !selectDebriefRide.__streamsHooked) {
+      const origSel = selectDebriefRide;
+      selectDebriefRide = function (activityId, ...rest) {
+        const res = origSel.call(this, activityId, ...rest);
+        const rides = Array.isArray(cachedRides) ? cachedRides : [];
+        const ride = rides.find((r) => String(r.id) === String(activityId)) || null;
+        if (ride) loadDebriefStreamsForRide(ride);
+        return res;
+      };
+      selectDebriefRide.__streamsHooked = true;
+      window.selectDebriefRide = selectDebriefRide;
+    }
   }
 
   window.fetchActivityStreams = fetchActivityStreams;
   window.loadDebriefStreamsForRide = loadDebriefStreamsForRide;
 
-  installRidesTabHook();
+  installHooks();
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
-      installRidesTabHook();
+      installHooks();
       ensureBestPowerUi();
     });
   } else {
