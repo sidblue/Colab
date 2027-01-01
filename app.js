@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=472").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=474").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -910,6 +910,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       renderPowerProfileCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       renderNutritionCard();
+      renderCoachSummaryCard();
       drawTrendChart();
       drawDailyLoadChart();
       renderMallorcaTab();
@@ -7207,3 +7208,96 @@ document.addEventListener("DOMContentLoaded", function () {
     }).observe(statusEl, { childList: true, characterData: true, subtree: true });
   }
 });
+
+
+    function renderCoachSummaryCard() {
+      const host = document.getElementById("coachSummaryCard");
+      if (!host) return;
+
+      const latest = (Array.isArray(cachedWellness) && cachedWellness.length) ? (cachedWellness[cachedWellness.length - 1] || {}) : {};
+      const ctl = latest.ctl != null ? Math.round(latest.ctl) : null;
+      const atl = latest.atl != null ? Math.round(latest.atl) : null;
+      const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
+      const wt = getLatestWeight();
+      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
+      const prof = get42dPowerProfile(wt);
+      const p4m = prof?.peaks?.["4m"] || null;
+      const gap4m = p4m ? +(TARGET_4M_WKG - p4m.wkg).toFixed(2) : null;
+      const kgToGo = Math.max(0, +(wt - TARGET_WEIGHT).toFixed(1));
+
+      let formStatus = "Balanced";
+      let formColor = "#38bdf8";
+      let formDesc = "Sync Intervals.icu to evaluate current fatigue and form balance.";
+      if (tsb != null) {
+        if (tsb >= 5) {
+          formStatus = "Fresh";
+          formColor = "#22c55e";
+          formDesc = `TSB is +${tsb} — well-rested and primed for a key 4-min VO2 or climbing session.`;
+        } else if (tsb >= -15) {
+          formStatus = "Productive";
+          formColor = "#38bdf8";
+          formDesc = `TSB is ${tsb} (CTL ${ctl ?? "--"} / ATL ${atl ?? "--"}) — ideal window to absorb steady training load.`;
+        } else if (tsb >= -25) {
+          formStatus = "Building";
+          formColor = "#f59e0b";
+          formDesc = `TSB is ${tsb} — fatigue is accumulating. Protect sleep and keep commutes easy Z1–Z2.`;
+        } else {
+          formStatus = "Fatigued";
+          formColor = "#ef4444";
+          formDesc = `TSB is ${tsb} — prioritize recovery or an easy spin before adding more intensity.`;
+        }
+      }
+
+      const climbStatus = gap4m != null
+        ? (gap4m <= 0 ? "Target Hit" : `+${gap4m.toFixed(2)} W/kg`)
+        : `${TARGET_4M_WKG.toFixed(1)} W/kg`;
+      const climbDesc = p4m
+        ? `4m peak is ${p4m.watts}W (${p4m.wkg.toFixed(2)} W/kg) at ${wt.toFixed(1)} kg vs ${TARGET_4M_WKG.toFixed(1)} W/kg goal.`
+        : `Target ${Math.round(TARGET_4M_WKG * TARGET_WEIGHT)}W at ${TARGET_WEIGHT.toFixed(1)} kg goal weight.`;
+
+      const weightStatus = kgToGo <= 0 ? "On Target" : `-${kgToGo.toFixed(1)} kg`;
+      const weightDesc = kgToGo <= 0
+        ? `Holding ${wt.toFixed(1)} kg target — maintain ${Math.round(wt * 1.8)}g protein/day to preserve FTP (${ftp}W).`
+        : `${wt.toFixed(1)} kg now → ${TARGET_WEIGHT.toFixed(1)} kg goal. Fuel rides, run deficit off-bike.`;
+
+      host.innerHTML = `
+        <div class="card" style="padding:12px 14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div class="kpi-label" style="color:#f8fafc;">Coach's Summary</div>
+            <span class="sub" style="font-size:11px; color:var(--accent); font-weight:700;">Live Snapshot</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px;">
+              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0;">
+                <span style="width:8px; height:8px; border-radius:50%; background:${formColor}; margin-top:6px; flex-shrink:0;"></span>
+                <div style="min-width:0;">
+                  <div style="font-size:13.5px; font-weight:700; color:var(--text);">Form &amp; Readiness</div>
+                  <div class="sub" style="font-size:12px; margin-top:1px;">${escapeHtml(formDesc)}</div>
+                </div>
+              </div>
+              <span style="font-size:11px; font-weight:800; color:${formColor}; background:rgba(15,23,42,0.9); border:1px solid ${formColor}66; border-radius:999px; padding:2px 8px; white-space:nowrap; flex-shrink:0;">${escapeHtml(formStatus)}</span>
+            </div>
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px;">
+              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0;">
+                <span style="width:8px; height:8px; border-radius:50%; background:#22c55e; margin-top:6px; flex-shrink:0;"></span>
+                <div style="min-width:0;">
+                  <div style="font-size:13.5px; font-weight:700; color:var(--text);">4-Min Climbing Target</div>
+                  <div class="sub" style="font-size:12px; margin-top:1px;">${escapeHtml(climbDesc)}</div>
+                </div>
+              </div>
+              <span style="font-size:11px; font-weight:800; color:#22c55e; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.45); border-radius:999px; padding:2px 8px; white-space:nowrap; flex-shrink:0;">${escapeHtml(climbStatus)}</span>
+            </div>
+            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px;">
+              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0;">
+                <span style="width:8px; height:8px; border-radius:50%; background:#f59e0b; margin-top:6px; flex-shrink:0;"></span>
+                <div style="min-width:0;">
+                  <div style="font-size:13.5px; font-weight:700; color:var(--text);">Body Comp &amp; Power</div>
+                  <div class="sub" style="font-size:12px; margin-top:1px;">${escapeHtml(weightDesc)}</div>
+                </div>
+              </div>
+              <span style="font-size:11px; font-weight:800; color:#f59e0b; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.45); border-radius:999px; padding:2px 8px; white-space:nowrap; flex-shrink:0;">${escapeHtml(weightStatus)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
