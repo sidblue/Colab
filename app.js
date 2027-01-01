@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=479").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=480").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7208,17 +7208,17 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
-// --- Integrated Intervals.icu Activity Streams Module (v479 · Best Power on Map) ---
+// --- Integrated Intervals.icu Activity Streams Module (v480 · Best Power on Map + Route/Profile Polish) ---
 (function () {
-  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v3_";
+  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v4_";
   const STREAM_MEMORY_CACHE = new Map();
   const STREAM_INFLIGHT = new Map();
 
   const EFFORT_CONFIGS = [
-    { key: "5s",  sec: 5,    label: "5s Sprint",  shortLabel: "5s",  color: "#ec4899", bg: "rgba(236,72,153,0.18)", border: "rgba(236,72,153,0.65)", badge: "Ride Max" },
-    { key: "1m",  sec: 60,   label: "1m Power",   shortLabel: "1m",  color: "#f97316", bg: "rgba(249,115,22,0.18)", border: "rgba(249,115,22,0.65)", badge: "Peak 1m" },
-    { key: "5m",  sec: 300,  label: "5m Peak",    shortLabel: "5m",  color: "#f59e0b", bg: "rgba(245,158,11,0.18)", border: "rgba(245,158,11,0.65)", badge: "VO2 Peak" },
-    { key: "20m", sec: 1200, label: "20m Power",  shortLabel: "20m", color: "#38bdf8", bg: "rgba(56,189,248,0.18)", border: "rgba(56,189,248,0.65)", badge: "Climb Peak" }
+    { key: "5s",  sec: 5,    label: "5s Sprint", shortLabel: "5s",  color: "#ec4899", bg: "rgba(236,72,153,0.18)", border: "rgba(236,72,153,0.65)" },
+    { key: "1m",  sec: 60,   label: "1m Power",  shortLabel: "1m",  color: "#f97316", bg: "rgba(249,115,22,0.18)", border: "rgba(249,115,22,0.65)" },
+    { key: "5m",  sec: 300,  label: "5m Peak",   shortLabel: "5m",  color: "#f59e0b", bg: "rgba(245,158,11,0.18)", border: "rgba(245,158,11,0.65)" },
+    { key: "20m", sec: 1200, label: "20m Power", shortLabel: "20m", color: "#38bdf8", bg: "rgba(56,189,248,0.18)", border: "rgba(56,189,248,0.65)" }
   ];
 
   let activeEffortFilter = { "5s": true, "1m": true, "5m": true, "20m": true };
@@ -7272,6 +7272,8 @@ document.addEventListener("DOMContentLoaded", function () {
       cadence: null,
       altitude: null,
       latlng: null,
+      lat: null,
+      lng: null,
       rawTypes: []
     };
     if (!payload) return out;
@@ -7288,6 +7290,8 @@ document.addEventListener("DOMContentLoaded", function () {
       else if (key === "cadence") out.cadence = arr;
       else if (key === "altitude" || key === "elevation" || key === "fixed_altitude") out.altitude = arr;
       else if (key === "latlng") out.latlng = arr;
+      else if (key === "lat" || key === "latitude") out.lat = arr;
+      else if (key === "lng" || key === "lon" || key === "longitude") out.lng = arr;
     };
 
     if (Array.isArray(payload)) {
@@ -7297,18 +7301,16 @@ document.addEventListener("DOMContentLoaded", function () {
         const data = item.data || item.values;
         if (type && Array.isArray(data)) assignChannel(type, data);
       }
-      return out;
-    }
-
-    if (typeof payload === "object") {
+    } else if (typeof payload === "object") {
       if (Array.isArray(payload.streams)) return normalizeStreamsPayload(payload.streams);
       for (const [k, v] of Object.entries(payload)) {
-        if (Array.isArray(v)) {
-          assignChannel(k, v);
-        } else if (v && typeof v === "object" && Array.isArray(v.data)) {
-          assignChannel(v.type || k, v.data);
-        }
+        if (Array.isArray(v)) assignChannel(k, v);
+        else if (v && typeof v === "object" && Array.isArray(v.data)) assignChannel(v.type || k, v.data);
       }
+    }
+
+    if (!out.latlng && Array.isArray(out.lat) && Array.isArray(out.lng) && out.lat.length === out.lng.length) {
+      out.latlng = out.lat.map((la, i) => [la, out.lng[i]]);
     }
     return out;
   }
@@ -7388,13 +7390,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const results = {};
     if (!n) return results;
 
-    // Determine sample interval (seconds per sample)
     let dt = 1;
     if (time && time.length === n && time[n - 1] > time[0]) {
       dt = Math.max(0.5, (time[n - 1] - time[0]) / (n - 1));
     }
 
-    // Prefix sum for O(n) rolling average
     const prefix = new Float64Array(n + 1);
     for (let i = 0; i < n; i++) {
       const v = typeof watts[i] === "number" && Number.isFinite(watts[i]) && watts[i] >= 0 ? watts[i] : 0;
@@ -7445,8 +7445,8 @@ document.addEventListener("DOMContentLoaded", function () {
         card.appendChild(wrap);
       }
     }
-    if (!wrap.dataset.v479) {
-      wrap.dataset.v479 = "1";
+    if (!wrap.dataset.v480) {
+      wrap.dataset.v480 = "1";
       wrap.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
           <div>
@@ -7457,10 +7457,10 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
         <div id="rideStreamNotice" class="sub" style="display:none;font-size:12px;color:var(--amber);margin-bottom:6px;"></div>
         <div id="bpMapWrap" style="position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(51,65,85,0.8);background:radial-gradient(circle at 30% 20%, #16243a 0%, #0b1322 70%);margin-bottom:8px;">
-          <canvas id="bpMapCanvas" style="width:100%;height:190px;display:block;"></canvas>
+          <canvas id="bpMapCanvas" style="width:100%;height:195px;display:block;"></canvas>
           <div id="bpMapEmptyBadge" style="display:none;position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;padding:3px 9px;font-size:10.5px;color:#cbd5e1;">Indoor / No GPS track</div>
         </div>
-        <canvas id="bpProfileCanvas" style="width:100%;height:110px;display:block;border-radius:8px;background:#0b1322;border:1px solid rgba(51,65,85,0.65);margin-bottom:8px;"></canvas>
+        <canvas id="bpProfileCanvas" style="width:100%;height:116px;display:block;border-radius:8px;background:#0b1322;border:1px solid rgba(51,65,85,0.65);margin-bottom:8px;"></canvas>
         <div style="font-size:11.5px;font-weight:800;color:#e2e8f0;margin-bottom:6px;">Best Power Efforts <span style="color:var(--muted);font-weight:500;">(Intervals.icu Streams)</span></div>
         <div id="bpEffortCards" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px;"></div>
         <div id="bpCoachNote" style="display:none;background:rgba(30,41,59,0.75);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.45;color:#e2e8f0;"></div>
@@ -7496,31 +7496,43 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  function extractValidLatLng(streams) {
+    const raw = Array.isArray(streams?.latlng) ? streams.latlng : [];
+    const pts = [];
+    for (const p of raw) {
+      if (!Array.isArray(p) || p.length < 2) continue;
+      const lat = Number(p[0]), lng = Number(p[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) continue;
+      pts.push([lat, lng]);
+    }
+    return pts;
+  }
+
   function drawMapCanvas(ui, streams, efforts) {
     const canvas = ui.mapCanvas;
     if (!canvas) return;
-    const rawLatLng = Array.isArray(streams?.latlng) ? streams.latlng : [];
-    const pts = rawLatLng.filter((p) => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]) && (p[0] !== 0 || p[1] !== 0));
+    const pts = extractValidLatLng(streams);
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(260, Math.floor(rect.width || canvas.clientWidth || 520));
-    const cssH = Math.max(150, Math.floor(rect.height || 190));
+    const cssH = Math.max(150, Math.floor(rect.height || 195));
     canvas.width = cssW * dpr;
     canvas.height = cssH * dpr;
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    // Subtle topo grid
-    ctx.strokeStyle = "rgba(56,189,248,0.06)";
+    // Terrain contour lines
+    ctx.strokeStyle = "rgba(56,189,248,0.08)";
     ctx.lineWidth = 1;
-    for (let x = 24; x < cssW; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cssH); ctx.stroke(); }
-    for (let y = 24; y < cssH; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssW, y); ctx.stroke(); }
+    for (let x = 20; x < cssW; x += 34) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cssH); ctx.stroke(); }
+    for (let y = 20; y < cssH; y += 34) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssW, y); ctx.stroke(); }
 
     if (pts.length < 5) {
       if (ui.mapEmpty) ui.mapEmpty.style.display = "block";
-      ctx.fillStyle = "rgba(148,163,184,0.65)";
+      ctx.fillStyle = "rgba(148,163,184,0.72)";
       ctx.font = "600 12px -apple-system, BlinkMacSystemFont, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("No GPS route data for this ride — effort profile shown below", cssW / 2, cssH / 2 + 4);
@@ -7535,13 +7547,11 @@ document.addEventListener("DOMContentLoaded", function () {
       if (lng < minLng) minLng = lng;
       if (lng > maxLng) maxLng = lng;
     }
-    const pad = 26;
+    const pad = 28;
     const latSpan = Math.max(1e-5, maxLat - minLat);
     const lngSpan = Math.max(1e-5, maxLng - minLng);
     const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
-    const scaleX = (cssW - pad * 2) / (lngSpan * cosLat);
-    const scaleY = (cssH - pad * 2) / latSpan;
-    const scale = Math.min(scaleX, scaleY);
+    const scale = Math.min((cssW - pad * 2) / (lngSpan * cosLat), (cssH - pad * 2) / latSpan);
     const offX = (cssW - lngSpan * cosLat * scale) / 2;
     const offY = (cssH - latSpan * scale) / 2;
 
@@ -7550,24 +7560,24 @@ document.addEventListener("DOMContentLoaded", function () {
       cssH - (offY + (p[0] - minLat) * scale)
     ];
 
-    // Base route
     ctx.beginPath();
     pts.forEach((p, i) => {
       const [x, y] = toXY(p);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = "rgba(56,189,248,0.45)";
+    ctx.strokeStyle = "rgba(125,211,252,0.55)";
     ctx.lineWidth = 3;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.stroke();
 
-    // Highlight best effort segments + pins
+    const denom = Math.max(1, (streams.watts?.length || pts.length) - 1);
+    const labels = [];
     for (const cfg of [...EFFORT_CONFIGS].reverse()) {
       const eff = efforts[cfg.key];
       if (!eff || !activeEffortFilter[cfg.key]) continue;
-      const s = Math.min(pts.length - 1, Math.floor((eff.startIdx / Math.max(1, (streams.watts?.length || 1) - 1)) * (pts.length - 1)));
-      const e = Math.min(pts.length - 1, Math.floor((eff.endIdx / Math.max(1, (streams.watts?.length || 1) - 1)) * (pts.length - 1)));
+      const s = Math.min(pts.length - 1, Math.floor((eff.startIdx / denom) * (pts.length - 1)));
+      const e = Math.min(pts.length - 1, Math.floor((eff.endIdx / denom) * (pts.length - 1)));
       ctx.beginPath();
       for (let i = s; i <= e; i++) {
         const [x, y] = toXY(pts[i]);
@@ -7580,29 +7590,44 @@ document.addEventListener("DOMContentLoaded", function () {
       const mid = pts[Math.floor((s + e) / 2)];
       const [mx, my] = toXY(mid);
       ctx.beginPath();
-      ctx.arc(mx, my, 5, 0, Math.PI * 2);
+      ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
       ctx.fillStyle = cfg.color;
       ctx.fill();
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = "#0b1120";
       ctx.stroke();
 
-      // Callout pill
-      const label = `${cfg.shortLabel}: ${eff.watts} W`;
-      ctx.font = "700 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
-      const tw = ctx.measureText(label).width;
-      const bx = Math.min(cssW - tw - 14, Math.max(6, mx - (tw + 12) / 2));
-      const by = my < 32 ? my + 8 : my - 24;
-      ctx.fillStyle = "rgba(15,23,42,0.92)";
-      ctx.strokeStyle = cfg.border;
+      labels.push({ cfg, eff, mx, my });
+    }
+
+    // Draw non-overlapping callout pills
+    const placed = [];
+    ctx.font = "700 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    for (const item of labels) {
+      const text = `${item.cfg.shortLabel}: ${item.eff.watts} W`;
+      const tw = ctx.measureText(text).width + 12;
+      const th = 18;
+      let bx = Math.min(cssW - tw - 6, Math.max(6, item.mx - tw / 2));
+      let by = item.my < 36 ? item.my + 10 : item.my - 26;
+      by = Math.min(cssH - th - 6, Math.max(6, by));
+
+      let guard = 0;
+      while (guard++ < 8 && placed.some((r) => !(bx + tw < r.x || bx > r.x + r.w || by + th < r.y || by > r.y + r.h))) {
+        by = by + th + 6 <= cssH - 6 ? by + th + 6 : Math.max(6, by - (th + 6));
+      }
+      placed.push({ x: bx, y: by, w: tw, h: th });
+
+      ctx.fillStyle = "rgba(15,23,42,0.94)";
+      ctx.strokeStyle = item.cfg.border;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(bx, by, tw + 12, 18, 5) : ctx.rect(bx, by, tw + 12, 18);
+      ctx.roundRect ? ctx.roundRect(bx, by, tw, th, 5) : ctx.rect(bx, by, tw, th);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = cfg.color;
+
+      ctx.fillStyle = item.cfg.color;
       ctx.textAlign = "left";
-      ctx.fillText(label, bx + 6, by + 12.5);
+      ctx.fillText(text, bx + 6, by + 12.5);
     }
   }
 
@@ -7612,7 +7637,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(260, Math.floor(rect.width || canvas.clientWidth || 520));
-    const cssH = Math.max(85, Math.floor(rect.height || 110));
+    const cssH = Math.max(90, Math.floor(rect.height || 116));
     canvas.width = cssW * dpr;
     canvas.height = cssH * dpr;
     const ctx = canvas.getContext("2d");
@@ -7621,10 +7646,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const watts = Array.isArray(streams?.watts) ? streams.watts : [];
     const alt = Array.isArray(streams?.altitude) ? streams.altitude : [];
-    const base = alt.some((v) => typeof v === "number" && Number.isFinite(v)) ? alt : watts;
-    if (!base.length) return;
+    const hasAlt = alt.some((v) => typeof v === "number" && Number.isFinite(v));
+    const hasWatts = watts.some((v) => typeof v === "number" && v > 0);
+    if (!hasAlt && !hasWatts) return;
 
-    const pad = { l: 8, r: 8, t: 10, b: 18 };
+    const pad = { l: 8, r: 8, t: 10, b: 20 };
     const plotW = cssW - pad.l - pad.r;
     const plotH = cssH - pad.t - pad.b;
 
@@ -7633,7 +7659,7 @@ document.addEventListener("DOMContentLoaded", function () {
       for (const v of arr) { if (typeof v === "number" && Number.isFinite(v)) { if (v < min) min = v; if (v > max) max = v; } }
       if (!Number.isFinite(min) || !Number.isFinite(max)) return;
       if (max === min) max = min + 1;
-      const step = Math.max(1, Math.floor(arr.length / 280));
+      const step = Math.max(1, Math.floor(arr.length / 260));
       ctx.beginPath();
       let started = false, fx = pad.l, lx = pad.l;
       for (let i = 0; i < arr.length; i += step) {
@@ -7656,8 +7682,8 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     };
 
-    // Highlight best effort vertical bands
-    const n = Math.max(1, watts.length - 1);
+    const n = Math.max(1, (hasWatts ? watts.length : alt.length) - 1);
+    const activeMarkers = [];
     for (const cfg of EFFORT_CONFIGS) {
       const eff = efforts[cfg.key];
       if (!eff || !activeEffortFilter[cfg.key]) continue;
@@ -7667,22 +7693,29 @@ document.addEventListener("DOMContentLoaded", function () {
       ctx.fillRect(x1, pad.t, Math.max(3, x2 - x1), plotH);
       const xm = (x1 + x2) / 2;
       ctx.strokeStyle = cfg.color;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(xm, pad.t);
       ctx.lineTo(xm, pad.t + plotH);
       ctx.stroke();
-      ctx.fillStyle = cfg.color;
-      ctx.font = "700 9.5px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(cfg.shortLabel, Math.min(cssW - 14, Math.max(14, xm)), cssH - 4);
+      activeMarkers.push({ cfg, xm });
     }
 
-    if (alt.some((v) => typeof v === "number" && Number.isFinite(v))) {
-      drawLine(alt, "rgba(148,163,184,0.65)", "rgba(148,163,184,0.14)", 1.3);
-    }
-    if (watts.some((v) => typeof v === "number" && v > 0)) {
-      drawLine(watts, "rgba(56,189,248,0.85)", "rgba(56,189,248,0.10)", 1.15);
+    if (hasAlt) drawLine(alt, "rgba(148,163,184,0.7)", "rgba(148,163,184,0.16)", 1.35);
+    if (hasWatts) drawLine(watts, "rgba(56,189,248,0.88)", "rgba(56,189,248,0.10)", 1.15);
+
+    // Non-overlapping bottom effort labels
+    activeMarkers.sort((a, b) => a.xm - b.xm);
+    let lastRight = -Infinity;
+    ctx.font = "700 9.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    for (const m of activeMarkers) {
+      const w = ctx.measureText(m.cfg.shortLabel).width + 6;
+      let x = Math.min(cssW - pad.r - w / 2, Math.max(pad.l + w / 2, m.xm));
+      if (x - w / 2 < lastRight + 3) x = lastRight + 3 + w / 2;
+      lastRight = x + w / 2;
+      ctx.fillStyle = m.cfg.color;
+      ctx.textAlign = "center";
+      ctx.fillText(m.cfg.shortLabel, x, cssH - 4);
     }
   }
 
@@ -7739,7 +7772,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (ui.summary) {
       const pts = (streams?.watts || streams?.altitude || []).length || 0;
       const distKm = ride?.distance ? `${(ride.distance / 1000).toFixed(1)} km` : "";
-      ui.summary.textContent = [distKm, pts ? `${pts.toLocaleString()} pts` : ""].filter(Boolean).join(" • ") || "Loaded";
+      const hasGps = extractValidLatLng(streams).length >= 5;
+      ui.summary.textContent = [distKm, pts ? `${pts.toLocaleString()} pts` : "", hasGps ? "GPS" : "Indoor"].filter(Boolean).join(" • ") || "Loaded";
     }
   }
 
