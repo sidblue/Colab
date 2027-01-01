@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=483").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=484").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -86,6 +86,16 @@ if ("serviceWorker" in navigator) {
     let activeCoachTab = "brief";
     let selectedClimbRideId = null;
     let selectedDebriefRideId = null;
+
+    function getSelectedDebriefRide() {
+      if (typeof window.getSelectedDebriefRide === "function" && window.getSelectedDebriefRide !== getSelectedDebriefRide) {
+        return window.getSelectedDebriefRide();
+      }
+      const rides = Array.isArray(window.cachedRides) ? window.cachedRides : (typeof cachedRides !== "undefined" ? cachedRides : []);
+      const selId = typeof selectedDebriefRideId !== "undefined" ? selectedDebriefRideId : null;
+      return rides.find(r => String(r.id) === String(selId)) || rides[0] || null;
+    }
+
     let debriefWindowDays = 7;
     let lastDebriefAnalysisText = "";
     let coachChatHistory = [];
@@ -1786,6 +1796,7 @@ if ("serviceWorker" in navigator) {
   window.loadDebriefStreamsForRide = loadDebriefStreamsForRide;
   window.openPopOutMap = openPopOutMap;
   window.closePopOutMap = closePopOutMap;
+  if (typeof window.getSelectedDebriefRide !== 'function') window.getSelectedDebriefRide = getSelectedDebriefRide;
 
   installHooks();
   if (document.readyState === "loading") {
