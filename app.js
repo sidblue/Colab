@@ -6992,3 +6992,218 @@ function renderWorkoutProfileSvg(parsed, ftp) {
     </div>
   `;
 }
+
+
+// ============================================================
+// kJ-CONDITIONED DURABILITY & AUTO-TRIGGERED SUMMARIES (v471)
+// ============================================================
+function computeKjConditionedDurability(rides) {
+  const list = Array.isArray(rides) ? rides : [];
+  const buckets = [
+    { key: "fresh", label: "Fresh (0–750 kJ)", min: 0, max: 750, color: "#38bdf8", rides: [] },
+    { key: "mid", label: "Mid (750–1,500 kJ)", min: 750, max: 1500, color: "#f59e0b", rides: [] },
+    { key: "deep", label: "Deep (1,500+ kJ)", min: 1500, max: Infinity, color: "#22c55e", rides: [] }
+  ];
+
+  for (const r of list) {
+    if (!r) continue;
+    const mt = Number(r.moving_time) || 0;
+    if (mt < 900) continue; // skip tiny commutes < 15m
+    const avgW = Number(r.average_watts) || 0;
+    const npW = Number(r.icu_weighted_avg_watts) || avgW;
+    const avgHr = Number(r.average_heartrate) || 0;
+    const kj = Number(r.icu_joules)
+      ? Number(r.icu_joules) / 1000
+      : (avgW > 0 ? (avgW * mt) / 1000 : 0);
+    if (kj <= 0 || npW <= 0) continue;
+
+    const ef = Number(r.icu_efficiency_factor) || (avgHr > 0 ? npW / avgHr : 0);
+    const dec = Number(r.icu_power_hr_z2) || Number(r.decoupling) || null;
+    const entry = { kj, npW, avgW, ef, dec, name: r.name || "Ride", date: String(r.start_date_local || "").slice(0, 10) };
+
+    for (const b of buckets) {
+      if (kj >= b.min && kj < b.max) {
+        b.rides.push(entry);
+        break;
+      }
+    }
+  }
+
+  const stats = buckets.map(b => {
+    const n = b.rides.length;
+    const avgNp = n ? Math.round(b.rides.reduce((s, x) => s + x.npW, 0) / n) : null;
+    const avgEf = n
+      ? (() => {
+          const validEf = b.rides.filter(x => x.ef > 0);
+          return validEf.length ? Number((validEf.reduce((s, x) => s + x.ef, 0) / validEf.length).toFixed(2)) : null;
+        })()
+      : null;
+    const maxKj = n ? Math.round(Math.max(...b.rides.map(x => x.kj))) : 0;
+    return { key: b.key, label: b.label, color: b.color, count: n, avgNp, avgEf, maxKj };
+  });
+
+  const freshEf = stats[0].avgEf;
+  const deepEf = stats[2].avgEf || stats[1].avgEf;
+  let retentionPct = null;
+  if (freshEf && deepEf && freshEf > 0) {
+    retentionPct = Math.round((deepEf / freshEf) * 100);
+  } else if (stats[0].avgNp && (stats[2].avgNp || stats[1].avgNp)) {
+    retentionPct = Math.round(((stats[2].avgNp || stats[1].avgNp) / stats[0].avgNp) * 100);
+  }
+
+  return { stats, retentionPct, totalRides: stats.reduce((s, x) => s + x.count, 0) };
+}
+
+function renderKjDurabilityCard() {
+  const grid = document.getElementById("kjDurabilityGrid");
+  const badge = document.getElementById("kjDurabilityBadge");
+  const summary = document.getElementById("kjDurabilitySummary");
+  if (!grid || !summary) return;
+
+  const rides = Array.isArray(typeof cachedRides !== "undefined" ? cachedRides : null)
+    ? cachedRides
+    : [];
+  const res = computeKjConditionedDurability(rides);
+
+  if (!res.totalRides) {
+    grid.innerHTML = "";
+    if (badge) badge.textContent = "No data";
+    summary.textContent = "Sync Intervals.icu to compute your kJ-conditioned durability buckets across recent rides.";
+    return;
+  }
+
+  if (badge) {
+    badge.textContent = res.retentionPct != null
+      ? `Retention: ${res.retentionPct}%`
+      : `${res.totalRides} rides`;
+    badge.style.color = res.retentionPct != null && res.retentionPct >= 95
+      ? "var(--green)"
+      : (res.retentionPct != null && res.retentionPct >= 88 ? "var(--amber)" : "var(--accent)");
+  }
+
+  grid.innerHTML = res.stats.map(s => `
+    <div style="background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:8px 6px;">
+      <div style="font-size:10px; font-weight:700; color:${s.color}; text-transform:uppercase; letter-spacing:0.03em;">${s.key === "fresh" ? "0–750 kJ" : (s.key === "mid" ? "750–1.5k" : "1,500+ kJ")}</div>
+      <div style="font-size:16px; font-weight:800; color:var(--text); margin:2px 0;">${s.avgNp != null ? s.avgNp + "W" : "--"}</div>
+      <div class="sub" style="font-size:10.5px;">${s.avgEf != null ? "EF " + s.avgEf : "n=" + s.count}</div>
+    </div>
+  `).join("");
+
+  const deepCount = res.stats[2].count;
+  const midCount = res.stats[1].count;
+  if (res.retentionPct != null) {
+    summary.textContent = `Across ${res.totalRides} recent rides (≥15m), your fatigued output holds ${res.retentionPct}% of your fresh baseline (${deepCount} deep 1,500+ kJ rides, ${midCount} mid 750–1,500 kJ rides).` +
+      (deepCount < 2 ? " For Mallorca mountain days, aim to log more 1,500+ kJ rides to harden late-ride power." : " Solid deep-work volume for sustained Mallorca climbs.");
+  } else {
+    summary.textContent = `Logged ${res.totalRides} recent rides (${deepCount} ≥1,500 kJ). Keep riding across varied durations to unlock a full fresh-vs-fatigued retention score.`;
+  }
+}
+
+function getIsoWeekKey(dateObj) {
+  const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+}
+
+function generateLocalPostRideSummary(ride) {
+  if (!ride) return "No recent ride found.";
+  const name = ride.name || "Untitled Ride";
+  const dateStr = String(ride.start_date_local || "").slice(0, 10) || "Recent";
+  const mins = Math.round((Number(ride.moving_time) || 0) / 60);
+  const km = ride.distance ? (Number(ride.distance) / 1000).toFixed(1) : "0.0";
+  const npW = Math.round(Number(ride.icu_weighted_avg_watts) || Number(ride.average_watts) || 0);
+  const avgW = Math.round(Number(ride.average_watts) || 0);
+  const tss = Math.round(Number(ride.icu_training_load) || 0);
+  const kj = Math.round(Number(ride.icu_joules) ? Number(ride.icu_joules) / 1000 : (avgW * (Number(ride.moving_time) || 0)) / 1000);
+  const elev = Math.round(Number(ride.total_elevation_gain) || 0);
+  const fuelNote = kj >= 1200
+    ? "High work day — prioritise carbs + electrolytes within 30 min."
+    : (tss >= 85 ? "Solid load — keep tomorrow easy Z2 or spin out." : "Manageable stress — good aerobic maintenance.");
+  return `${name} (${dateStr}): ${km} km · ${mins} min · ${elev} m climbing. NP ${npW}W (avg ${avgW}W), ${kj} kJ, Load ${tss} TSS. ${fuelNote}`;
+}
+
+function generateLocalWeeklyDigest(rides, wellness) {
+  const cutoff = Date.now() - 7 * 86400000;
+  const weekRides = (Array.isArray(rides) ? rides : []).filter(r => {
+    const dt = new Date(r.start_date_local || r.start_date || 0).getTime();
+    return !Number.isNaN(dt) && dt >= cutoff;
+  });
+  const totalKm = weekRides.reduce((s, r) => s + (Number(r.distance) || 0) / 1000, 0);
+  const totalElev = weekRides.reduce((s, r) => s + (Number(r.total_elevation_gain) || 0), 0);
+  const totalTss = weekRides.reduce((s, r) => s + (Number(r.icu_training_load) || 0), 0);
+  const totalHrs = weekRides.reduce((s, r) => s + (Number(r.moving_time) || 0) / 3600, 0);
+  const latest = Array.isArray(wellness) && wellness.length ? wellness[wellness.length - 1] : {};
+  const ctl = Math.round(Number(latest.ctl) || 0);
+  const tsb = Math.round((Number(latest.ctl) || 0) - (Number(latest.atl) || 0));
+  const dur = computeKjConditionedDurability(weekRides);
+
+  return `7-day totals: ${weekRides.length} rides · ${totalKm.toFixed(1)} km · ${totalHrs.toFixed(1)} h · ${Math.round(totalElev)} m gain · ${Math.round(totalTss)} TSS. ` +
+    `Fitness CTL ${ctl}, Form TSB ${tsb > 0 ? "+" + tsb : tsb}. ` +
+    (dur.retentionPct != null ? `Durability retention: ${dur.retentionPct}%.` : `Add a longer 1,500+ kJ ride to score late-ride durability.`);
+}
+
+function runAutoSummaries(force = false) {
+  const rides = Array.isArray(typeof cachedRides !== "undefined" ? cachedRides : null) ? cachedRides : [];
+  const wellness = Array.isArray(typeof cachedWellness !== "undefined" ? cachedWellness : null) ? cachedWellness : [];
+
+  const postTextEl = document.getElementById("autoPostRideText");
+  const postStampEl = document.getElementById("autoPostRideStamp");
+  const weekTextEl = document.getElementById("autoWeeklyText");
+  const weekStampEl = document.getElementById("autoWeeklyStamp");
+
+  // 1. Auto-triggered Post-Ride Summary (triggers when latest ride ID changes or force=true)
+  const latestRide = rides.length ? rides[0] : null;
+  const latestId = latestRide ? String(latestRide.id || latestRide.start_date_local || "") : "";
+  const storedRideId = localStorage.getItem("coach_ana_last_summary_ride_id") || "";
+  let postSummary = localStorage.getItem("coach_ana_last_post_ride_summary") || "";
+
+  if (latestRide && (force || latestId !== storedRideId || !postSummary)) {
+    postSummary = generateLocalPostRideSummary(latestRide);
+    try {
+      localStorage.setItem("coach_ana_last_summary_ride_id", latestId);
+      localStorage.setItem("coach_ana_last_post_ride_summary", postSummary);
+      localStorage.setItem("coach_ana_last_post_ride_at", new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    } catch (_) {}
+  }
+  if (postTextEl) postTextEl.textContent = postSummary || "Sync Intervals.icu to auto-generate your latest post-ride summary.";
+  if (postStampEl) postStampEl.textContent = localStorage.getItem("coach_ana_last_post_ride_at")
+    ? `Auto · ${localStorage.getItem("coach_ana_last_post_ride_at")}`
+    : "Pending";
+
+  // 2. Auto-triggered Weekly Summary (triggers on new ISO week or force=true)
+  const weekKey = getIsoWeekKey(new Date());
+  const storedWeekKey = localStorage.getItem("coach_ana_last_summary_week_key") || "";
+  let weekSummary = localStorage.getItem("coach_ana_last_weekly_summary") || "";
+
+  if (rides.length && (force || weekKey !== storedWeekKey || !weekSummary)) {
+    weekSummary = generateLocalWeeklyDigest(rides, wellness);
+    try {
+      localStorage.setItem("coach_ana_last_summary_week_key", weekKey);
+      localStorage.setItem("coach_ana_last_weekly_summary", weekSummary);
+      localStorage.setItem("coach_ana_last_weekly_at", `${weekKey} · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`);
+    } catch (_) {}
+  }
+  if (weekTextEl) weekTextEl.textContent = weekSummary || "Sync Intervals.icu to auto-generate your weekly digest.";
+  if (weekStampEl) weekStampEl.textContent = localStorage.getItem("coach_ana_last_weekly_at") || weekKey;
+}
+
+// Wrap syncAll completion gently via DOMContentLoaded + MutationObserver/interval hook so we don't risk breaking syncAll internals
+document.addEventListener("DOMContentLoaded", function () {
+  setTimeout(function () {
+    renderKjDurabilityCard();
+    runAutoSummaries(false);
+  }, 600);
+  const statusEl = document.getElementById("statusText");
+  if (statusEl && window.MutationObserver) {
+    new MutationObserver(function () {
+      const txt = statusEl.textContent || "";
+      if (/Synced/i.test(txt)) {
+        renderKjDurabilityCard();
+        runAutoSummaries(false);
+      }
+    }).observe(statusEl, { childList: true, characterData: true, subtree: true });
+  }
+});
