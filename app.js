@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=472").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=486").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7008,14 +7008,16 @@ function computeKjConditionedDurability(rides) {
   for (const r of list) {
     if (!r) continue;
     const mt = Number(r.moving_time) || 0;
-    if (mt < 900) continue; // skip tiny commutes < 15m
+    if (mt < 1800) continue; // skip short commutes/spins < 30m
+    const tssVal = Number(r.icu_training_load) || 0;
+    if (tssVal > 0 && tssVal < 15) continue; // skip very easy recovery spins
     const avgW = Number(r.average_watts) || 0;
     const npW = Number(r.icu_weighted_avg_watts) || avgW;
     const avgHr = Number(r.average_heartrate) || 0;
     const kj = Number(r.icu_joules)
       ? Number(r.icu_joules) / 1000
       : (avgW > 0 ? (avgW * mt) / 1000 : 0);
-    if (kj <= 0 || npW <= 0) continue;
+    if (kj < 150 || npW <= 0) continue;
 
     const ef = Number(r.icu_efficiency_factor) || (avgHr > 0 ? npW / avgHr : 0);
     const dec = Number(r.icu_power_hr_z2) || Number(r.decoupling) || null;
@@ -7092,7 +7094,7 @@ function renderKjDurabilityCard() {
   const deepCount = res.stats[2].count;
   const midCount = res.stats[1].count;
   if (res.retentionPct != null) {
-    summary.textContent = `Across ${res.totalRides} recent rides (≥15m), your fatigued output holds ${res.retentionPct}% of your fresh baseline (${deepCount} deep 1,500+ kJ rides, ${midCount} mid 750–1,500 kJ rides).` +
+    summary.textContent = `Across ${res.totalRides} recent rides (≥30m, TSS ≥15), your fatigued output holds ${res.retentionPct}% of your fresh baseline (${deepCount} deep 1,500+ kJ rides, ${midCount} mid 750–1,500 kJ rides).` +
       (deepCount < 2 ? " For Mallorca mountain days, aim to log more 1,500+ kJ rides to harden late-ride power." : " Solid deep-work volume for sustained Mallorca climbs.");
   } else {
     summary.textContent = `Logged ${res.totalRides} recent rides (${deepCount} ≥1,500 kJ). Keep riding across varied durations to unlock a full fresh-vs-fatigued retention score.`;
@@ -7122,7 +7124,7 @@ function generateLocalPostRideSummary(ride) {
   const fuelNote = kj >= 1200
     ? "High work day — prioritise carbs + electrolytes within 30 min."
     : (tss >= 85 ? "Solid load — keep tomorrow easy Z2 or spin out." : "Manageable stress — good aerobic maintenance.");
-  return `${name} (${dateStr}): ${km} km · ${mins} min · ${elev} m climbing. NP ${npW}W (avg ${avgW}W), ${kj} kJ, Load ${tss} TSS. ${fuelNote}`;
+  return `${name} (${dateStr}): ${km} km · ${mins} min · ${elev} m climbing. NP ${npW}W${avgW > 0 ? ` (avg ${avgW}W)` : ""}, ${kj} kJ, Load ${tss} TSS. ${fuelNote}`;
 }
 
 function generateLocalWeeklyDigest(rides, wellness) {
@@ -7207,3 +7209,648 @@ document.addEventListener("DOMContentLoaded", function () {
     }).observe(statusEl, { childList: true, characterData: true, subtree: true });
   }
 });
+
+// --- Integrated Intervals.icu Activity Streams Module (v481 · Outdoor GPS Fix) ---
+(function () {
+  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v5_";
+  const STREAM_MEMORY_CACHE = new Map();
+  const STREAM_INFLIGHT = new Map();
+
+  const EFFORT_CONFIGS = [
+    { key: "5s",  sec: 5,    label: "5s Sprint", shortLabel: "5s",  color: "#ec4899", bg: "rgba(236,72,153,0.18)", border: "rgba(236,72,153,0.65)" },
+    { key: "1m",  sec: 60,   label: "1m Power",  shortLabel: "1m",  color: "#f97316", bg: "rgba(249,115,22,0.18)", border: "rgba(249,115,22,0.65)" },
+    { key: "5m",  sec: 300,  label: "5m Peak",   shortLabel: "5m",  color: "#f59e0b", bg: "rgba(245,158,11,0.18)", border: "rgba(245,158,11,0.65)" },
+    { key: "20m", sec: 1200, label: "20m Power", shortLabel: "20m", color: "#38bdf8", bg: "rgba(56,189,248,0.18)", border: "rgba(56,189,248,0.65)" }
+  ];
+
+  let activeEffortFilter = { "5s": true, "1m": true, "5m": true, "20m": true };
+  let lastStreamsData = null;
+  let lastRideObj = null;
+  let lastBestEfforts = {};
+
+  function getStreamCacheKey(activityId) {
+    return STREAM_CACHE_PREFIX + String(activityId || "");
+  }
+
+  function readCachedStreams(activityId) {
+    const id = String(activityId || "").trim();
+    if (!id) return null;
+    if (STREAM_MEMORY_CACHE.has(id)) return STREAM_MEMORY_CACHE.get(id);
+    try {
+      const raw = localStorage.getItem(getStreamCacheKey(id));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.ts && (Date.now() - parsed.ts) < 1000 * 60 * 60 * 24 * 7) {
+        STREAM_MEMORY_CACHE.set(id, parsed.data);
+        return parsed.data;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function writeCachedStreams(activityId, data) {
+    const id = String(activityId || "").trim();
+    if (!id) return;
+    STREAM_MEMORY_CACHE.set(id, data);
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(STREAM_CACHE_PREFIX)) keys.push(k);
+      }
+      if (keys.length > 25) {
+        keys.sort().slice(0, keys.length - 25).forEach((k) => localStorage.removeItem(k));
+      }
+      localStorage.setItem(getStreamCacheKey(id), JSON.stringify({ ts: Date.now(), data }));
+    } catch (_) {}
+  }
+
+  function normalizeStreamsPayload(payload) {
+    const out = {
+      time: null,
+      distance: null,
+      watts: null,
+      heartrate: null,
+      cadence: null,
+      altitude: null,
+      latlng: null,
+      lat: null,
+      lng: null,
+      rawTypes: []
+    };
+    if (!payload) return out;
+
+    const assignChannel = (type, arr, itemObj) => {
+      if (!Array.isArray(arr) || !arr.length) return;
+      const key = String(type || "").toLowerCase();
+      if (!out.rawTypes.includes(key)) out.rawTypes.push(key);
+
+      if (key === "time" || key === "seconds") out.time = arr;
+      else if (key === "distance") out.distance = arr;
+      else if (key === "watts" || key === "power" || key === "watts_calc") {
+        if (!out.watts || key === "watts") out.watts = arr;
+      } else if (key === "heartrate" || key === "hr") out.heartrate = arr;
+      else if (key === "cadence") out.cadence = arr;
+      else if (key === "altitude" || key === "elevation" || key === "fixed_altitude") out.altitude = arr;
+      else if (key === "latlng") {
+        // Intervals.icu returns latlng as either [[lat,lng], ...] OR { data: [lats], data2: [lngs] }
+        if (itemObj && Array.isArray(itemObj.data2) && itemObj.data2.length === arr.length && typeof arr[0] === "number") {
+          out.latlng = arr.map((la, i) => [la, itemObj.data2[i]]);
+        } else {
+          out.latlng = arr;
+        }
+      } else if (key === "lat" || key === "latitude") out.lat = arr;
+      else if (key === "lng" || key === "lon" || key === "longitude") out.lng = arr;
+    };
+
+    if (Array.isArray(payload)) {
+      for (const item of payload) {
+        if (!item || typeof item !== "object") continue;
+        const type = item.type || item.name || item.stream;
+        const data = item.data || item.values;
+        if (type && Array.isArray(data)) assignChannel(type, data, item);
+      }
+    } else if (typeof payload === "object") {
+      if (Array.isArray(payload.streams)) return normalizeStreamsPayload(payload.streams);
+      for (const [k, v] of Object.entries(payload)) {
+        if (Array.isArray(v)) assignChannel(k, v, null);
+        else if (v && typeof v === "object" && Array.isArray(v.data)) assignChannel(v.type || k, v.data, v);
+      }
+    }
+
+    if (!out.latlng && Array.isArray(out.lat) && Array.isArray(out.lng) && out.lat.length === out.lng.length) {
+      out.latlng = out.lat.map((la, i) => [la, out.lng[i]]);
+    }
+    return out;
+  }
+
+  async function fetchActivityStreams(activityId, force = false) {
+    const id = String(activityId || "").trim();
+    if (!id) return null;
+
+    if (!force) {
+      const cached = readCachedStreams(id);
+      if (cached) return cached;
+    }
+    if (STREAM_INFLIGHT.has(id)) return STREAM_INFLIGHT.get(id);
+
+    const promise = (async () => {
+      const { icuKey } = typeof getCreds === "function" ? getCreds() : {};
+      if (!icuKey) throw new Error("Missing Intervals.icu API key.");
+
+      const types = "time,distance,watts,heartrate,cadence,altitude,latlng";
+      const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(id)}/streams?types=${encodeURIComponent(types)}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      let res;
+      try {
+        res = await fetch(url, {
+          signal: controller.signal,
+          headers: {
+            "Authorization": "Basic " + btoa("API_KEY:" + icuKey),
+            "Accept": "application/json"
+          }
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}: ${txt.slice(0, 120) || res.statusText}`);
+      }
+
+      const raw = await res.json();
+      const normalized = normalizeStreamsPayload(raw);
+      writeCachedStreams(id, normalized);
+      return normalized;
+    })();
+
+    STREAM_INFLIGHT.set(id, promise);
+    try {
+      return await promise;
+    } finally {
+      STREAM_INFLIGHT.delete(id);
+    }
+  }
+
+  function getRiderWeightKg() {
+    try {
+      const wEl = document.getElementById("weightVal");
+      if (wEl) {
+        const m = String(wEl.textContent || "").match(/([\d.]+)/);
+        if (m && Number(m[1]) > 35 && Number(m[1]) < 160) return Number(m[1]);
+      }
+      if (typeof cachedWellness !== "undefined" && Array.isArray(cachedWellness)) {
+        for (let i = cachedWellness.length - 1; i >= 0; i--) {
+          const w = Number(cachedWellness[i]?.weight);
+          if (w > 35 && w < 160) return w;
+        }
+      }
+    } catch (_) {}
+    return 86.5;
+  }
+
+  function computeBestEfforts(streams, weightKg) {
+    const watts = Array.isArray(streams?.watts) ? streams.watts : [];
+    const time = Array.isArray(streams?.time) ? streams.time : null;
+    const dist = Array.isArray(streams?.distance) ? streams.distance : null;
+    const n = watts.length;
+    const results = {};
+    if (!n) return results;
+
+    let dt = 1;
+    if (time && time.length === n && time[n - 1] > time[0]) {
+      dt = Math.max(0.5, (time[n - 1] - time[0]) / (n - 1));
+    }
+
+    const prefix = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) {
+      const v = typeof watts[i] === "number" && Number.isFinite(watts[i]) && watts[i] >= 0 ? watts[i] : 0;
+      prefix[i + 1] = prefix[i] + v;
+    }
+
+    for (const cfg of EFFORT_CONFIGS) {
+      const win = Math.max(1, Math.round(cfg.sec / dt));
+      if (win > n) continue;
+      let bestSum = -1;
+      let bestStart = 0;
+      for (let i = 0; i <= n - win; i++) {
+        const s = prefix[i + win] - prefix[i];
+        if (s > bestSum) {
+          bestSum = s;
+          bestStart = i;
+        }
+      }
+      const avgW = bestSum / win;
+      if (avgW <= 0) continue;
+      const midIdx = bestStart + Math.floor(win / 2);
+      const km = dist && dist[midIdx] != null ? (dist[midIdx] / 1000) : null;
+      results[cfg.key] = {
+        ...cfg,
+        watts: Math.round(avgW),
+        wkg: weightKg > 0 ? (avgW / weightKg) : 0,
+        startIdx: bestStart,
+        endIdx: Math.min(n - 1, bestStart + win - 1),
+        midIdx,
+        km
+      };
+    }
+    return results;
+  }
+
+  function ensureBestPowerUi() {
+    const card = document.getElementById("rideDebriefCard");
+    if (!card) return null;
+    let wrap = document.getElementById("rideStreamWrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "rideStreamWrap";
+      wrap.style.cssText = "background:#0f172a;border:1px solid var(--border);border-radius:12px;padding:11px;margin-bottom:10px;";
+      const zoneWrap = document.getElementById("postRideZoneWrap");
+      if (zoneWrap && zoneWrap.parentNode === card) {
+        card.insertBefore(wrap, zoneWrap);
+      } else {
+        card.appendChild(wrap);
+      }
+    }
+    if (!wrap.dataset.v481) {
+      wrap.dataset.v481 = "1";
+      wrap.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <div>
+            <div class="kpi-label" style="color:var(--accent);font-size:11px;">Ride Debrief · Best Power on Map</div>
+            <div id="rideStreamSummary" class="sub" style="font-size:11px;color:var(--muted);">Loading streams...</div>
+          </div>
+          <div id="bpToggleBar" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"></div>
+        </div>
+        <div id="rideStreamNotice" class="sub" style="display:none;font-size:12px;color:var(--amber);margin-bottom:6px;"></div>
+        <div id="bpMapWrap" style="position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(51,65,85,0.8);background:radial-gradient(circle at 30% 20%, #16243a 0%, #0b1322 70%);margin-bottom:8px;">
+          <canvas id="bpMapCanvas" style="width:100%;height:195px;display:block;"></canvas>
+          <div id="bpMapEmptyBadge" style="display:none;position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;padding:3px 9px;font-size:10.5px;color:#cbd5e1;">Indoor / No GPS track</div>
+        </div>
+        <canvas id="bpProfileCanvas" style="width:100%;height:116px;display:block;border-radius:8px;background:#0b1322;border:1px solid rgba(51,65,85,0.65);margin-bottom:8px;"></canvas>
+        <div style="font-size:11.5px;font-weight:800;color:#e2e8f0;margin-bottom:6px;">Best Power Efforts <span style="color:var(--muted);font-weight:500;">(Intervals.icu Streams)</span></div>
+        <div id="bpEffortCards" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px;"></div>
+        <div id="bpCoachNote" style="display:none;background:rgba(30,41,59,0.75);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.45;color:#e2e8f0;"></div>
+      `;
+    }
+    return {
+      wrap,
+      summary: document.getElementById("rideStreamSummary"),
+      toggleBar: document.getElementById("bpToggleBar"),
+      notice: document.getElementById("rideStreamNotice"),
+      mapWrap: document.getElementById("bpMapWrap"),
+      mapCanvas: document.getElementById("bpMapCanvas"),
+      mapEmpty: document.getElementById("bpMapEmptyBadge"),
+      profileCanvas: document.getElementById("bpProfileCanvas"),
+      cards: document.getElementById("bpEffortCards"),
+      coachNote: document.getElementById("bpCoachNote")
+    };
+  }
+
+  function renderTogglePills(ui) {
+    if (!ui.toggleBar) return;
+    ui.toggleBar.innerHTML = EFFORT_CONFIGS.map((cfg) => {
+      const on = !!activeEffortFilter[cfg.key];
+      const hasData = !!lastBestEfforts[cfg.key];
+      return `<button type="button" data-bp-key="${cfg.key}" style="padding:3px 8px;font-size:11px;font-weight:800;border-radius:6px;border:1px solid ${on ? cfg.border : "rgba(71,85,105,0.6)"};background:${on ? cfg.bg : "rgba(15,23,42,0.8)"};color:${on ? cfg.color : "#64748b"};opacity:${hasData ? 1 : 0.45};cursor:pointer;">${cfg.shortLabel}</button>`;
+    }).join("");
+    ui.toggleBar.querySelectorAll("button[data-bp-key]").forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.getAttribute("data-bp-key");
+        activeEffortFilter[k] = !activeEffortFilter[k];
+        renderAllVisuals(lastStreamsData, lastRideObj, lastBestEfforts);
+      };
+    });
+  }
+
+  function extractValidLatLng(streams) {
+    const raw = Array.isArray(streams?.latlng) ? streams.latlng : [];
+    const pts = [];
+    for (const p of raw) {
+      if (!Array.isArray(p) || p.length < 2) continue;
+      const lat = Number(p[0]), lng = Number(p[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) continue;
+      pts.push([lat, lng]);
+    }
+    return pts;
+  }
+
+  function drawMapCanvas(ui, streams, efforts) {
+    const canvas = ui.mapCanvas;
+    if (!canvas) return;
+    const pts = extractValidLatLng(streams);
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(260, Math.floor(rect.width || canvas.clientWidth || 520));
+    const cssH = Math.max(150, Math.floor(rect.height || 195));
+    canvas.width = cssW * dpr;
+    canvas.height = cssH * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    ctx.strokeStyle = "rgba(56,189,248,0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 20; x < cssW; x += 34) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cssH); ctx.stroke(); }
+    for (let y = 20; y < cssH; y += 34) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssW, y); ctx.stroke(); }
+
+    if (pts.length < 5) {
+      if (ui.mapEmpty) ui.mapEmpty.style.display = "block";
+      ctx.fillStyle = "rgba(148,163,184,0.72)";
+      ctx.font = "600 12px -apple-system, BlinkMacSystemFont, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("No GPS route data for this ride — effort profile shown below", cssW / 2, cssH / 2 + 4);
+      return;
+    }
+    if (ui.mapEmpty) ui.mapEmpty.style.display = "none";
+
+    let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+    for (const [lat, lng] of pts) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
+    const pad = 28;
+    const latSpan = Math.max(1e-5, maxLat - minLat);
+    const lngSpan = Math.max(1e-5, maxLng - minLng);
+    const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
+    const scale = Math.min((cssW - pad * 2) / (lngSpan * cosLat), (cssH - pad * 2) / latSpan);
+    const offX = (cssW - lngSpan * cosLat * scale) / 2;
+    const offY = (cssH - latSpan * scale) / 2;
+
+    const toXY = (p) => [
+      offX + (p[1] - minLng) * cosLat * scale,
+      cssH - (offY + (p[0] - minLat) * scale)
+    ];
+
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const [x, y] = toXY(p);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = "rgba(125,211,252,0.55)";
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    const denom = Math.max(1, (streams.watts?.length || pts.length) - 1);
+    const labels = [];
+    for (const cfg of [...EFFORT_CONFIGS].reverse()) {
+      const eff = efforts[cfg.key];
+      if (!eff || !activeEffortFilter[cfg.key]) continue;
+      const s = Math.min(pts.length - 1, Math.floor((eff.startIdx / denom) * (pts.length - 1)));
+      const e = Math.min(pts.length - 1, Math.floor((eff.endIdx / denom) * (pts.length - 1)));
+      ctx.beginPath();
+      for (let i = s; i <= e; i++) {
+        const [x, y] = toXY(pts[i]);
+        if (i === s) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = cfg.color;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      const mid = pts[Math.floor((s + e) / 2)];
+      const [mx, my] = toXY(mid);
+      ctx.beginPath();
+      ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = cfg.color;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#0b1120";
+      ctx.stroke();
+
+      labels.push({ cfg, eff, mx, my });
+    }
+
+    const placed = [];
+    ctx.font = "700 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    for (const item of labels) {
+      const text = `${item.cfg.shortLabel}: ${item.eff.watts} W`;
+      const tw = ctx.measureText(text).width + 12;
+      const th = 18;
+      let bx = Math.min(cssW - tw - 6, Math.max(6, item.mx - tw / 2));
+      let by = item.my < 36 ? item.my + 10 : item.my - 26;
+      by = Math.min(cssH - th - 6, Math.max(6, by));
+
+      let guard = 0;
+      while (guard++ < 8 && placed.some((r) => !(bx + tw < r.x || bx > r.x + r.w || by + th < r.y || by > r.y + r.h))) {
+        by = by + th + 6 <= cssH - 6 ? by + th + 6 : Math.max(6, by - (th + 6));
+      }
+      placed.push({ x: bx, y: by, w: tw, h: th });
+
+      ctx.fillStyle = "rgba(15,23,42,0.94)";
+      ctx.strokeStyle = item.cfg.border;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(bx, by, tw, th, 5) : ctx.rect(bx, by, tw, th);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = item.cfg.color;
+      ctx.textAlign = "left";
+      ctx.fillText(text, bx + 6, by + 12.5);
+    }
+  }
+
+  function drawProfileCanvas(ui, streams, efforts) {
+    const canvas = ui.profileCanvas;
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(260, Math.floor(rect.width || canvas.clientWidth || 520));
+    const cssH = Math.max(90, Math.floor(rect.height || 116));
+    canvas.width = cssW * dpr;
+    canvas.height = cssH * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+
+    const watts = Array.isArray(streams?.watts) ? streams.watts : [];
+    const alt = Array.isArray(streams?.altitude) ? streams.altitude : [];
+    const hasAlt = alt.some((v) => typeof v === "number" && Number.isFinite(v));
+    const hasWatts = watts.some((v) => typeof v === "number" && v > 0);
+    if (!hasAlt && !hasWatts) return;
+
+    const pad = { l: 8, r: 8, t: 10, b: 20 };
+    const plotW = cssW - pad.l - pad.r;
+    const plotH = cssH - pad.t - pad.b;
+
+    const drawLine = (arr, color, fill, lw) => {
+      let min = Infinity, max = -Infinity;
+      for (const v of arr) { if (typeof v === "number" && Number.isFinite(v)) { if (v < min) min = v; if (v > max) max = v; } }
+      if (!Number.isFinite(min) || !Number.isFinite(max)) return;
+      if (max === min) max = min + 1;
+      const step = Math.max(1, Math.floor(arr.length / 260));
+      ctx.beginPath();
+      let started = false, fx = pad.l, lx = pad.l;
+      for (let i = 0; i < arr.length; i += step) {
+        const v = arr[i];
+        if (typeof v !== "number" || !Number.isFinite(v)) continue;
+        const x = pad.l + (i / Math.max(1, arr.length - 1)) * plotW;
+        const y = pad.t + plotH - ((v - min) / (max - min)) * plotH;
+        if (!started) { ctx.moveTo(x, y); fx = x; started = true; } else ctx.lineTo(x, y);
+        lx = x;
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      if (fill) {
+        ctx.lineTo(lx, pad.t + plotH);
+        ctx.lineTo(fx, pad.t + plotH);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+    };
+
+    const n = Math.max(1, (hasWatts ? watts.length : alt.length) - 1);
+    const activeMarkers = [];
+    for (const cfg of EFFORT_CONFIGS) {
+      const eff = efforts[cfg.key];
+      if (!eff || !activeEffortFilter[cfg.key]) continue;
+      const x1 = pad.l + (eff.startIdx / n) * plotW;
+      const x2 = pad.l + (eff.endIdx / n) * plotW;
+      ctx.fillStyle = cfg.bg;
+      ctx.fillRect(x1, pad.t, Math.max(3, x2 - x1), plotH);
+      const xm = (x1 + x2) / 2;
+      ctx.strokeStyle = cfg.color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(xm, pad.t);
+      ctx.lineTo(xm, pad.t + plotH);
+      ctx.stroke();
+      activeMarkers.push({ cfg, xm });
+    }
+
+    if (hasAlt) drawLine(alt, "rgba(148,163,184,0.7)", "rgba(148,163,184,0.16)", 1.35);
+    if (hasWatts) drawLine(watts, "rgba(56,189,248,0.88)", "rgba(56,189,248,0.10)", 1.15);
+
+    activeMarkers.sort((a, b) => a.xm - b.xm);
+    let lastRight = -Infinity;
+    ctx.font = "700 9.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    for (const m of activeMarkers) {
+      const w = ctx.measureText(m.cfg.shortLabel).width + 6;
+      let x = Math.min(cssW - pad.r - w / 2, Math.max(pad.l + w / 2, m.xm));
+      if (x - w / 2 < lastRight + 3) x = lastRight + 3 + w / 2;
+      lastRight = x + w / 2;
+      ctx.fillStyle = m.cfg.color;
+      ctx.textAlign = "center";
+      ctx.fillText(m.cfg.shortLabel, x, cssH - 4);
+    }
+  }
+
+  function renderEffortCards(ui, efforts) {
+    if (!ui.cards) return;
+    ui.cards.innerHTML = EFFORT_CONFIGS.map((cfg) => {
+      const eff = efforts[cfg.key];
+      if (!eff) {
+        return `<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(51,65,85,0.6);border-radius:9px;padding:7px 6px;">
+          <div style="font-size:10px;color:#64748b;font-weight:700;">${cfg.label}</div>
+          <div style="font-size:14px;font-weight:800;color:#475569;">--</div>
+          <div style="font-size:9.5px;color:#475569;">N/A</div>
+        </div>`;
+      }
+      const kmTxt = eff.km != null ? `at km ${eff.km.toFixed(1)}` : "Peak window";
+      return `<div style="background:${cfg.bg};border:1px solid ${cfg.border};border-radius:9px;padding:7px 6px;">
+        <div style="font-size:10px;color:${cfg.color};font-weight:700;">${cfg.label}</div>
+        <div style="font-size:15px;font-weight:900;color:#f8fafc;line-height:1.15;">${eff.watts} W</div>
+        <div style="font-size:10px;color:#cbd5e1;">${eff.wkg.toFixed(2)} W/kg</div>
+        <div style="font-size:9.5px;color:#94a3b8;margin-top:2px;">${kmTxt}</div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderCoachNote(ui, ride, efforts) {
+    if (!ui.coachNote) return;
+    const e5m = efforts["5m"];
+    const e20m = efforts["20m"];
+    const e5s = efforts["5s"];
+    if (!e5m && !e20m && !e5s) {
+      ui.coachNote.style.display = "none";
+      return;
+    }
+    const name = ride?.name || "this ride";
+    let msg = "";
+    if (e5m) {
+      msg = `Your best 5-minute effort on ${name} was ${e5m.watts} W (${e5m.wkg.toFixed(2)} W/kg)${e5m.km != null ? ` around km ${e5m.km.toFixed(1)}` : ""}.`;
+      if (e20m) msg += ` You also held ${e20m.watts} W (${e20m.wkg.toFixed(2)} W/kg) for 20 minutes.`;
+    } else if (e5s) {
+      msg = `Peak sprint power hit ${e5s.watts} W (${e5s.wkg.toFixed(2)} W/kg)${e5s.km != null ? ` at km ${e5s.km.toFixed(1)}` : ""}.`;
+    }
+    ui.coachNote.innerHTML = `<strong style="color:#38bdf8;">Coach Ana:</strong> "${msg}"`;
+    ui.coachNote.style.display = "block";
+  }
+
+  function renderAllVisuals(streams, ride, efforts) {
+    const ui = ensureBestPowerUi();
+    if (!ui) return;
+    renderTogglePills(ui);
+    drawMapCanvas(ui, streams, efforts);
+    drawProfileCanvas(ui, streams, efforts);
+    renderEffortCards(ui, efforts);
+    renderCoachNote(ui, ride, efforts);
+    if (ui.summary) {
+      const pts = (streams?.watts || streams?.altitude || []).length || 0;
+      const distKm = ride?.distance ? `${(ride.distance / 1000).toFixed(1)} km` : "";
+      const hasGps = extractValidLatLng(streams).length >= 5;
+      const tag = hasGps ? "GPS" : "Indoor";
+      ui.summary.textContent = [distKm, pts ? `${pts.toLocaleString()} pts` : "", tag].filter(Boolean).join(" • ") || "Loaded";
+    }
+  }
+
+  async function loadDebriefStreamsForRide(ride) {
+    const ui = ensureBestPowerUi();
+    lastRideObj = ride;
+    if (!ride || !ride.id) {
+      if (ui && ui.summary) ui.summary.textContent = "No ride selected";
+      if (ui && ui.notice) { ui.notice.textContent = "No power stream available."; ui.notice.style.display = "block"; }
+      return;
+    }
+    if (ui && ui.summary) ui.summary.textContent = "Loading streams...";
+    if (ui && ui.notice) ui.notice.style.display = "none";
+    try {
+      const streams = await fetchActivityStreams(ride.id);
+      lastStreamsData = streams;
+      const hasWatts = Array.isArray(streams?.watts) && streams.watts.some((v) => typeof v === "number" && v > 0);
+      if (!hasWatts && ui && ui.notice) {
+        ui.notice.textContent = "No power stream available for this ride.";
+        ui.notice.style.display = "block";
+      }
+      const weightKg = getRiderWeightKg();
+      lastBestEfforts = computeBestEfforts(streams, weightKg);
+      renderAllVisuals(streams, ride, lastBestEfforts);
+    } catch (err) {
+      if (ui && ui.summary) ui.summary.textContent = "Stream unavailable";
+      if (ui && ui.notice) {
+        ui.notice.textContent = "Stream fetch failed: " + (err && err.message ? err.message : String(err));
+        ui.notice.style.display = "block";
+      }
+    }
+  }
+
+  function installHooks() {
+    if (typeof renderRidesTab === "function" && !renderRidesTab.__streamsHooked) {
+      const orig = renderRidesTab;
+      renderRidesTab = function (...args) {
+        const res = orig.apply(this, args);
+        const rides = Array.isArray(cachedRides) ? cachedRides : [];
+        const ride = rides.find((r) => String(r.id) === String(selectedDebriefRideId)) || rides[0] || null;
+        loadDebriefStreamsForRide(ride);
+        return res;
+      };
+      renderRidesTab.__streamsHooked = true;
+      window.renderRidesTab = renderRidesTab;
+    }
+    if (typeof selectDebriefRide === "function" && !selectDebriefRide.__streamsHooked) {
+      const origSel = selectDebriefRide;
+      selectDebriefRide = function (activityId, ...rest) {
+        const res = origSel.call(this, activityId, ...rest);
+        const rides = Array.isArray(cachedRides) ? cachedRides : [];
+        const ride = rides.find((r) => String(r.id) === String(activityId)) || null;
+        if (ride) loadDebriefStreamsForRide(ride);
+        return res;
+      };
+      selectDebriefRide.__streamsHooked = true;
+      window.selectDebriefRide = selectDebriefRide;
+    }
+  }
+
+  window.fetchActivityStreams = fetchActivityStreams;
+  window.loadDebriefStreamsForRide = loadDebriefStreamsForRide;
+
+  installHooks();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      installHooks();
+      ensureBestPowerUi();
+    });
+  } else {
+    ensureBestPowerUi();
+  }
+})();
