@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=474").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=472").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -910,7 +910,6 @@ function extractEstimatedFtpFromCurve(curveObj) {
       renderPowerProfileCard();
         if (typeof renderScienceAiBar === "function") renderScienceAiBar();
       renderNutritionCard();
-      renderCoachSummaryCard();
       drawTrendChart();
       drawDailyLoadChart();
       renderMallorcaTab();
@@ -2585,7 +2584,6 @@ Schema per day:
       const inlineWrap = document.getElementById("debriefInlineAnalysisWrap");
       if (inlineWrap) inlineWrap.style.display = "none";
       renderRidesTab();
-      try { const _r = getSelectedDebriefRide(); if (_r) loadDebriefPowerMapForRide(_r); } catch(e) {}
       if (scrollTop) {
         document.getElementById("rideDebriefCard")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
@@ -7210,503 +7208,347 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
+// --- Integrated Intervals.icu Activity Streams Module (v476) ---
+// Coach Ana · Intervals.icu Activity Streams Fetcher & Debrief Chart Drop-In
+// Compatible with index_8.html (v471) and existing app.js globals (icuFetch, cachedRides, selectedDebriefRideId, getEffectiveFtp, escHtml).
 
-    function renderCoachSummaryCard() {
-      const host = document.getElementById("coachSummaryCard");
-      if (!host) return;
+(function () {
+  const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v1_";
+  const STREAM_MEMORY_CACHE = new Map();
+  const STREAM_INFLIGHT = new Map();
 
-      const latest = (Array.isArray(cachedWellness) && cachedWellness.length) ? (cachedWellness[cachedWellness.length - 1] || {}) : {};
-      const ctl = latest.ctl != null ? Math.round(latest.ctl) : null;
-      const atl = latest.atl != null ? Math.round(latest.atl) : null;
-      const tsb = (ctl != null && atl != null) ? Math.round(ctl - atl) : null;
-      const wt = getLatestWeight();
-      const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
-      const prof = get42dPowerProfile(wt);
-      const p4m = prof?.peaks?.["4m"] || null;
-      const gap4m = p4m ? +(TARGET_4M_WKG - p4m.wkg).toFixed(2) : null;
-      const kgToGo = Math.max(0, +(wt - TARGET_WEIGHT).toFixed(1));
+  function getStreamCacheKey(activityId) {
+    return STREAM_CACHE_PREFIX + String(activityId || "");
+  }
 
-      let formStatus = "Balanced";
-      let formColor = "#38bdf8";
-      let formDesc = "Sync Intervals.icu to evaluate current fatigue and form balance.";
-      if (tsb != null) {
-        if (tsb >= 5) {
-          formStatus = "Fresh";
-          formColor = "#22c55e";
-          formDesc = `TSB is +${tsb} — well-rested and primed for a key 4-min VO2 or climbing session.`;
-        } else if (tsb >= -15) {
-          formStatus = "Productive";
-          formColor = "#38bdf8";
-          formDesc = `TSB is ${tsb} (CTL ${ctl ?? "--"} / ATL ${atl ?? "--"}) — ideal window to absorb steady training load.`;
-        } else if (tsb >= -25) {
-          formStatus = "Building";
-          formColor = "#f59e0b";
-          formDesc = `TSB is ${tsb} — fatigue is accumulating. Protect sleep and keep commutes easy Z1–Z2.`;
-        } else {
-          formStatus = "Fatigued";
-          formColor = "#ef4444";
-          formDesc = `TSB is ${tsb} — prioritize recovery or an easy spin before adding more intensity.`;
-        }
+  function readCachedStreams(activityId) {
+    const id = String(activityId || "").trim();
+    if (!id) return null;
+    if (STREAM_MEMORY_CACHE.has(id)) return STREAM_MEMORY_CACHE.get(id);
+    try {
+      const raw = localStorage.getItem(getStreamCacheKey(id));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.ts && (Date.now() - parsed.ts) < 1000 * 60 * 60 * 24 * 7) {
+        STREAM_MEMORY_CACHE.set(id, parsed.data);
+        return parsed.data;
       }
+    } catch (_) {}
+    return null;
+  }
 
-      const climbStatus = gap4m != null
-        ? (gap4m <= 0 ? "Target Hit" : `+${gap4m.toFixed(2)} W/kg`)
-        : `${TARGET_4M_WKG.toFixed(1)} W/kg`;
-      const climbDesc = p4m
-        ? `4m peak is ${p4m.watts}W (${p4m.wkg.toFixed(2)} W/kg) at ${wt.toFixed(1)} kg vs ${TARGET_4M_WKG.toFixed(1)} W/kg goal.`
-        : `Target ${Math.round(TARGET_4M_WKG * TARGET_WEIGHT)}W at ${TARGET_WEIGHT.toFixed(1)} kg goal weight.`;
-
-      const weightStatus = kgToGo <= 0 ? "On Target" : `-${kgToGo.toFixed(1)} kg`;
-      const weightDesc = kgToGo <= 0
-        ? `Holding ${wt.toFixed(1)} kg target — maintain ${Math.round(wt * 1.8)}g protein/day to preserve FTP (${ftp}W).`
-        : `${wt.toFixed(1)} kg now → ${TARGET_WEIGHT.toFixed(1)} kg goal. Fuel rides, run deficit off-bike.`;
-
-      host.innerHTML = `
-        <div class="card" style="padding:12px 14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <div class="kpi-label" style="color:#f8fafc;">Coach's Summary</div>
-            <span class="sub" style="font-size:11px; color:var(--accent); font-weight:700;">Live Snapshot</span>
-          </div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px;">
-              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0;">
-                <span style="width:8px; height:8px; border-radius:50%; background:${formColor}; margin-top:6px; flex-shrink:0;"></span>
-                <div style="min-width:0;">
-                  <div style="font-size:13.5px; font-weight:700; color:var(--text);">Form &amp; Readiness</div>
-                  <div class="sub" style="font-size:12px; margin-top:1px;">${escapeHtml(formDesc)}</div>
-                </div>
-              </div>
-              <span style="font-size:11px; font-weight:800; color:${formColor}; background:rgba(15,23,42,0.9); border:1px solid ${formColor}66; border-radius:999px; padding:2px 8px; white-space:nowrap; flex-shrink:0;">${escapeHtml(formStatus)}</span>
-            </div>
-            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px;">
-              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0;">
-                <span style="width:8px; height:8px; border-radius:50%; background:#22c55e; margin-top:6px; flex-shrink:0;"></span>
-                <div style="min-width:0;">
-                  <div style="font-size:13.5px; font-weight:700; color:var(--text);">4-Min Climbing Target</div>
-                  <div class="sub" style="font-size:12px; margin-top:1px;">${escapeHtml(climbDesc)}</div>
-                </div>
-              </div>
-              <span style="font-size:11px; font-weight:800; color:#22c55e; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.45); border-radius:999px; padding:2px 8px; white-space:nowrap; flex-shrink:0;">${escapeHtml(climbStatus)}</span>
-            </div>
-            <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; background:#0f172a; border:1px solid var(--border); border-radius:9px; padding:9px 11px;">
-              <div style="display:flex; align-items:flex-start; gap:8px; min-width:0;">
-                <span style="width:8px; height:8px; border-radius:50%; background:#f59e0b; margin-top:6px; flex-shrink:0;"></span>
-                <div style="min-width:0;">
-                  <div style="font-size:13.5px; font-weight:700; color:var(--text);">Body Comp &amp; Power</div>
-                  <div class="sub" style="font-size:12px; margin-top:1px;">${escapeHtml(weightDesc)}</div>
-                </div>
-              </div>
-              <span style="font-size:11px; font-weight:800; color:#f59e0b; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.45); border-radius:999px; padding:2px 8px; white-space:nowrap; flex-shrink:0;">${escapeHtml(weightStatus)}</span>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-
-    // =========================================================================
-    // RIDE DEBRIEF: BEST POWER ON MAP (Leaflet + Intervals.icu Streams)
-    // =========================================================================
-    let dpmLeafletMap = null;
-    let dpmLayerGroup = null;
-    let dpmCurrentFilter = "all";
-    let dpmLastLoadedRideId = null;
-    let dpmStreamsCache = {};
-    let dpmCurrentPeaks = null;
-    let dpmCurrentStreams = null;
-
-    const DPM_EFFORTS = [
-      { key: "5s",  sec: 5,    label: "5s Sprint",  shortLabel: "5s Peak",  color: "#f43f5e", pinClass: "dpm-pin-5s",  bg: "rgba(244,63,94,0.16)",  badge: "Ride Max" },
-      { key: "1m",  sec: 60,   label: "1m Power",   shortLabel: "1m Peak",  color: "#f97316", pinClass: "dpm-pin-1m",  bg: "rgba(249,115,22,0.16)", badge: "Anaerobic" },
-      { key: "5m",  sec: 300,  label: "5m Peak",    shortLabel: "5m Peak",  color: "#eab308", pinClass: "dpm-pin-5m",  bg: "rgba(234,179,8,0.16)",  badge: "VO2 Max" },
-      { key: "20m", sec: 1200, label: "20m Power",  shortLabel: "20m Peak", color: "#38bdf8", pinClass: "dpm-pin-20m", bg: "rgba(56,189,248,0.16)", badge: "Threshold" }
-    ];
-
-    function setDebriefPowerFilter(dur) {
-      dpmCurrentFilter = dur || "all";
-      document.querySelectorAll("#dpmFilterPills .dpm-pill").forEach(btn => {
-        btn.classList.toggle("active", btn.getAttribute("data-dur") === dpmCurrentFilter);
-      });
-      document.querySelectorAll("#debriefBestEffortsGrid .dpm-effort-card").forEach(card => {
-        card.classList.toggle("active", card.getAttribute("data-dur") === dpmCurrentFilter);
-      });
-      if (dpmCurrentStreams && dpmCurrentPeaks) {
-        renderDebriefPowerMapLayers(dpmCurrentStreams, dpmCurrentPeaks);
-        renderDebriefPowerProfile(dpmCurrentStreams, dpmCurrentPeaks);
+  function writeCachedStreams(activityId, data) {
+    const id = String(activityId || "").trim();
+    if (!id) return;
+    STREAM_MEMORY_CACHE.set(id, data);
+    try {
+      // Prune oldest stream cache entries if localStorage gets tight
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(STREAM_CACHE_PREFIX)) keys.push(k);
       }
-    }
-
-    async function fetchActivityStreamsForDebrief(activityId) {
-      if (dpmStreamsCache[activityId]) return dpmStreamsCache[activityId];
-      const apiKey = (typeof getApiKey === "function" ? getApiKey() : (localStorage.getItem("intervals_api_key") || "")).trim();
-      if (!apiKey || !activityId) return null;
-
-      const authHeader = "Basic " + btoa("API_KEY:" + apiKey);
-      const url = `https://intervals.icu/api/v1/activity/${encodeURIComponent(activityId)}/streams.json?types=time,watts,altitude,distance,latlng`;
-      const res = await fetch(url, { headers: { Authorization: authHeader } });
-      if (!res.ok) throw new Error("Streams HTTP " + res.status);
-      const raw = await res.json();
-
-      // Normalize array-of-objects response from Intervals.icu
-      const out = { time: [], watts: [], altitude: [], distance: [], latlng: [] };
-      if (Array.isArray(raw)) {
-        raw.forEach(s => {
-          if (s && s.type && Array.isArray(s.data)) out[s.type] = s.data;
-        });
-      } else if (raw && typeof raw === "object") {
-        ["time", "watts", "altitude", "distance", "latlng"].forEach(k => {
-          if (Array.isArray(raw[k])) out[k] = raw[k];
-        });
+      if (keys.length > 30) {
+        keys.sort().slice(0, keys.length - 30).forEach((k) => localStorage.removeItem(k));
       }
-      dpmStreamsCache[activityId] = out;
+      localStorage.setItem(getStreamCacheKey(id), JSON.stringify({ ts: Date.now(), data }));
+    } catch (_) {}
+  }
+
+  function normalizeStreamsPayload(payload) {
+    const out = {
+      time: null,
+      distance: null,
+      watts: null,
+      heartrate: null,
+      cadence: null,
+      altitude: null,
+      velocity_smooth: null,
+      rawTypes: []
+    };
+    if (!payload) return out;
+
+    const assignChannel = (type, arr) => {
+      if (!Array.isArray(arr) || !arr.length) return;
+      const key = String(type || "").toLowerCase();
+      out.rawTypes.push(key);
+      if (key === "time" || key === "seconds") out.time = arr;
+      else if (key === "distance") out.distance = arr;
+      else if (key === "watts" || key === "power" || key === "watts_calc") {
+        if (!out.watts || key === "watts") out.watts = arr;
+      } else if (key === "heartrate" || key === "hr") out.heartrate = arr;
+      else if (key === "cadence") out.cadence = arr;
+      else if (key === "altitude" || key === "elevation" || key === "fixed_altitude") out.altitude = arr;
+      else if (key === "velocity_smooth" || key === "speed") out.velocity_smooth = arr;
+    };
+
+    if (Array.isArray(payload)) {
+      for (const item of payload) {
+        if (!item || typeof item !== "object") continue;
+        const type = item.type || item.name || item.stream;
+        const data = item.data || item.values;
+        if (type && Array.isArray(data)) assignChannel(type, data);
+      }
       return out;
     }
 
-    function computeBestRollingEfforts(streams) {
-      const watts = streams.watts || [];
-      const time = streams.time || [];
-      const dist = streams.distance || [];
-      const alt = streams.altitude || [];
-      const n = watts.length;
-      if (!n) return {};
-
-      // Build prefix sum for fast rolling averages (handles 1s or ~uniform sampling)
-      const hasTime = time.length === n && time[n - 1] > time[0];
-      const avgDt = hasTime ? (time[n - 1] - time[0]) / Math.max(1, n - 1) : 1;
-      const prefix = new Float64Array(n + 1);
-      for (let i = 0; i < n; i++) {
-        const w = Number(watts[i]);
-        prefix[i + 1] = prefix[i] + (Number.isFinite(w) && w > 0 ? w : 0);
+    if (typeof payload === "object") {
+      // Some ICU responses wrap streams under { streams: [...] } or { data: {...} }
+      if (Array.isArray(payload.streams)) return normalizeStreamsPayload(payload.streams);
+      for (const [k, v] of Object.entries(payload)) {
+        if (Array.isArray(v)) {
+          assignChannel(k, v);
+        } else if (v && typeof v === "object" && Array.isArray(v.data)) {
+          assignChannel(v.type || k, v.data);
+        }
       }
+    }
+    return out;
+  }
 
-      const peaks = {};
-      DPM_EFFORTS.forEach(cfg => {
-        const win = Math.max(1, Math.round(cfg.sec / Math.max(0.5, avgDt)));
-        if (win >= n) {
-          peaks[cfg.key] = null;
-          return;
-        }
-        let bestSum = -1;
-        let bestStart = 0;
-        for (let i = 0; i <= n - win; i++) {
-          const sum = prefix[i + win] - prefix[i];
-          if (sum > bestSum) {
-            bestSum = sum;
-            bestStart = i;
-          }
-        }
-        const bestEnd = Math.min(n - 1, bestStart + win - 1);
-        const avgW = Math.round(bestSum / win);
-        const kmMark = dist.length === n ? (dist[bestStart] / 1000) : null;
-        let gradPct = null;
-        if (alt.length === n && dist.length === n) {
-          const dAlt = (alt[bestEnd] || 0) - (alt[bestStart] || 0);
-          const dDist = (dist[bestEnd] || 0) - (dist[bestStart] || 0);
-          if (dDist > 30) gradPct = (dAlt / dDist) * 100;
-        }
-        peaks[cfg.key] = {
-          ...cfg,
-          watts: avgW,
-          startIdx: bestStart,
-          endIdx: bestEnd,
-          midIdx: Math.floor((bestStart + bestEnd) / 2),
-          km: kmMark,
-          gradPct: gradPct
-        };
-      });
-      return peaks;
+  async function fetchActivityStreams(activityId, force = false) {
+    const id = String(activityId || "").trim();
+    if (!id) return null;
+
+    if (!force) {
+      const cached = readCachedStreams(id);
+      if (cached) return cached;
+    }
+    if (STREAM_INFLIGHT.has(id)) return STREAM_INFLIGHT.get(id);
+
+    const promise = (async () => {
+      if (typeof window.icuFetch !== "function") {
+        throw new Error("icuFetch is not available yet.");
+      }
+      const types = "time,distance,watts,heartrate,cadence,altitude";
+      const path = `/api/v1/activity/${encodeURIComponent(id)}/streams?types=${encodeURIComponent(types)}`;
+      const raw = await window.icuFetch(path);
+      const normalized = normalizeStreamsPayload(raw);
+      writeCachedStreams(id, normalized);
+      return normalized;
+    })();
+
+    STREAM_INFLIGHT.set(id, promise);
+    try {
+      return await promise;
+    } finally {
+      STREAM_INFLIGHT.delete(id);
+    }
+  }
+
+  function ensureStreamUiElements() {
+    const card = document.getElementById("rideDebriefCard");
+    if (!card) return null;
+    let wrap = document.getElementById("rideStreamWrap");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "rideStreamWrap";
+      wrap.style.cssText = "background:#0f172a;border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:10px;";
+      wrap.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <div class="kpi-label">Activity Streams</div>
+          <div id="rideStreamSummary" class="sub" style="color:var(--muted);font-size:11.5px;">Loading...</div>
+        </div>
+        <div id="rideStreamNotice" class="sub" style="display:none;font-size:12px;color:var(--amber);margin-bottom:6px;"></div>
+        <canvas id="rideStreamCanvas" style="width:100%;height:175px;display:block;"></canvas>
+        <div id="rideStreamLegend" class="legend" style="margin-top:6px;"></div>
+      `;
+      const zoneWrap = document.getElementById("postRideZoneWrap");
+      if (zoneWrap && zoneWrap.parentNode === card) {
+        card.insertBefore(wrap, zoneWrap);
+      } else {
+        card.appendChild(wrap);
+      }
+    }
+    return {
+      wrap,
+      summary: document.getElementById("rideStreamSummary"),
+      notice: document.getElementById("rideStreamNotice"),
+      canvas: document.getElementById("rideStreamCanvas"),
+      legend: document.getElementById("rideStreamLegend")
+    };
+  }
+
+  function downsample(arr, maxPts = 360) {
+    if (!Array.isArray(arr) || arr.length <= maxPts) return arr || [];
+    const step = arr.length / maxPts;
+    const out = [];
+    for (let i = 0; i < maxPts; i++) {
+      out.push(arr[Math.floor(i * step)]);
+    }
+    return out;
+  }
+
+  function drawSeries(ctx, values, w, h, pad, color, lineWidth = 1.5, fillAlpha = 0) {
+    const nums = values.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
+    let min = Infinity, max = -Infinity;
+    for (const v of nums) {
+      if (v === null) continue;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return null;
+    if (max === min) max = min + 1;
+
+    const plotW = w - pad.l - pad.r;
+    const plotH = h - pad.t - pad.b;
+    const n = nums.length;
+
+    ctx.save();
+    ctx.beginPath();
+    let started = false;
+    let firstX = pad.l;
+    let lastX = pad.l;
+
+    for (let i = 0; i < n; i++) {
+      const v = nums[i];
+      if (v === null) {
+        started = false;
+        continue;
+      }
+      const x = pad.l + (n > 1 ? (i / (n - 1)) * plotW : 0);
+      const y = pad.t + plotH - ((v - min) / (max - min)) * plotH;
+      if (!started) {
+        ctx.moveTo(x, y);
+        firstX = x;
+        started = true;
+      } else {
+        ctx.lineTo(x, y);
+      }
+      lastX = x;
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+
+    if (fillAlpha > 0 && n > 1) {
+      ctx.lineTo(lastX, pad.t + plotH);
+      ctx.lineTo(firstX, pad.t + plotH);
+      ctx.closePath();
+      ctx.fillStyle = fillAlpha;
+      ctx.fill();
+    }
+    ctx.restore();
+    return { min: Math.round(min), max: Math.round(max) };
+  }
+
+  function renderRideStreamChart(streams) {
+    const ui = ensureStreamUiElements();
+    if (!ui || !ui.canvas) return;
+
+    const hasWatts = Array.isArray(streams?.watts) && streams.watts.some((v) => typeof v === "number" && v > 0);
+    const hasHr = Array.isArray(streams?.heartrate) && streams.heartrate.some((v) => typeof v === "number" && v > 0);
+    const hasCad = Array.isArray(streams?.cadence) && streams.cadence.some((v) => typeof v === "number" && v > 0);
+    const hasAlt = Array.isArray(streams?.altitude) && streams.altitude.some((v) => typeof v === "number" && Number.isFinite(v));
+
+    if (ui.notice) {
+      if (!hasWatts) {
+        ui.notice.textContent = "No power stream available for this ride.";
+        ui.notice.style.display = "block";
+      } else {
+        ui.notice.style.display = "none";
+      }
     }
 
-    function ensureDebriefLeafletMap() {
-      const el = document.getElementById("debriefPowerMap");
-      if (!el || typeof L === "undefined") return null;
-      if (!dpmLeafletMap) {
-        dpmLeafletMap = L.map(el, {
-          zoomControl: true,
-          attributionControl: false
-        }).setView([51.4545, -2.5879], 11);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = ui.canvas.getBoundingClientRect();
+    const cssW = Math.max(260, Math.floor(rect.width || ui.canvas.clientWidth || 520));
+    const cssH = Math.max(120, Math.floor(rect.height || 175));
+    ui.canvas.width = cssW * dpr;
+    ui.canvas.height = cssH * dpr;
 
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-          subdomains: "abcd",
-          maxZoom: 19
-        }).addTo(dpmLeafletMap);
+    const ctx = ui.canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
 
-        dpmLayerGroup = L.layerGroup().addTo(dpmLeafletMap);
-      }
-      return dpmLeafletMap;
-    }
-
-    function renderDebriefPowerMapLayers(streams, peaks) {
-      const statusEl = document.getElementById("debriefPowerMapStatus");
-      const latlng = streams.latlng || [];
-      const validCoords = [];
-      for (let i = 0; i < latlng.length; i++) {
-        const pt = latlng[i];
-        if (Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
-          validCoords.push(pt);
-        }
-      }
-
-      if (!validCoords.length) {
-        if (statusEl) {
-          statusEl.style.display = "flex";
-          statusEl.innerHTML = `<div style="font-weight:700; color:#e2e8f0; margin-bottom:4px;">Indoor / No GPS Track</div><div>Power efforts &amp; profile below are calculated from your Intervals.icu watts stream.</div>`;
-        }
-        return;
-      }
-
-      const map = ensureDebriefLeafletMap();
-      if (!map || !dpmLayerGroup) return;
-      if (statusEl) statusEl.style.display = "none";
-
-      dpmLayerGroup.clearLayers();
-
-      // Base route polyline
-      const baseLine = L.polyline(validCoords, {
-        color: "#38bdf8",
-        weight: 3,
-        opacity: 0.45
-      }).addTo(dpmLayerGroup);
-
-      // Highlighted peak segments & pins
-      const activeBounds = [];
-      DPM_EFFORTS.forEach(cfg => {
-        const p = peaks[cfg.key];
-        if (!p) return;
-        const isVisible = dpmCurrentFilter === "all" || dpmCurrentFilter === cfg.key;
-        if (!isVisible) return;
-
-        const seg = [];
-        for (let i = p.startIdx; i <= p.endIdx && i < latlng.length; i++) {
-          const pt = latlng[i];
-          if (Array.isArray(pt) && pt.length >= 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
-            seg.push(pt);
-          }
-        }
-        if (seg.length >= 2) {
-          L.polyline(seg, {
-            color: cfg.color,
-            weight: dpmCurrentFilter === cfg.key ? 6 : 4.5,
-            opacity: 0.95
-          }).addTo(dpmLayerGroup);
-          if (dpmCurrentFilter === cfg.key) activeBounds.push(...seg);
-        }
-
-        const pinPt = latlng[p.midIdx] || seg[0];
-        if (Array.isArray(pinPt) && pinPt.length >= 2 && Number.isFinite(pinPt[0]) && Number.isFinite(pinPt[1])) {
-          const subTxt = p.km != null ? `km ${p.km.toFixed(1)}${p.gradPct != null && Math.abs(p.gradPct) >= 1.5 ? ` · ${p.gradPct.toFixed(1)}%` : ""}` : cfg.badge;
-          const icon = L.divIcon({
-            className: "",
-            html: `<div class="dpm-pin ${cfg.pinClass}">${cfg.shortLabel}: ${p.watts} W<span class="sub">${subTxt}</span></div>`,
-            iconSize: [0, 0]
-          });
-          L.marker(pinPt, { icon }).addTo(dpmLayerGroup);
-          L.circleMarker(pinPt, {
-            radius: 5,
-            color: "#ffffff",
-            weight: 2,
-            fillColor: cfg.color,
-            fillOpacity: 1
-          }).addTo(dpmLayerGroup);
-        }
-      });
-
-      setTimeout(() => {
-        try {
-          map.invalidateSize();
-          if (activeBounds.length >= 2) {
-            map.fitBounds(L.latLngBounds(activeBounds), { padding: [36, 36], maxZoom: 15 });
-          } else {
-            map.fitBounds(baseLine.getBounds(), { padding: [26, 26] });
-          }
-        } catch (e) {}
-      }, 60);
-    }
-
-    function renderDebriefPowerProfile(streams, peaks) {
-      const canvas = document.getElementById("debriefPowerProfileCanvas");
-      if (!canvas) return;
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      const W = Math.max(260, Math.round(rect.width || canvas.parentElement.clientWidth || 320));
-      const H = 120;
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
-      const ctx = canvas.getContext("2d");
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, W, H);
-
-      const watts = streams.watts || [];
-      const alt = streams.altitude || [];
-      const n = watts.length;
-      if (!n) return;
-
-      const pad = { l: 8, r: 8, t: 18, b: 18 };
-      const plotW = W - pad.l - pad.r;
-      const plotH = H - pad.t - pad.b;
-
-      // Elevation fill
-      if (alt.length === n) {
-        const minA = Math.min(...alt.filter(Number.isFinite));
-        const maxA = Math.max(...alt.filter(Number.isFinite));
-        const rangeA = Math.max(10, maxA - minA);
-        ctx.beginPath();
-        ctx.moveTo(pad.l, pad.t + plotH);
-        const step = Math.max(1, Math.floor(n / plotW));
-        for (let i = 0; i < n; i += step) {
-          const x = pad.l + (i / (n - 1)) * plotW;
-          const y = pad.t + plotH - (((alt[i] - minA) / rangeA) * plotH * 0.72);
-          ctx.lineTo(x, y);
-        }
-        ctx.lineTo(pad.l + plotW, pad.t + plotH);
-        ctx.closePath();
-        const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + plotH);
-        grad.addColorStop(0, "rgba(148,163,184,0.28)");
-        grad.addColorStop(1, "rgba(148,163,184,0.03)");
-        ctx.fillStyle = grad;
-        ctx.fill();
-      }
-
-      // Smoothed power line
-      const maxW = Math.max(300, ...watts.filter(Number.isFinite));
+    // Subtle horizontal grid
+    const pad = { l: 8, r: 8, t: 10, b: 14 };
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 3; g++) {
+      const y = pad.t + (g / 3) * (cssH - pad.t - pad.b);
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(226,232,240,0.55)";
-      ctx.lineWidth = 1.25;
-      const bucket = Math.max(1, Math.floor(n / 180));
-      let started = false;
-      for (let i = 0; i < n; i += bucket) {
-        let sum = 0, cnt = 0;
-        for (let j = i; j < Math.min(n, i + bucket); j++) {
-          if (Number.isFinite(watts[j])) { sum += watts[j]; cnt++; }
-        }
-        const avg = cnt ? sum / cnt : 0;
-        const x = pad.l + (i / (n - 1)) * plotW;
-        const y = pad.t + plotH - (avg / maxW) * plotH;
-        if (!started) { ctx.moveTo(x, y); started = true; }
-        else ctx.lineTo(x, y);
-      }
+      ctx.moveTo(pad.l, y);
+      ctx.lineTo(cssW - pad.r, y);
       ctx.stroke();
-
-      // Peak markers
-      DPM_EFFORTS.forEach(cfg => {
-        const p = peaks[cfg.key];
-        if (!p) return;
-        const isVisible = dpmCurrentFilter === "all" || dpmCurrentFilter === cfg.key;
-        if (!isVisible) return;
-
-        const x = pad.l + (p.midIdx / (n - 1)) * plotW;
-        const y = pad.t + plotH - Math.min(1, p.watts / maxW) * plotH;
-
-        ctx.beginPath();
-        ctx.strokeStyle = cfg.color;
-        ctx.lineWidth = dpmCurrentFilter === cfg.key ? 2.5 : 1.5;
-        ctx.setLineDash([3, 3]);
-        ctx.moveTo(x, pad.t);
-        ctx.lineTo(x, pad.t + plotH);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.beginPath();
-        ctx.fillStyle = cfg.color;
-        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#0b1120";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        ctx.fillStyle = cfg.color;
-        ctx.font = "700 10px -apple-system, BlinkMacSystemFont, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(cfg.key, Math.max(16, Math.min(W - 16, x)), H - 4);
-      });
     }
 
-    function renderDebriefBestEffortsGrid(peaks) {
-      const grid = document.getElementById("debriefBestEffortsGrid");
-      const wtEl = document.getElementById("dpmWeightTag");
-      if (!grid) return;
-      const wt = Number(typeof getLatestWeight === "function" ? getLatestWeight() : 86.5) || 86.5;
-      if (wtEl) wtEl.textContent = `${wt.toFixed(1)} kg`;
-
-      grid.innerHTML = DPM_EFFORTS.map(cfg => {
-        const p = peaks[cfg.key];
-        const isActive = dpmCurrentFilter === cfg.key ? "active" : "";
-        if (!p) {
-          return `<div class="dpm-effort-card" data-dur="${cfg.key}" style="opacity:0.5;">
-            <div class="dpm-effort-label">${cfg.label}</div>
-            <div class="dpm-effort-watts" style="color:#64748b;">—</div>
-            <div class="dpm-effort-wkg">Too short</div>
-          </div>`;
-        }
-        const wkg = (p.watts / wt).toFixed(1);
-        const kmTxt = p.km != null ? `at km ${p.km.toFixed(1)}` : "stream peak";
-        return `<div class="dpm-effort-card ${isActive}" data-dur="${cfg.key}" style="border-color:${isActive ? cfg.color : '#1e293b'};" onclick="setDebriefPowerFilter('${cfg.key}')">
-          <div class="dpm-effort-label">${cfg.label}</div>
-          <div class="dpm-effort-watts" style="color:${cfg.color};">${p.watts} W</div>
-          <div class="dpm-effort-wkg">${wkg} W/kg</div>
-          <div class="dpm-effort-km">${kmTxt}</div>
-          <span class="dpm-effort-badge" style="background:${cfg.bg}; color:${cfg.color};">${cfg.badge}</span>
-        </div>`;
-      }).join("");
+    const legendItems = [];
+    if (hasAlt) {
+      const range = drawSeries(ctx, downsample(streams.altitude), cssW, cssH, pad, "rgba(148,163,184,0.55)", 1.2, "rgba(148,163,184,0.14)");
+      if (range) legendItems.push(`<span style="color:#cbd5e1;"><i class="dot" style="background:#94a3b8;"></i>Elev ${range.min}–${range.max}m</span>`);
+    }
+    if (hasHr) {
+      const range = drawSeries(ctx, downsample(streams.heartrate), cssW, cssH, pad, "#f43f5e", 1.5, 0);
+      if (range) legendItems.push(`<span style="color:#fda4af;"><i class="dot" style="background:#f43f5e;"></i>HR ${range.min}–${range.max} bpm</span>`);
+    }
+    if (hasCad) {
+      const range = drawSeries(ctx, downsample(streams.cadence), cssW, cssH, pad, "#a78bfa", 1.35, 0);
+      if (range) legendItems.push(`<span style="color:#ddd6fe;"><i class="dot" style="background:#a78bfa;"></i>Cad ${range.min}–${range.max} rpm</span>`);
+    }
+    if (hasWatts) {
+      const range = drawSeries(ctx, downsample(streams.watts), cssW, cssH, pad, "#38bdf8", 1.7, "rgba(56,189,248,0.16)");
+      if (range) legendItems.push(`<span style="color:#7dd3fc;"><i class="dot" style="background:#38bdf8;"></i>Power ${range.min}–${range.max} W</span>`);
     }
 
-    function renderDebriefAnaCard(peaks, ride) {
-      const el = document.getElementById("dpmAnaText");
-      if (!el) return;
-      const p5m = peaks["5m"];
-      const p20m = peaks["20m"];
-      const p5s = peaks["5s"];
-      const parts = [];
-      if (p5m) {
-        const kmPart = p5m.km != null ? ` at km ${p5m.km.toFixed(1)}` : "";
-        const gradPart = p5m.gradPct != null && Math.abs(p5m.gradPct) >= 1.5 ? ` on a ${p5m.gradPct.toFixed(1)}% gradient` : "";
-        parts.push(`Your best 5-minute effort of ${p5m.watts} W hit${kmPart}${gradPart}.`);
-      }
-      if (p20m) {
-        parts.push(`20-minute peak held ${p20m.watts} W.`);
-      }
-      if (p5s) {
-        parts.push(`Top sprint punch reached ${p5s.watts} W.`);
-      }
-      el.textContent = parts.length ? `"${parts.join(" ")}"` : `"No power stream found on this ride."`;
+    if (ui.legend) {
+      ui.legend.innerHTML = legendItems.length
+        ? legendItems.join("")
+        : `<span class="sub">No telemetry channels returned</span>`;
     }
+    if (ui.summary) {
+      const pts = (streams?.watts || streams?.heartrate || streams?.altitude || []).length || 0;
+      ui.summary.textContent = pts ? `${pts.toLocaleString()} pts` : "No stream data";
+    }
+  }
 
-    async function loadDebriefPowerMapForRide(ride) {
-      const card = document.getElementById("debriefPowerMapCard");
-      const statusEl = document.getElementById("debriefPowerMapStatus");
-      if (!card || !ride || !ride.id) return;
-      if (dpmLastLoadedRideId === ride.id && dpmCurrentStreams && dpmCurrentPeaks) {
-        renderDebriefPowerMapLayers(dpmCurrentStreams, dpmCurrentPeaks);
-        renderDebriefPowerProfile(dpmCurrentStreams, dpmCurrentPeaks);
-        return;
+  async function loadDebriefStreamsForRide(ride) {
+    const ui = ensureStreamUiElements();
+    if (!ride || !ride.id) {
+      if (ui && ui.summary) ui.summary.textContent = "No ride selected";
+      if (ui && ui.notice) {
+        ui.notice.textContent = "No power stream available.";
+        ui.notice.style.display = "block";
       }
-
-      dpmLastLoadedRideId = ride.id;
-      if (statusEl) {
-        statusEl.style.display = "flex";
-        statusEl.innerHTML = `<div style="font-weight:700; color:#e2e8f0; margin-bottom:4px;">Loading Intervals.icu streams…</div><div>Fetching power, elevation &amp; GPS for ${ride.name || "selected ride"}.</div>`;
-      }
-
-      try {
-        const streams = await fetchActivityStreamsForDebrief(ride.id);
-        if (!streams || !streams.watts || !streams.watts.length) {
-          if (statusEl) {
-            statusEl.style.display = "flex";
-            statusEl.innerHTML = `<div style="font-weight:700; color:#e2e8f0; margin-bottom:4px;">No power stream available</div><div>This activity doesn't have power data on Intervals.icu.</div>`;
-          }
-          document.getElementById("debriefBestEffortsGrid").innerHTML = "";
-          return;
-        }
-        dpmCurrentStreams = streams;
-        dpmCurrentPeaks = computeBestRollingEfforts(streams);
-        renderDebriefBestEffortsGrid(dpmCurrentPeaks);
-        renderDebriefPowerMapLayers(dpmCurrentStreams, dpmCurrentPeaks);
-        renderDebriefPowerProfile(dpmCurrentStreams, dpmCurrentPeaks);
-        renderDebriefAnaCard(dpmCurrentPeaks, ride);
-      } catch (err) {
-        if (statusEl) {
-          statusEl.style.display = "flex";
-          statusEl.innerHTML = `<div style="font-weight:700; color:#fda4af; margin-bottom:4px;">Couldn't load ride streams</div><div>${err.message || "Check your Intervals.icu API key and try again."}</div>`;
-        }
+      return;
+    }
+    if (ui && ui.summary) ui.summary.textContent = "Loading streams...";
+    try {
+      const streams = await fetchActivityStreams(ride.id);
+      renderRideStreamChart(streams);
+    } catch (err) {
+      if (ui && ui.summary) ui.summary.textContent = "Stream unavailable";
+      if (ui && ui.notice) {
+        ui.notice.textContent = "No power stream available (stream fetch failed).";
+        ui.notice.style.display = "block";
       }
     }
+  }
+
+  // Wrap existing renderRideDebrief once app.js loads
+  function installDebriefHook() {
+    const orig = window.renderRideDebrief;
+    if (typeof orig !== "function" || orig.__streamsHooked) return;
+    const wrapped = function (...args) {
+      const res = orig.apply(this, args);
+      const rides = Array.isArray(window.cachedRides) ? window.cachedRides : [];
+      const selectedId = window.selectedDebriefRideId;
+      const ride = rides.find((r) => String(r.id) === String(selectedId)) || rides[0] || null;
+      loadDebriefStreamsForRide(ride);
+      return res;
+    };
+    wrapped.__streamsHooked = true;
+    window.renderRideDebrief = wrapped;
+  }
+
+  window.fetchActivityStreams = fetchActivityStreams;
+  window.renderRideStreamChart = renderRideStreamChart;
+  window.loadDebriefStreamsForRide = loadDebriefStreamsForRide;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", installDebriefHook);
+  } else {
+    installDebriefHook();
+  }
+  setTimeout(installDebriefHook, 0);
+})();
