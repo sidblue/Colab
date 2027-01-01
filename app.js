@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=484").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=485").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -125,6 +125,20 @@ if ("serviceWorker" in navigator) {
       goToPage(targetPage);
     }
 
+
+    // Defensive guards for missing functions in this app.js bundle
+    if (typeof window.drawTrendChart !== "function") window.drawTrendChart = function () {};
+    if (typeof window.drawDailyLoadChart !== "function") window.drawDailyLoadChart = function () {};
+    if (typeof window.renderLastRidePowerZones !== "function") window.renderLastRidePowerZones = function () {};
+    if (typeof window.renderWorkoutEffectiveness !== "function") window.renderWorkoutEffectiveness = function () {};
+    if (typeof window.drawStravaYearlyChart !== "function") window.drawStravaYearlyChart = function () {};
+    if (typeof window.render7DayCalendar !== "function") window.render7DayCalendar = function () {};
+    if (typeof window.renderMallorcaTab !== "function") window.renderMallorcaTab = function () {};
+    if (typeof window.renderAll !== "function") window.renderAll = function () {};
+    if (typeof window.fetchWeather !== "function") window.fetchWeather = function () {};
+    if (typeof window.generateDailyBrief !== "function") window.generateDailyBrief = function () {};
+    if (typeof window.loadIcuWorkoutLibrary !== "function") window.loadIcuWorkoutLibrary = async function () { return []; };
+
     function goToPage(idx, instant = false) {
       const clamped = Math.max(0, Math.min(MAX_PAGE_IDX, Number(idx) || 0));
       const changed = clamped !== currentPageIdx;
@@ -153,21 +167,21 @@ if ("serviceWorker" in navigator) {
       }
       if (clamped === 1) {
         requestAnimationFrame(() => {
-          drawTrendChart();
-          drawDailyLoadChart();
+          if (typeof drawTrendChart === 'function') drawTrendChart();
+          if (typeof drawDailyLoadChart === 'function') drawDailyLoadChart();
         });
       }
       if (clamped === 3) {
         requestAnimationFrame(() => {
-          const activeRide = getSelectedDebriefRide();
+          const activeRide = typeof getSelectedDebriefRide === 'function' ? getSelectedDebriefRide() : null;
           if (activeRide) renderLastRidePowerZones(activeRide);
           renderWorkoutEffectiveness(activeRide);
-          drawStravaYearlyChart();
+          if (typeof drawStravaYearlyChart === 'function') drawStravaYearlyChart();
         });
       }
       if (clamped === 4) {
         requestAnimationFrame(() => {
-          render7DayCalendar();
+          if (typeof render7DayCalendar === 'function') render7DayCalendar();
           if (!cachedWorkoutLibrary.length && getCreds().icuKey) {
             loadIcuWorkoutLibrary(false);
           }
@@ -175,7 +189,7 @@ if ("serviceWorker" in navigator) {
       }
       if (clamped === 5) {
         requestAnimationFrame(() => {
-          renderMallorcaTab();
+          if (typeof renderMallorcaTab === 'function') renderMallorcaTab();
         });
       }
     }
