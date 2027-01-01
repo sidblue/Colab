@@ -78,26 +78,6 @@
       padding: 12px 14px;
     }
 
-    @media (min-width: 1024px) {
-      header {
-        padding: 12px max(28px, calc((100% - 1560px) / 2 + 28px));
-      }
-
-      nav.top-nav {
-        padding: 8px max(28px, calc((100% - 1560px) / 2 + 28px));
-        gap: 10px;
-      }
-
-      nav.top-nav button { white-space: nowrap; flex: 0 0 auto; padding: 9px 14px; font-size: 14px; overflow: visible; text-overflow: clip; }
-
-      .container,
-      body.easy-read .container {
-        max-width: 1560px;
-        width: 100%;
-        margin: 0 auto;
-        padding: 20px 28px 36px;
-      }
-
     /* Overview Layout Enhancements */
     .overview-hero {
       display: flex;
@@ -105,15 +85,15 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
       border-radius: 10px;
       background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(15, 23, 42, 0.92));
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
     .overview-hero-title {
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 800;
       color: var(--text);
       letter-spacing: -0.01em;
@@ -132,86 +112,83 @@
     }
 
     @media (min-width: 1024px) {
+      header {
+        padding: 12px max(28px, calc((100% - 1560px) / 2 + 28px));
+      }
+
+      nav.top-nav {
+        padding: 8px max(28px, calc((100% - 1560px) / 2 + 28px));
+        gap: 10px;
+      }
+
+      nav.top-nav button {
+        white-space: nowrap;
+        flex: 0 0 auto;
+        padding: 9px 14px;
+        font-size: 14px;
+        overflow: visible;
+        text-overflow: clip;
+      }
+
+      .container,
+      body.easy-read .container {
+        max-width: 1560px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 20px 28px 36px;
+      }
+
+      /* PAGE 0: OVERVIEW (Balanced 12-col dashboard grid) */
       #page0.active {
         display: grid;
         grid-template-columns: repeat(12, minmax(0, 1fr));
         gap: 14px;
-        align-items: start;
+        align-items: stretch;
       }
 
       #page0.active > .card:first-child {
         grid-column: 1 / -1;
         margin-bottom: 0;
-      }
-
-      #page0.active > #weatherCard {
-        grid-column: 1 / span 5;
-        min-width: 0;
       }
 
       #page0.active > #powerProfileCard {
-        grid-column: 6 / span 7;
+        grid-column: 1 / span 5;
+        grid-row: 2 / span 3;
         min-width: 0;
+        display: flex;
+        flex-direction: column;
       }
 
       #page0.active > #overviewSnapshotCards {
-        grid-column: 1 / span 7;
+        grid-column: 6 / span 7;
+        grid-row: 2;
         min-width: 0;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 14px;
       }
 
-      #page0.active > #nutritionPlanCard {
-        grid-column: 8 / span 5;
+      #page0.active > #weatherCard {
+        grid-column: 6 / span 7;
+        grid-row: 3;
         min-width: 0;
       }
 
-      #page0.active > #weatherCard > .card,
+      #page0.active > #nutritionPlanCard {
+        grid-column: 6 / span 7;
+        grid-row: 4;
+        min-width: 0;
+      }
+
       #page0.active > #powerProfileCard > .card,
       #page0.active > #overviewSnapshotCards > .card,
+      #page0.active > #weatherCard > .card,
       #page0.active > #nutritionPlanCard > .card {
         margin-bottom: 0;
         height: 100%;
-      }
-    }
-
-      /* PAGE 0: OVERVIEW */
-      #page0.active {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px;
-        align-items: start;
-      }
-
-      #page0.active > .card:first-child {
-        grid-column: 1 / -1;
-        margin-bottom: 0;
-      }
-
-      #page0.active > #weatherCard,
-      #page0.active > #overviewSnapshotCards {
-        grid-column: 1;
-        min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 14px;
-      }
-
-      #page0.active > #powerProfileCard,
-      #page0.active > #nutritionPlanCard {
-        grid-column: 2;
-        min-width: 0;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      #page0.active > #weatherCard > .card,
-      #page0.active > #overviewSnapshotCards > .card,
-      #page0.active > #powerProfileCard > .card,
-      #page0.active > #nutritionPlanCard > .card {
-        margin-bottom: 0;
+        justify-content: space-between;
       }
 
       /* PAGE 1: TRENDS */
