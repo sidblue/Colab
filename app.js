@@ -8048,27 +8048,3 @@ document.addEventListener("DOMContentLoaded", function () {
     ensureBestPowerUi();
   }
 })();
-
-
-(function hideTopEnergyExpenditure() {
-  const scrub = () => {
-    const nodes = document.querySelectorAll("div, section, article");
-    nodes.forEach((el) => {
-      if (el.dataset && el.dataset.energyHidden === "1") return;
-      const txt = (el.textContent || "");
-      if (txt.includes("TOP 3 ENERGY EXPENDITURE") && txt.length < 1600) {
-        const card = el.closest(".card") || el;
-        card.style.display = "none";
-        card.dataset.energyHidden = "1";
-      }
-    });
-  };
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", scrub);
-  } else {
-    scrub();
-  }
-  if (window.MutationObserver) {
-    new MutationObserver(scrub).observe(document.documentElement, { childList: true, subtree: true });
-  }
-})();
