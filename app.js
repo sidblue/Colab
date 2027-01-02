@@ -7854,3 +7854,237 @@ document.addEventListener("DOMContentLoaded", function () {
     ensureBestPowerUi();
   }
 })();
+
+// --- v487 Debrief Route Map & Effort Pins ---
+const debriefMapState = {
+  inlineMap: null,
+  modalMap: null,
+  markers: { inline: {}, modal: {} },
+  coords: [],
+  efforts: {},
+  currentRide: null
+};
+
+function getAthleteWeightKg() {
+  const w = Number(window.ATHLETE_WEIGHT_KG || window.coachAnaState?.weightKg || 86.5);
+  return Number.isFinite(w) && w > 0 ? w : 86.5;
+}
+
+function getSelectedDebriefRide() {
+  return debriefMapState.currentRide || window.selectedDebriefRide || null;
+}
+
+function buildEffortPopupHtml(pin) {
+  const wattsText = Number.isFinite(pin.watts) ? `${Math.round(pin.watts)} W` : "n/a";
+  const wkgText = Number.isFinite(pin.wkg) ? `${pin.wkg.toFixed(2)} W/kg` : "n/a";
+  const distText = Number.isFinite(pin.distanceKm) ? `${pin.distanceKm.toFixed(2)} km` : "n/a";
+  const idxText = Number.isInteger(pin.streamIndex) ? `#${pin.streamIndex}` : "n/a";
+  return `
+    <div style="min-width:165px; font-size:12px; line-height:1.45;">
+      <strong>${pin.label}</strong><br/>
+      Power: <b>${wattsText}</b> (${wkgText})<br/>
+      Distance: <b>${distText}</b><br/>
+      Stream index: <b>${idxText}</b>
+    </div>
+  `;
+}
+
+function spreadOrClusterPins(pins, zoom = 14, minDeg = 0.00035) {
+  if (zoom < 13) {
+    const clusters = [];
+    pins.forEach(pin => {
+      const existing = clusters.find(c => Math.hypot(c.latlng[0] - pin.latlng[0], c.latlng[1] - pin.latlng[1]) < minDeg * 4);
+      if (existing) {
+        existing.items.push(pin);
+      } else {
+        clusters.push({ latlng: [...pin.latlng], items: [pin] });
+      }
+    });
+    return clusters.map(c => {
+      if (c.items.length === 1) return { ...c.items[0], isCluster: false };
+      return {
+        key: `cluster-${c.items.map(i => i.key).join("-")}`,
+        latlng: c.latlng,
+        color: "#a855f7",
+        label: `${c.items.length} pins (${c.items.map(i => i.label).join(", ")})`,
+        isCluster: true,
+        items: c.items
+      };
+    });
+  }
+
+  const placed = [];
+  return pins.map(pin => {
+    let [lat, lng] = pin.latlng;
+    let ring = 0;
+    while (placed.some(p => Math.hypot(p[0] - lat, p[1] - lng) < minDeg)) {
+      ring += 1;
+      const angle = ring * 2.39996;
+      const radius = minDeg * Math.sqrt(ring);
+      lat = pin.latlng[0] + Math.sin(angle) * radius;
+      lng = pin.latlng[1] + Math.cos(angle) * radius;
+    }
+    placed.push([lat, lng]);
+    return { ...pin, latlng: [lat, lng], isCluster: false };
+  });
+}
+
+function mountLeafletInstance(containerId, existing, mapKey, coords, rawPins) {
+  const el = document.getElementById(containerId);
+  if (!el || typeof L === "undefined") return existing;
+
+  if (existing) existing.remove();
+  debriefMapState.markers[mapKey] = {};
+
+  const map = L.map(el, { preferCanvas: true, zoomControl: true });
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap"
+  }).addTo(map);
+
+  const group = L.layerGroup().addTo(map);
+  if (coords.length > 1) {
+    const line = L.polyline(coords, { color: "#38bdf8", weight: 4 }).addTo(group);
+    map.fitBounds(line.getBounds(), { padding: [20, 20] });
+  } else if (coords.length === 1) {
+    map.setView(coords[0], 13);
+  }
+
+  const drawMarkers = () => {
+    group.clearLayers();
+    if (coords.length > 1) {
+      L.polyline(coords, { color: "#38bdf8", weight: 4 }).addTo(group);
+    }
+    const zoom = map.getZoom() || 14;
+    const entries = spreadOrClusterPins(rawPins, zoom);
+
+    entries.forEach(entry => {
+      if (entry.isCluster) {
+        const icon = L.divIcon({
+          className: "debrief-cluster-badge",
+          html: `<div style="background:#7e22ce;color:#fff;border:2px solid #0b1120;border-radius:999px;padding:2px 7px;font-size:11px;font-weight:700;white-space:nowrap;">${entry.items.length}</div>`,
+          iconSize: [28, 22],
+          iconAnchor: [14, 11]
+        });
+        const m = L.marker(entry.latlng, { icon }).addTo(group);
+        m.bindTooltip(entry.label, { direction: "top" });
+        m.on("click", () => map.flyTo(entry.latlng, 15));
+      } else {
+        const marker = L.circleMarker(entry.latlng, {
+          radius: 7,
+          color: "#0b1120",
+          weight: 2,
+          fillColor: entry.color || "#f59e0b",
+          fillOpacity: 1
+        }).addTo(group);
+        marker.bindTooltip(entry.label, { direction: "top" });
+        marker.bindPopup(buildEffortPopupHtml(entry));
+        marker.on("click", () => {
+          map.flyTo(entry.latlng, 15);
+          marker.openPopup();
+          if (entry.effortKey) setActiveEffortPill(entry.effortKey);
+        });
+        if (entry.key) debriefMapState.markers[mapKey][entry.key] = marker;
+      }
+    });
+  };
+
+  drawMarkers();
+  map.on("zoomend", drawMarkers);
+  setTimeout(() => map.invalidateSize(), 60);
+  return map;
+}
+
+function setActiveEffortPill(key) {
+  document.querySelectorAll(".effort-jump-pill").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.effort === key);
+  });
+}
+
+function renderDebriefRouteMap(ride) {
+  debriefMapState.currentRide = ride || debriefMapState.currentRide;
+  const activeRide = debriefMapState.currentRide || {};
+  const rawCoords = Array.isArray(activeRide.latlngs) ? activeRide.latlngs : [];
+  const coords = rawCoords.filter(pt => Array.isArray(pt) && pt.length >= 2);
+  debriefMapState.coords = coords;
+
+  const weightKg = getAthleteWeightKg();
+  const distancesKm = Array.isArray(activeRide.distance_km_stream) ? activeRide.distance_km_stream : [];
+  const wattsStream = Array.isArray(activeRide.watts_stream) ? activeRide.watts_stream : [];
+
+  const pins = [];
+  if (coords.length) {
+    const startIdx = 0;
+    const endIdx = coords.length - 1;
+    pins.push({
+      key: "start",
+      latlng: coords[startIdx],
+      label: "Start",
+      color: "#22c55e",
+      watts: wattsStream[startIdx],
+      wkg: Number.isFinite(wattsStream[startIdx]) ? wattsStream[startIdx] / weightKg : NaN,
+      distanceKm: distancesKm[startIdx] ?? 0,
+      streamIndex: startIdx
+    });
+    pins.push({
+      key: "finish",
+      latlng: coords[endIdx],
+      label: "Finish",
+      color: "#ef4444",
+      watts: wattsStream[endIdx],
+      wkg: Number.isFinite(wattsStream[endIdx]) ? wattsStream[endIdx] / weightKg : NaN,
+      distanceKm: distancesKm[endIdx] ?? activeRide.distance_km,
+      streamIndex: endIdx
+    });
+
+    ["5s", "1m", "5m", "20m"].forEach((k, i) => {
+      const idxRaw = activeRide.best_effort_indices?.[k];
+      const idx = Number.isInteger(idxRaw) && coords[idxRaw]
+        ? idxRaw
+        : Math.min(coords.length - 1, Math.floor(((i + 1) / 5) * coords.length));
+      const watts = activeRide.best_efforts_watts?.[k] ?? wattsStream[idx];
+      const pin = {
+        key: `effort-${k}`,
+        effortKey: k,
+        latlng: coords[idx],
+        label: `${k} peak`,
+        color: "#f59e0b",
+        watts,
+        wkg: Number.isFinite(watts) ? watts / weightKg : NaN,
+        distanceKm: distancesKm[idx],
+        streamIndex: idx
+      };
+      debriefMapState.efforts[k] = pin;
+      pins.push(pin);
+    });
+  }
+
+  debriefMapState.inlineMap = mountLeafletInstance("debriefMapCanvas", debriefMapState.inlineMap, "inline", coords, pins);
+  if (document.getElementById("debriefMapModal")?.style.display === "flex") {
+    debriefMapState.modalMap = mountLeafletInstance("debriefMapModalCanvas", debriefMapState.modalMap, "modal", coords, pins);
+  }
+}
+
+function jumpDebriefMapEffort(key) {
+  const pin = debriefMapState.efforts[key];
+  setActiveEffortPill(key);
+  if (!pin?.latlng) return;
+
+  [
+    [debriefMapState.inlineMap, debriefMapState.markers.inline[`effort-${key}`]],
+    [debriefMapState.modalMap, debriefMapState.markers.modal[`effort-${key}`]]
+  ].forEach(([map, marker]) => {
+    if (!map) return;
+    map.flyTo(pin.latlng, 15);
+    if (marker) marker.openPopup();
+  });
+}
+
+function openDebriefMapModal(open) {
+  const modal = document.getElementById("debriefMapModal");
+  if (!modal) return;
+  modal.style.display = open ? "flex" : "none";
+  if (open) {
+    renderDebriefRouteMap(getSelectedDebriefRide());
+  }
+}
