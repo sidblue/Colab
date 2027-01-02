@@ -169,7 +169,11 @@
         gap: 14px;
       }
 
-      #page0.active > #weatherCard { display: none !important; }
+      #page0.active > #weatherCard {
+        grid-column: 6 / span 7;
+        grid-row: 3;
+        min-width: 0;
+      }
 
       #page0.active > #nutritionPlanCard {
         grid-column: 6 / span 7;
@@ -1049,6 +1053,7 @@
       color: #6ee7b7;
       border-color: #10b981;
     }
+      [data-energy-hidden="1"] { display: none !important; }
   </style>
 </head>
 <body>
@@ -1370,7 +1375,7 @@
             </div>
           </div>
 
-          <div id="weatherCard" style="display:none !important;"></div>
+          <div id="weatherCard"></div>
           <div id="overviewSnapshotCards"></div>
           <div id="powerProfileCard"></div>
           <div id="nutritionPlanCard"></div>
@@ -1843,7 +1848,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=494" defer></script>
+  <script src="./app.js?v=495" defer></script>
   <script>
     (function () {
       window.dismissSetupBanner = function () {
