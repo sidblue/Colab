@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=488").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=489").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7604,9 +7604,11 @@ document.addEventListener("DOMContentLoaded", function () {
         }).bindPopup(`<strong>${cfg.label}</strong><br/>${eff.watts} W (${eff.wkg.toFixed(2)} W/kg)${eff.km != null ? `<br/>at km ${eff.km.toFixed(1)}` : ""}`).addTo(layerGroup);
       }
       const midPt = pts[Math.floor((s + e) / 2)];
+      const pinOffsetMap = { "5s": -12, "1m": -28, "5m": -44, "20m": -60 };
+      const pinOffsetY = pinOffsetMap[cfg.key] || -14;
       const pinIcon = L.divIcon({
         className: "bp-effort-pin",
-        html: `<div style="transform:translate(-50%,-100%);background:rgba(15,23,42,0.95);border:1.5px solid ${cfg.color};color:${cfg.color};font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.5);">${cfg.shortLabel}: ${eff.watts}W</div>`,
+        html: `<div style="transform:translate(-50%, ${pinOffsetY}px);background:rgba(15,23,42,0.94);border:1.5px solid ${cfg.color};color:${cfg.color};font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.55);pointer-events:auto;">${cfg.shortLabel}: ${eff.watts}W</div>`,
         iconSize: [0, 0]
       });
       L.marker(midPt, { icon: pinIcon, interactive: true })
