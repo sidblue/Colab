@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=487").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=488").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7210,7 +7210,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 });
 
-// --- Integrated Intervals.icu Activity Streams Module (v481 · Outdoor GPS Fix) ---
+// --- Integrated Intervals.icu Activity Streams Module (v488 · Real Leaflet Map Detail) ---
 (function () {
   const STREAM_CACHE_PREFIX = "coach_ana_icu_streams_v5_";
   const STREAM_MEMORY_CACHE = new Map();
@@ -7223,10 +7223,39 @@ document.addEventListener("DOMContentLoaded", function () {
     { key: "20m", sec: 1200, label: "20m Power", shortLabel: "20m", color: "#38bdf8", bg: "rgba(56,189,248,0.18)", border: "rgba(56,189,248,0.65)" }
   ];
 
+  const TILE_LAYERS = {
+    dark: {
+      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
+      label: "Dark Map"
+    },
+    topo: {
+      url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap" },
+      label: "Streets"
+    },
+    terrain: {
+      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
+      label: "Voyager"
+    }
+  };
+
   let activeEffortFilter = { "5s": true, "1m": true, "5m": true, "20m": true };
+  let activeTileStyle = localStorage.getItem("coach_ana_map_tile") || "dark";
   let lastStreamsData = null;
   let lastRideObj = null;
   let lastBestEfforts = {};
+
+  let inlineMap = null;
+  let inlineLayerGroup = null;
+  let inlineTileLayer = null;
+  let inlineBounds = null;
+
+  let popOutMap = null;
+  let popOutLayerGroup = null;
+  let popOutTileLayer = null;
+  let popOutBounds = null;
 
   function getStreamCacheKey(activityId) {
     return STREAM_CACHE_PREFIX + String(activityId || "");
@@ -7267,16 +7296,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function normalizeStreamsPayload(payload) {
     const out = {
-      time: null,
-      distance: null,
-      watts: null,
-      heartrate: null,
-      cadence: null,
-      altitude: null,
-      latlng: null,
-      lat: null,
-      lng: null,
-      rawTypes: []
+      time: null, distance: null, watts: null, heartrate: null,
+      cadence: null, altitude: null, latlng: null, lat: null, lng: null, rawTypes: []
     };
     if (!payload) return out;
 
@@ -7293,7 +7314,6 @@ document.addEventListener("DOMContentLoaded", function () {
       else if (key === "cadence") out.cadence = arr;
       else if (key === "altitude" || key === "elevation" || key === "fixed_altitude") out.altitude = arr;
       else if (key === "latlng") {
-        // Intervals.icu returns latlng as either [[lat,lng], ...] OR { data: [lats], data2: [lngs] }
         if (itemObj && Array.isArray(itemObj.data2) && itemObj.data2.length === arr.length && typeof arr[0] === "number") {
           out.latlng = arr.map((la, i) => [la, itemObj.data2[i]]);
         } else {
@@ -7439,6 +7459,19 @@ document.addEventListener("DOMContentLoaded", function () {
     return results;
   }
 
+  function extractValidLatLng(streams) {
+    const raw = Array.isArray(streams?.latlng) ? streams.latlng : [];
+    const pts = [];
+    for (const p of raw) {
+      if (!Array.isArray(p) || p.length < 2) continue;
+      const lat = Number(p[0]), lng = Number(p[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) continue;
+      pts.push([lat, lng]);
+    }
+    return pts;
+  }
+
   function ensureBestPowerUi() {
     const card = document.getElementById("rideDebriefCard");
     if (!card) return null;
@@ -7454,31 +7487,49 @@ document.addEventListener("DOMContentLoaded", function () {
         card.appendChild(wrap);
       }
     }
-    if (!wrap.dataset.v481) {
-      wrap.dataset.v481 = "1";
+    if (!document.getElementById("bpMapContainer")) {
       wrap.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-          <div>
-            <div class="kpi-label" style="color:var(--accent);font-size:11px;">Ride Debrief · Best Power on Map</div>
-            <div id="rideStreamSummary" class="sub" style="font-size:11px;color:var(--muted);">Loading streams...</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;font-weight:800;color:#f8fafc;">Ride Debrief · Best Power on Map</span>
+            <span id="rideStreamSummary" class="sub" style="font-size:11px;">Loading...</span>
           </div>
-          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-            <div id="bpToggleBar" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"></div>
-            <button type="button" id="bpDetailsToggleBtn" onclick="window.__toggleBpMapDetails && window.__toggleBpMapDetails()" style="padding:3px 8px;font-size:11px;font-weight:800;border-radius:6px;border:1px solid rgba(56,189,248,0.45);background:rgba(15,23,42,0.85);color:#7dd3fc;cursor:pointer;">Details</button>
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+            <div id="bpToggleBar" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+            <select id="bpTileSelect" title="Map Style" style="padding:3px 6px;font-size:11px;border-radius:6px;border:1px solid rgba(71,85,105,0.7);background:#0b1322;color:#e2e8f0;width:auto;">
+              <option value="dark">Dark Map</option>
+              <option value="terrain">Voyager</option>
+              <option value="topo">Streets</option>
+            </select>
+            <button type="button" id="bpFitBtn" onclick="window.__fitBpMap && window.__fitBpMap()" style="padding:3px 7px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(148,163,184,0.45);background:#1e293b;color:#e2e8f0;cursor:pointer;">Fit</button>
+            <button type="button" id="bpDetailsToggleBtn" onclick="window.__toggleBpMapDetails && window.__toggleBpMapDetails()" style="padding:3px 8px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(148,163,184,0.5);background:#1e293b;color:#e2e8f0;cursor:pointer;">Details</button>
             <button type="button" id="bpPopOutBtn" onclick="window.__openBpMapPopOut && window.__openBpMapPopOut()" style="padding:3px 8px;font-size:11px;font-weight:800;border-radius:6px;border:1px solid rgba(56,189,248,0.7);background:rgba(56,189,248,0.16);color:#38bdf8;cursor:pointer;">Pop Out ↗</button>
           </div>
         </div>
         <div id="bpMapDetailsPanel" style="display:none;background:#0f172a;border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:11.5px;color:#cbd5e1;line-height:1.45;"></div>
         <div id="rideStreamNotice" class="sub" style="display:none;font-size:12px;color:var(--amber);margin-bottom:6px;"></div>
-        <div id="bpMapWrap" style="position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(51,65,85,0.8);background:radial-gradient(circle at 30% 20%, #16243a 0%, #0b1322 70%);margin-bottom:8px;">
-          <canvas id="bpMapCanvas" style="width:100%;height:195px;display:block;"></canvas>
-          <div id="bpMapEmptyBadge" style="display:none;position:absolute;bottom:8px;right:8px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;padding:3px 9px;font-size:10.5px;color:#cbd5e1;">Indoor / No GPS track</div>
+        <div id="bpMapWrap" style="position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(51,65,85,0.8);background:#0b1322;margin-bottom:8px;height:250px;">
+          <div id="bpMapContainer" style="width:100%;height:100%;z-index:1;"></div>
+          <div id="bpMapEmptyBadge" style="display:none;position:absolute;inset:0;background:rgba(11,19,34,0.92);z-index:500;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:#94a3b8;font-size:12px;font-weight:600;">
+            <span>Indoor / No GPS track</span>
+            <span style="font-size:11px;color:#64748b;">Effort profile shown below</span>
+          </div>
         </div>
         <canvas id="bpProfileCanvas" style="width:100%;height:116px;display:block;border-radius:8px;background:#0b1322;border:1px solid rgba(51,65,85,0.65);margin-bottom:8px;"></canvas>
         <div style="font-size:11.5px;font-weight:800;color:#e2e8f0;margin-bottom:6px;">Best Power Efforts <span style="color:var(--muted);font-weight:500;">(Intervals.icu Streams)</span></div>
         <div id="bpEffortCards" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px;"></div>
         <div id="bpCoachNote" style="display:none;background:rgba(30,41,59,0.75);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.45;color:#e2e8f0;"></div>
       `;
+      const sel = document.getElementById("bpTileSelect");
+      if (sel) {
+        sel.value = activeTileStyle;
+        sel.onchange = () => {
+          activeTileStyle = sel.value || "dark";
+          localStorage.setItem("coach_ana_map_tile", activeTileStyle);
+          applyTileLayer(inlineMap, "inline");
+          applyTileLayer(popOutMap, "popout");
+        };
+      }
     }
     return {
       wrap,
@@ -7486,13 +7537,142 @@ document.addEventListener("DOMContentLoaded", function () {
       toggleBar: document.getElementById("bpToggleBar"),
       notice: document.getElementById("rideStreamNotice"),
       mapWrap: document.getElementById("bpMapWrap"),
-      mapCanvas: document.getElementById("bpMapCanvas"),
+      mapContainer: document.getElementById("bpMapContainer"),
       mapEmpty: document.getElementById("bpMapEmptyBadge"),
       profileCanvas: document.getElementById("bpProfileCanvas"),
       cards: document.getElementById("bpEffortCards"),
       coachNote: document.getElementById("bpCoachNote")
     };
   }
+
+  function applyTileLayer(mapInstance, mode) {
+    if (!mapInstance || typeof L === "undefined") return;
+    const cfg = TILE_LAYERS[activeTileStyle] || TILE_LAYERS.dark;
+    const current = mode === "popout" ? popOutTileLayer : inlineTileLayer;
+    if (current) {
+      try { mapInstance.removeLayer(current); } catch (_) {}
+    }
+    const nextLayer = L.tileLayer(cfg.url, cfg.opts).addTo(mapInstance);
+    if (mode === "popout") popOutTileLayer = nextLayer;
+    else inlineTileLayer = nextLayer;
+  }
+
+  function populateLeafletTrack(mapInstance, layerGroup, pts, streams, efforts) {
+    if (!mapInstance || !layerGroup || typeof L === "undefined") return null;
+    layerGroup.clearLayers();
+
+    const baseLine = L.polyline(pts, {
+      color: "#38bdf8",
+      weight: 3.5,
+      opacity: 0.85,
+      lineJoin: "round"
+    }).addTo(layerGroup);
+
+    // Start & Finish pins
+    const startPt = pts[0];
+    const endPt = pts[pts.length - 1];
+    L.circleMarker(startPt, {
+      radius: 6,
+      color: "#0f172a",
+      weight: 2,
+      fillColor: "#22c55e",
+      fillOpacity: 1
+    }).bindTooltip("Start", { direction: "top" }).addTo(layerGroup);
+
+    L.circleMarker(endPt, {
+      radius: 6,
+      color: "#0f172a",
+      weight: 2,
+      fillColor: "#ef4444",
+      fillOpacity: 1
+    }).bindTooltip("Finish", { direction: "top" }).addTo(layerGroup);
+
+    // Best power effort segments & badges
+    const denom = Math.max(1, (streams?.watts?.length || pts.length) - 1);
+    for (const cfg of [...EFFORT_CONFIGS].reverse()) {
+      const eff = efforts?.[cfg.key];
+      if (!eff || !activeEffortFilter[cfg.key]) continue;
+      const s = Math.min(pts.length - 1, Math.floor((eff.startIdx / denom) * (pts.length - 1)));
+      const e = Math.min(pts.length - 1, Math.floor((eff.endIdx / denom) * (pts.length - 1)));
+      const segPts = pts.slice(s, Math.max(s + 1, e + 1));
+      if (segPts.length >= 2) {
+        L.polyline(segPts, {
+          color: cfg.color,
+          weight: 6.5,
+          opacity: 0.96,
+          lineJoin: "round"
+        }).bindPopup(`<strong>${cfg.label}</strong><br/>${eff.watts} W (${eff.wkg.toFixed(2)} W/kg)${eff.km != null ? `<br/>at km ${eff.km.toFixed(1)}` : ""}`).addTo(layerGroup);
+      }
+      const midPt = pts[Math.floor((s + e) / 2)];
+      const pinIcon = L.divIcon({
+        className: "bp-effort-pin",
+        html: `<div style="transform:translate(-50%,-100%);background:rgba(15,23,42,0.95);border:1.5px solid ${cfg.color};color:${cfg.color};font-size:10.5px;font-weight:800;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.5);">${cfg.shortLabel}: ${eff.watts}W</div>`,
+        iconSize: [0, 0]
+      });
+      L.marker(midPt, { icon: pinIcon, interactive: true })
+        .bindPopup(`<strong>${cfg.label}</strong><br/>${eff.watts} W (${eff.wkg.toFixed(2)} W/kg)${eff.km != null ? `<br/>at km ${eff.km.toFixed(1)}` : ""}`)
+        .addTo(layerGroup);
+    }
+
+    const bounds = baseLine.getBounds();
+    if (bounds && bounds.isValid()) {
+      mapInstance.fitBounds(bounds, { padding: [22, 22] });
+      return bounds;
+    }
+    return null;
+  }
+
+  function renderMapLeaflet(ui, streams, efforts) {
+    if (!ui.mapContainer) return;
+    const pts = extractValidLatLng(streams);
+    if (pts.length < 5) {
+      if (ui.mapEmpty) ui.mapEmpty.style.display = "flex";
+      return;
+    }
+    if (ui.mapEmpty) ui.mapEmpty.style.display = "none";
+
+    if (typeof L === "undefined") {
+      if (ui.notice) {
+        ui.notice.textContent = "Leaflet map library failed to load (offline?).";
+        ui.notice.style.display = "block";
+      }
+      return;
+    }
+
+    if (!inlineMap) {
+      inlineMap = L.map(ui.mapContainer, {
+        zoomControl: true,
+        attributionControl: true,
+        preferCanvas: true
+      });
+      applyTileLayer(inlineMap, "inline");
+      inlineLayerGroup = L.layerGroup().addTo(inlineMap);
+    }
+
+    inlineBounds = populateLeafletTrack(inlineMap, inlineLayerGroup, pts, streams, efforts);
+    setTimeout(() => {
+      try {
+        inlineMap.invalidateSize();
+        if (inlineBounds && inlineBounds.isValid()) inlineMap.fitBounds(inlineBounds, { padding: [22, 22] });
+      } catch (_) {}
+    }, 120);
+
+    if (popOutMap && popOutLayerGroup) {
+      popOutBounds = populateLeafletTrack(popOutMap, popOutLayerGroup, pts, streams, efforts);
+      setTimeout(() => {
+        try {
+          popOutMap.invalidateSize();
+          if (popOutBounds && popOutBounds.isValid()) popOutMap.fitBounds(popOutBounds, { padding: [28, 28] });
+        } catch (_) {}
+      }, 120);
+    }
+  }
+
+  window.__fitBpMap = function () {
+    if (inlineMap && inlineBounds && inlineBounds.isValid()) {
+      inlineMap.fitBounds(inlineBounds, { padding: [22, 22] });
+    }
+  };
 
   function renderTogglePills(ui) {
     if (!ui.toggleBar) return;
@@ -7508,139 +7688,6 @@ document.addEventListener("DOMContentLoaded", function () {
         renderAllVisuals(lastStreamsData, lastRideObj, lastBestEfforts);
       };
     });
-  }
-
-  function extractValidLatLng(streams) {
-    const raw = Array.isArray(streams?.latlng) ? streams.latlng : [];
-    const pts = [];
-    for (const p of raw) {
-      if (!Array.isArray(p) || p.length < 2) continue;
-      const lat = Number(p[0]), lng = Number(p[1]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-      if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) continue;
-      pts.push([lat, lng]);
-    }
-    return pts;
-  }
-
-  function drawMapCanvas(ui, streams, efforts) {
-    const canvas = ui.mapCanvas;
-    if (!canvas) return;
-    const pts = extractValidLatLng(streams);
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const rect = canvas.getBoundingClientRect();
-    const cssW = Math.max(260, Math.floor(rect.width || canvas.clientWidth || 520));
-    const cssH = Math.max(150, Math.floor(rect.height || 195));
-    canvas.width = cssW * dpr;
-    canvas.height = cssH * dpr;
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
-
-    ctx.strokeStyle = "rgba(56,189,248,0.08)";
-    ctx.lineWidth = 1;
-    for (let x = 20; x < cssW; x += 34) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cssH); ctx.stroke(); }
-    for (let y = 20; y < cssH; y += 34) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cssW, y); ctx.stroke(); }
-
-    if (pts.length < 5) {
-      if (ui.mapEmpty) ui.mapEmpty.style.display = "block";
-      ctx.fillStyle = "rgba(148,163,184,0.72)";
-      ctx.font = "600 12px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("No GPS route data for this ride — effort profile shown below", cssW / 2, cssH / 2 + 4);
-      return;
-    }
-    if (ui.mapEmpty) ui.mapEmpty.style.display = "none";
-
-    let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-    for (const [lat, lng] of pts) {
-      if (lat < minLat) minLat = lat;
-      if (lat > maxLat) maxLat = lat;
-      if (lng < minLng) minLng = lng;
-      if (lng > maxLng) maxLng = lng;
-    }
-    const pad = 28;
-    const latSpan = Math.max(1e-5, maxLat - minLat);
-    const lngSpan = Math.max(1e-5, maxLng - minLng);
-    const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
-    const scale = Math.min((cssW - pad * 2) / (lngSpan * cosLat), (cssH - pad * 2) / latSpan);
-    const offX = (cssW - lngSpan * cosLat * scale) / 2;
-    const offY = (cssH - latSpan * scale) / 2;
-
-    const toXY = (p) => [
-      offX + (p[1] - minLng) * cosLat * scale,
-      cssH - (offY + (p[0] - minLat) * scale)
-    ];
-
-    ctx.beginPath();
-    pts.forEach((p, i) => {
-      const [x, y] = toXY(p);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    });
-    ctx.strokeStyle = "rgba(125,211,252,0.55)";
-    ctx.lineWidth = 3;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.stroke();
-
-    const denom = Math.max(1, (streams.watts?.length || pts.length) - 1);
-    const labels = [];
-    for (const cfg of [...EFFORT_CONFIGS].reverse()) {
-      const eff = efforts[cfg.key];
-      if (!eff || !activeEffortFilter[cfg.key]) continue;
-      const s = Math.min(pts.length - 1, Math.floor((eff.startIdx / denom) * (pts.length - 1)));
-      const e = Math.min(pts.length - 1, Math.floor((eff.endIdx / denom) * (pts.length - 1)));
-      ctx.beginPath();
-      for (let i = s; i <= e; i++) {
-        const [x, y] = toXY(pts[i]);
-        if (i === s) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = cfg.color;
-      ctx.lineWidth = 5;
-      ctx.stroke();
-
-      const mid = pts[Math.floor((s + e) / 2)];
-      const [mx, my] = toXY(mid);
-      ctx.beginPath();
-      ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
-      ctx.fillStyle = cfg.color;
-      ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "#0b1120";
-      ctx.stroke();
-
-      labels.push({ cfg, eff, mx, my });
-    }
-
-    const placed = [];
-    ctx.font = "700 10.5px -apple-system, BlinkMacSystemFont, sans-serif";
-    for (const item of labels) {
-      const text = `${item.cfg.shortLabel}: ${item.eff.watts} W`;
-      const tw = ctx.measureText(text).width + 12;
-      const th = 18;
-      let bx = Math.min(cssW - tw - 6, Math.max(6, item.mx - tw / 2));
-      let by = item.my < 36 ? item.my + 10 : item.my - 26;
-      by = Math.min(cssH - th - 6, Math.max(6, by));
-
-      let guard = 0;
-      while (guard++ < 8 && placed.some((r) => !(bx + tw < r.x || bx > r.x + r.w || by + th < r.y || by > r.y + r.h))) {
-        by = by + th + 6 <= cssH - 6 ? by + th + 6 : Math.max(6, by - (th + 6));
-      }
-      placed.push({ x: bx, y: by, w: tw, h: th });
-
-      ctx.fillStyle = "rgba(15,23,42,0.94)";
-      ctx.strokeStyle = item.cfg.border;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(bx, by, tw, th, 5) : ctx.rect(bx, by, tw, th);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = item.cfg.color;
-      ctx.textAlign = "left";
-      ctx.fillText(text, bx + 6, by + 12.5);
-    }
   }
 
   function drawProfileCanvas(ui, streams, efforts) {
@@ -7776,7 +7823,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const ui = ensureBestPowerUi();
     if (!ui) return;
     renderTogglePills(ui);
-    drawMapCanvas(ui, streams, efforts);
+    renderMapLeaflet(ui, streams, efforts);
     drawProfileCanvas(ui, streams, efforts);
     renderEffortCards(ui, efforts);
     renderCoachNote(ui, ride, efforts);
@@ -7784,7 +7831,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const pts = (streams?.watts || streams?.altitude || []).length || 0;
       const distKm = ride?.distance ? `${(ride.distance / 1000).toFixed(1)} km` : "";
       const hasGps = extractValidLatLng(streams).length >= 5;
-      const tag = hasGps ? "GPS" : "Indoor";
+      const tag = hasGps ? "GPS Map" : "Indoor";
       ui.summary.textContent = [distKm, pts ? `${pts.toLocaleString()} pts` : "", tag].filter(Boolean).join(" • ") || "Loaded";
     }
   }
@@ -7849,6 +7896,100 @@ document.addEventListener("DOMContentLoaded", function () {
   window.fetchActivityStreams = fetchActivityStreams;
   window.loadDebriefStreamsForRide = loadDebriefStreamsForRide;
 
+  window.__toggleBpMapDetails = function () {
+    var panel = document.getElementById("bpMapDetailsPanel");
+    var btn = document.getElementById("bpDetailsToggleBtn");
+    if (!panel) return;
+    var show = panel.style.display === "none" || !panel.style.display;
+    if (show) {
+      var summaryEl = document.getElementById("rideStreamSummary");
+      var pts = extractValidLatLng(lastStreamsData);
+      var boundsInfo = "";
+      if (pts.length >= 2) {
+        let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+        for (const [la, lo] of pts) {
+          if (la < minLat) minLat = la; if (la > maxLat) maxLat = la;
+          if (lo < minLng) minLng = lo; if (lo > maxLng) maxLng = lo;
+        }
+        boundsInfo = `<br/><strong>GPS Bounds:</strong> ${minLat.toFixed(4)}, ${minLng.toFixed(4)} → ${maxLat.toFixed(4)}, ${maxLng.toFixed(4)} (${pts.length} pts)`;
+      }
+      var efforts = [];
+      for (const cfg of EFFORT_CONFIGS) {
+        const eff = lastBestEfforts?.[cfg.key];
+        if (eff) efforts.push(`${cfg.label}: <strong>${eff.watts} W</strong> (${eff.wkg.toFixed(2)} W/kg)${eff.km != null ? ` @ km ${eff.km.toFixed(1)}` : ""}`);
+      }
+      panel.innerHTML =
+        "<div style='font-weight:800;color:#38bdf8;margin-bottom:4px;'>GPS &amp; Effort Details</div>" +
+        "<div><strong>Track:</strong> " + (summaryEl ? summaryEl.textContent : "No stream summary loaded.") + boundsInfo + "</div>" +
+        (efforts.length ? "<div style='margin-top:4px;'><strong>Peak Efforts:</strong><br/>" + efforts.join("<br/>") + "</div>" : "");
+    }
+    panel.style.display = show ? "block" : "none";
+    if (btn) btn.textContent = show ? "Hide Details" : "Details";
+  };
+
+  window.__openBpMapPopOut = function () {
+    var summaryEl = document.getElementById("rideStreamSummary");
+    var existing = document.getElementById("bpMapPopOutModal");
+    if (existing) existing.remove();
+    if (popOutMap) {
+      try { popOutMap.remove(); } catch (_) {}
+      popOutMap = null;
+      popOutLayerGroup = null;
+      popOutTileLayer = null;
+    }
+
+    var modal = document.createElement("div");
+    modal.id = "bpMapPopOutModal";
+    modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,0.92);backdrop-filter:blur(6px);display:flex;flex-direction:column;padding:14px;";
+    modal.innerHTML =
+      "<div style='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;'>" +
+        "<div>" +
+          "<div style='font-size:12px;font-weight:800;color:#38bdf8;letter-spacing:0.04em;text-transform:uppercase;'>Best Power on Map · Interactive Pop Out</div>" +
+          "<div style='font-size:12px;color:#cbd5e1;'>" + (summaryEl ? summaryEl.textContent : "") + "</div>" +
+        "</div>" +
+        "<div style='display:flex;gap:8px;align-items:center;'>" +
+          "<button type='button' id='bpPopOutFitBtn' style='padding:7px 12px;font-size:12px;font-weight:700;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;'>Fit Route</button>" +
+          "<button type='button' id='bpPopOutCloseBtn' style='padding:7px 14px;font-size:13px;font-weight:800;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;cursor:pointer;'>Close ✕</button>" +
+        "</div>" +
+      "</div>" +
+      "<div id='bpPopOutMapBox' style='flex:1;min-height:0;border-radius:12px;overflow:hidden;border:1px solid rgba(56,189,248,0.45);background:#0b1322;'></div>";
+    document.body.appendChild(modal);
+
+    const closeModal = () => {
+      if (popOutMap) {
+        try { popOutMap.remove(); } catch (_) {}
+        popOutMap = null;
+        popOutLayerGroup = null;
+        popOutTileLayer = null;
+      }
+      modal.remove();
+    };
+    document.getElementById("bpPopOutCloseBtn").onclick = closeModal;
+    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+
+    const pts = extractValidLatLng(lastStreamsData);
+    if (typeof L !== "undefined" && pts.length >= 5) {
+      popOutMap = L.map("bpPopOutMapBox", { zoomControl: true, attributionControl: true, preferCanvas: true });
+      applyTileLayer(popOutMap, "popout");
+      popOutLayerGroup = L.layerGroup().addTo(popOutMap);
+      popOutBounds = populateLeafletTrack(popOutMap, popOutLayerGroup, pts, lastStreamsData, lastBestEfforts);
+      document.getElementById("bpPopOutFitBtn").onclick = () => {
+        if (popOutMap && popOutBounds && popOutBounds.isValid()) {
+          popOutMap.fitBounds(popOutBounds, { padding: [28, 28] });
+        }
+      };
+      setTimeout(() => {
+        try {
+          popOutMap.invalidateSize();
+          if (popOutBounds && popOutBounds.isValid()) popOutMap.fitBounds(popOutBounds, { padding: [28, 28] });
+        } catch (_) {}
+      }, 100);
+    } else {
+      document.getElementById("bpPopOutMapBox").innerHTML =
+        "<div style='height:100%;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;'>No GPS route available for this ride.</div>";
+    }
+  };
+
   installHooks();
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
@@ -7859,60 +8000,3 @@ document.addEventListener("DOMContentLoaded", function () {
     ensureBestPowerUi();
   }
 })();
-
-
-// v487: Map Details toggle & Pop-Out modal for Ride Debrief · Best Power on Map
-window.__toggleBpMapDetails = function () {
-  var panel = document.getElementById("bpMapDetailsPanel");
-  var btn = document.getElementById("bpDetailsToggleBtn");
-  if (!panel) return;
-  var show = panel.style.display === "none" || !panel.style.display;
-  if (show) {
-    var summaryEl = document.getElementById("rideStreamSummary");
-    var cardsEl = document.getElementById("bpEffortCards");
-    var summaryTxt = summaryEl ? summaryEl.textContent : "No stream summary loaded.";
-    var efforts = [];
-    if (cardsEl) {
-      cardsEl.querySelectorAll("div").forEach(function (el) {
-        var t = (el.innerText || "").replace(/\s+/g, " ").trim();
-        if (t && (t.indexOf("5s Sprint") === 0 || t.indexOf("1m Power") === 0 || t.indexOf("5m Peak") === 0 || t.indexOf("20m Power") === 0)) {
-          efforts.push(t);
-        }
-      });
-    }
-    panel.innerHTML =
-      "<div style='font-weight:800;color:#38bdf8;margin-bottom:4px;'>GPS &amp; Effort Details</div>" +
-      "<div><strong>Track:</strong> " + summaryTxt + "</div>" +
-      (efforts.length ? "<div style='margin-top:4px;'><strong>Peak Efforts:</strong><br/>" + efforts.join("<br/>") + "</div>" : "");
-  }
-  panel.style.display = show ? "block" : "none";
-  if (btn) btn.textContent = show ? "Hide Details" : "Details";
-};
-
-window.__openBpMapPopOut = function () {
-  var srcCanvas = document.getElementById("bpMapCanvas");
-  var summaryEl = document.getElementById("rideStreamSummary");
-  if (!srcCanvas) return;
-  var existing = document.getElementById("bpMapPopOutModal");
-  if (existing) existing.remove();
-  var modal = document.createElement("div");
-  modal.id = "bpMapPopOutModal";
-  modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,0.92);backdrop-filter:blur(6px);display:flex;flex-direction:column;padding:14px;";
-  modal.innerHTML =
-    "<div style='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;'>" +
-      "<div>" +
-        "<div style='font-size:12px;font-weight:800;color:#38bdf8;letter-spacing:0.04em;text-transform:uppercase;'>Best Power on Map · Pop Out</div>" +
-        "<div style='font-size:12px;color:#cbd5e1;'>" + (summaryEl ? summaryEl.textContent : "") + "</div>" +
-      "</div>" +
-      "<button type='button' id='bpPopOutCloseBtn' style='padding:7px 14px;font-size:13px;font-weight:800;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;cursor:pointer;'>Close ✕</button>" +
-    "</div>" +
-    "<div style='flex:1;min-height:0;border-radius:12px;overflow:hidden;border:1px solid rgba(56,189,248,0.45);background:radial-gradient(circle at 30% 20%, #16243a 0%, #0b1322 70%);display:flex;align-items:center;justify-content:center;padding:8px;'>" +
-      "<img id='bpPopOutImg' alt='Expanded Ride Map' style='max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;' />" +
-    "</div>";
-  document.body.appendChild(modal);
-  try {
-    document.getElementById("bpPopOutImg").src = srcCanvas.toDataURL("image/png");
-  } catch (e) {}
-  document.getElementById("bpPopOutCloseBtn").onclick = function () { modal.remove(); };
-  modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
-};
