@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=489").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=490").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7624,7 +7624,45 @@ document.addEventListener("DOMContentLoaded", function () {
     return null;
   }
 
-  function renderMapLeaflet(ui, streams, efforts) {
+  
+    function ensureLeafletLoaded(callback) {
+      if (typeof L !== "undefined") {
+        callback(true);
+        return;
+      }
+      const existing = document.querySelector('script[data-leaflet-fallback="1"]');
+      if (existing) {
+        existing.addEventListener("load", () => callback(typeof L !== "undefined"), { once: true });
+        existing.addEventListener("error", () => callback(false), { once: true });
+        return;
+      }
+      if (!document.querySelector('link[href*="leaflet"]')) {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        link.crossOrigin = "";
+        document.head.appendChild(link);
+      }
+      const script = document.createElement("script");
+      script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      script.crossOrigin = "";
+      script.async = true;
+      script.dataset.leafletFallback = "1";
+      script.onload = () => callback(typeof L !== "undefined");
+      script.onerror = () => {
+        const alt = document.createElement("script");
+        alt.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
+        alt.crossOrigin = "";
+        alt.async = true;
+        alt.dataset.leafletFallback = "2";
+        alt.onload = () => callback(typeof L !== "undefined");
+        alt.onerror = () => callback(false);
+        document.head.appendChild(alt);
+      };
+      document.head.appendChild(script);
+    }
+
+    function renderMapLeaflet(ui, streams, efforts) {
     if (!ui.mapContainer) return;
     const pts = extractValidLatLng(streams);
     if (pts.length < 5) {
@@ -7635,9 +7673,17 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (typeof L === "undefined") {
       if (ui.notice) {
-        ui.notice.textContent = "Leaflet map library failed to load (offline?).";
+        ui.notice.textContent = "Loading map library...";
         ui.notice.style.display = "block";
       }
+      ensureLeafletLoaded((ok) => {
+        if (ok && typeof L !== "undefined") {
+          renderMapLeaflet(ui, streams, efforts);
+        } else if (ui.notice) {
+          ui.notice.textContent = "Leaflet map library failed to load (offline?).";
+          ui.notice.style.display = "block";
+        }
+      });
       return;
     }
 
