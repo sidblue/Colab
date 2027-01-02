@@ -1367,7 +1367,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       if (!host) return;
       try {
         const res = await fetch(
-          ""
+          "https://api.open-meteo.com/v1/forecast?latitude=51.4545&longitude=-2.5879&current=temperature_2m,wind_speed_10m&daily=temperature_2m_max,precipitation_probability_max,wind_speed_10m_max&timezone=Europe%2FLondon&forecast_days=3"
         );
         if (!res.ok) return;
         const data = await res.json();
@@ -1821,7 +1821,7 @@ ${trkptsXml}
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 7000);
         try {
-          const res = await fetch(` {
+          const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lons}`, {
             signal: controller.signal
           });
           if (res.ok) {
