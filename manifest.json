@@ -1,6 +1,6 @@
 {
-  "name": "Coach Ana",
-  "short_name": "Coach Ana",
+  "name": "Colab",
+  "short_name": "Colab",
   "description": "Cycling training load, power curves, and ride debrief dashboard.",
   "start_url": "./",
   "display": "standalone",
