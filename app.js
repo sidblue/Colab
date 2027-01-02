@@ -1,5 +1,5 @@
 if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js?v=486").then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register("./sw.js?v=487").then(reg => reg.update()).catch(() => {});
     }
 
     // ============================================================
@@ -7462,8 +7462,13 @@ document.addEventListener("DOMContentLoaded", function () {
             <div class="kpi-label" style="color:var(--accent);font-size:11px;">Ride Debrief · Best Power on Map</div>
             <div id="rideStreamSummary" class="sub" style="font-size:11px;color:var(--muted);">Loading streams...</div>
           </div>
-          <div id="bpToggleBar" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"></div>
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+            <div id="bpToggleBar" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"></div>
+            <button type="button" id="bpDetailsToggleBtn" onclick="window.__toggleBpMapDetails && window.__toggleBpMapDetails()" style="padding:3px 8px;font-size:11px;font-weight:800;border-radius:6px;border:1px solid rgba(56,189,248,0.45);background:rgba(15,23,42,0.85);color:#7dd3fc;cursor:pointer;">Details</button>
+            <button type="button" id="bpPopOutBtn" onclick="window.__openBpMapPopOut && window.__openBpMapPopOut()" style="padding:3px 8px;font-size:11px;font-weight:800;border-radius:6px;border:1px solid rgba(56,189,248,0.7);background:rgba(56,189,248,0.16);color:#38bdf8;cursor:pointer;">Pop Out ↗</button>
+          </div>
         </div>
+        <div id="bpMapDetailsPanel" style="display:none;background:#0f172a;border:1px solid rgba(56,189,248,0.3);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:11.5px;color:#cbd5e1;line-height:1.45;"></div>
         <div id="rideStreamNotice" class="sub" style="display:none;font-size:12px;color:var(--amber);margin-bottom:6px;"></div>
         <div id="bpMapWrap" style="position:relative;border-radius:10px;overflow:hidden;border:1px solid rgba(51,65,85,0.8);background:radial-gradient(circle at 30% 20%, #16243a 0%, #0b1322 70%);margin-bottom:8px;">
           <canvas id="bpMapCanvas" style="width:100%;height:195px;display:block;"></canvas>
@@ -7854,3 +7859,60 @@ document.addEventListener("DOMContentLoaded", function () {
     ensureBestPowerUi();
   }
 })();
+
+
+// v487: Map Details toggle & Pop-Out modal for Ride Debrief · Best Power on Map
+window.__toggleBpMapDetails = function () {
+  var panel = document.getElementById("bpMapDetailsPanel");
+  var btn = document.getElementById("bpDetailsToggleBtn");
+  if (!panel) return;
+  var show = panel.style.display === "none" || !panel.style.display;
+  if (show) {
+    var summaryEl = document.getElementById("rideStreamSummary");
+    var cardsEl = document.getElementById("bpEffortCards");
+    var summaryTxt = summaryEl ? summaryEl.textContent : "No stream summary loaded.";
+    var efforts = [];
+    if (cardsEl) {
+      cardsEl.querySelectorAll("div").forEach(function (el) {
+        var t = (el.innerText || "").replace(/\s+/g, " ").trim();
+        if (t && (t.indexOf("5s Sprint") === 0 || t.indexOf("1m Power") === 0 || t.indexOf("5m Peak") === 0 || t.indexOf("20m Power") === 0)) {
+          efforts.push(t);
+        }
+      });
+    }
+    panel.innerHTML =
+      "<div style='font-weight:800;color:#38bdf8;margin-bottom:4px;'>GPS &amp; Effort Details</div>" +
+      "<div><strong>Track:</strong> " + summaryTxt + "</div>" +
+      (efforts.length ? "<div style='margin-top:4px;'><strong>Peak Efforts:</strong><br/>" + efforts.join("<br/>") + "</div>" : "");
+  }
+  panel.style.display = show ? "block" : "none";
+  if (btn) btn.textContent = show ? "Hide Details" : "Details";
+};
+
+window.__openBpMapPopOut = function () {
+  var srcCanvas = document.getElementById("bpMapCanvas");
+  var summaryEl = document.getElementById("rideStreamSummary");
+  if (!srcCanvas) return;
+  var existing = document.getElementById("bpMapPopOutModal");
+  if (existing) existing.remove();
+  var modal = document.createElement("div");
+  modal.id = "bpMapPopOutModal";
+  modal.style.cssText = "position:fixed;inset:0;z-index:10000;background:rgba(2,6,23,0.92);backdrop-filter:blur(6px);display:flex;flex-direction:column;padding:14px;";
+  modal.innerHTML =
+    "<div style='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;'>" +
+      "<div>" +
+        "<div style='font-size:12px;font-weight:800;color:#38bdf8;letter-spacing:0.04em;text-transform:uppercase;'>Best Power on Map · Pop Out</div>" +
+        "<div style='font-size:12px;color:#cbd5e1;'>" + (summaryEl ? summaryEl.textContent : "") + "</div>" +
+      "</div>" +
+      "<button type='button' id='bpPopOutCloseBtn' style='padding:7px 14px;font-size:13px;font-weight:800;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;cursor:pointer;'>Close ✕</button>" +
+    "</div>" +
+    "<div style='flex:1;min-height:0;border-radius:12px;overflow:hidden;border:1px solid rgba(56,189,248,0.45);background:radial-gradient(circle at 30% 20%, #16243a 0%, #0b1322 70%);display:flex;align-items:center;justify-content:center;padding:8px;'>" +
+      "<img id='bpPopOutImg' alt='Expanded Ride Map' style='max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;' />" +
+    "</div>";
+  document.body.appendChild(modal);
+  try {
+    document.getElementById("bpPopOutImg").src = srcCanvas.toDataURL("image/png");
+  } catch (e) {}
+  document.getElementById("bpPopOutCloseBtn").onclick = function () { modal.remove(); };
+  modal.onclick = function (e) { if (e.target === modal) modal.remove(); };
+};
