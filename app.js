@@ -29,6 +29,7 @@ if ("serviceWorker" in navigator) {
         if (!Array.isArray(daysArray) || !daysArray.length) return {};
         const ftp = Number(getEffectiveFtp()) || DEFAULT_FTP;
         const current = this.getOverrides();
+        let skippedChanged = false;
         daysArray.forEach(item => {
           if (!item || !item.date) return;
           const dateStr = String(item.date).slice(0, 10);
@@ -55,9 +56,12 @@ if ("serviceWorker" in navigator) {
           };
           if (skippedPlanDates && skippedPlanDates[dateStr]) {
             delete skippedPlanDates[dateStr];
+            skippedChanged = true;
           }
         });
-        localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates || {}));
+        if (skippedChanged) {
+          localStorage.setItem("icu_skipped_plan_dates_v1", JSON.stringify(skippedPlanDates || {}));
+        }
         recommended7DayPlan = current;
         localStorage.setItem(PLAN_STORE_KEY, JSON.stringify(current));
         window.dispatchEvent(new CustomEvent("coachPlanUpdated", { detail: current }));
@@ -436,7 +440,7 @@ if ("serviceWorker" in navigator) {
     function getLatestWeight() {
       const list = Array.isArray(cachedWellness) ? cachedWellness : [];
       const latestWithW = [...list].reverse().find(w => w && w.weight && w.weight > 0);
-      return latestWithW ? Number(latestWithW.weight) : 83.0;
+      return latestWithW ? Number(latestWithW.weight) : 86.5;
     }
 
     // ============================================================
@@ -6555,7 +6559,7 @@ function forecast7DayLoad(daysArray) {
 }
 
 function buildScienceTelemetrySnapshot() {
-  const wt = typeof getLatestWeight === "function" ? getLatestWeight() : 83.0;
+  const wt = typeof getLatestWeight === "function" ? getLatestWeight() : 86.5;
   const rawCurve = powerCurve?.raw || powerCurve || safeJsonParse(localStorage.getItem("icu_cache_power_curve_42d") || "null")?.raw;
   const cpModel = computeCpAndWPrimeFromCurve(rawCurve);
   const dur = computeDurabilityMetrics(cachedRides);
@@ -7856,22 +7860,18 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 
 // --- v487 Debrief Route Map & Effort Pins ---
-const debriefMapState = {
+var debriefMapState = window.debriefMapState || (window.debriefMapState = {
   inlineMap: null,
   modalMap: null,
   markers: { inline: {}, modal: {} },
   coords: [],
   efforts: {},
   currentRide: null
-};
+});
 
 function getAthleteWeightKg() {
   const w = Number(window.ATHLETE_WEIGHT_KG || window.coachAnaState?.weightKg || 86.5);
   return Number.isFinite(w) && w > 0 ? w : 86.5;
-}
-
-function getSelectedDebriefRide() {
-  return debriefMapState.currentRide || window.selectedDebriefRide || null;
 }
 
 function buildEffortPopupHtml(pin) {
@@ -8003,7 +8003,16 @@ function setActiveEffortPill(key) {
 
 function renderDebriefRouteMap(ride) {
   debriefMapState.currentRide = ride || debriefMapState.currentRide;
-  const activeRide = debriefMapState.currentRide || {};
+  const baseRide = debriefMapState.currentRide || {};
+  const cachedStreams = (baseRide.id && window.__icuStreamCache && window.__icuStreamCache[baseRide.id]) || null;
+  const activeRide = (cachedStreams && !(Array.isArray(baseRide.latlngs) && baseRide.latlngs.length))
+    ? {
+        ...baseRide,
+        latlngs: cachedStreams.latlng || cachedStreams.latlngs || [],
+        distance_km_stream: cachedStreams.distance_km || cachedStreams.distance || [],
+        watts_stream: cachedStreams.watts || []
+      }
+    : baseRide;
   const rawCoords = Array.isArray(activeRide.latlngs) ? activeRide.latlngs : [];
   const coords = rawCoords.filter(pt => Array.isArray(pt) && pt.length >= 2);
   debriefMapState.coords = coords;
