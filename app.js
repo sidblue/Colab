@@ -7224,15 +7224,25 @@ document.addEventListener("DOMContentLoaded", function () {
   ];
 
   const TILE_LAYERS = {
-    streets: {
+    dark: {
+      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
+      label: "Dark Map"
+    },
+    topo: {
       url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
       opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap" },
       label: "Streets"
+    },
+    terrain: {
+      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
+      label: "Voyager"
     }
   };
 
   let activeEffortFilter = { "5s": true, "1m": true, "5m": true, "20m": true };
-  let activeTileStyle = "streets";
+  let activeTileStyle = localStorage.getItem("coach_ana_map_tile") || "dark";
   let lastStreamsData = null;
   let lastRideObj = null;
   let lastBestEfforts = {};
@@ -7486,7 +7496,11 @@ document.addEventListener("DOMContentLoaded", function () {
           </div>
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <div id="bpToggleBar" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
-            <select id="bpTileSelect" style="display:none;" aria-hidden="true"><option value="streets" selected>Streets</option></select>
+            <select id="bpTileSelect" title="Map Style" style="padding:3px 6px;font-size:11px;border-radius:6px;border:1px solid rgba(71,85,105,0.7);background:#0b1322;color:#e2e8f0;width:auto;">
+              <option value="dark">Dark Map</option>
+              <option value="terrain">Voyager</option>
+              <option value="topo">Streets</option>
+            </select>
             <button type="button" id="bpFitBtn" onclick="window.__fitBpMap && window.__fitBpMap()" style="padding:3px 7px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(148,163,184,0.45);background:#1e293b;color:#e2e8f0;cursor:pointer;">Fit</button>
             <button type="button" id="bpDetailsToggleBtn" onclick="window.__toggleBpMapDetails && window.__toggleBpMapDetails()" style="padding:3px 8px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(148,163,184,0.5);background:#1e293b;color:#e2e8f0;cursor:pointer;">Details</button>
             <button type="button" id="bpPopOutBtn" onclick="window.__openBpMapPopOut && window.__openBpMapPopOut()" style="padding:3px 8px;font-size:11px;font-weight:800;border-radius:6px;border:1px solid rgba(56,189,248,0.7);background:rgba(56,189,248,0.16);color:#38bdf8;cursor:pointer;">Pop Out ↗</button>
@@ -7510,7 +7524,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (sel) {
         sel.value = activeTileStyle;
         sel.onchange = () => {
-          activeTileStyle = "streets";
+          activeTileStyle = sel.value || "dark";
           localStorage.setItem("coach_ana_map_tile", activeTileStyle);
           applyTileLayer(inlineMap, "inline");
           applyTileLayer(popOutMap, "popout");
@@ -7533,7 +7547,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function applyTileLayer(mapInstance, mode) {
     if (!mapInstance || typeof L === "undefined") return;
-    const cfg = TILE_LAYERS.streets;
+    const cfg = TILE_LAYERS[activeTileStyle] || TILE_LAYERS.dark;
     const current = mode === "popout" ? popOutTileLayer : inlineTileLayer;
     if (current) {
       try { mapInstance.removeLayer(current); } catch (_) {}
