@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Coach Ana · ICU + Gemini</title>
   <link rel="manifest" href="manifest.json" />
@@ -1054,54 +1053,6 @@
       border-color: #10b981;
     }
   </style>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer crossorigin=""></script>
-  <style>
-    .effort-jump-pill.active {
-      background: var(--accent, #38bdf8);
-      color: #020617;
-      border-color: var(--accent, #38bdf8);
-      font-weight: 700;
-    }
-    #debriefMapWrap {
-      background: #0f172a;
-      border: 1px solid var(--border, #1e293b);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 10px;
-    }
-    #debriefEffortPills {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-    }
-    #debriefMapCanvas {
-      width: 100%;
-      height: 240px;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    #debriefMapModal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: rgba(2, 6, 23, 0.94);
-      padding: 14px;
-      flex-direction: column;
-      gap: 10px;
-    }
-    #debriefMapModalCanvas {
-      flex: 1;
-      width: 100%;
-      min-height: 60dvh;
-      border-radius: 10px;
-      overflow: hidden;
-    }
-  </style>
 </head>
 <body>
   <div id="anaSplash" role="dialog" aria-modal="true" aria-label="Coach Ana Welcome">
@@ -1895,7 +1846,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=489" defer></script>
+  <script src="./app.js?v=486" defer></script>
   <script>
     (function () {
       window.dismissSetupBanner = function () {
@@ -1978,13 +1929,5 @@
       });
     })();
   </script>
-
-<div id="debriefMapModal" role="dialog" aria-modal="true" aria-label="Expanded route map" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.94);padding:14px;flex-direction:column;gap:10px;">
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-    <span style="font-size:14px;font-weight:700;color:#e2e8f0;">Route Map</span>
-    <button type="button" onclick="openDebriefMapModal(false)" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;">Close ✕</button>
-  </div>
-  <div id="debriefMapModalCanvas" style="flex:1;width:100%;min-height:60dvh;border-radius:10px;overflow:hidden;"></div>
-</div>
 </body>
 </html>
