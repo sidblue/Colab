@@ -1978,5 +1978,13 @@
       });
     })();
   </script>
+
+<div id="debriefMapModal" role="dialog" aria-modal="true" aria-label="Expanded route map" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.94);padding:14px;flex-direction:column;gap:10px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+    <span style="font-size:14px;font-weight:700;color:#e2e8f0;">Route Map</span>
+    <button type="button" onclick="openDebriefMapModal(false)" style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;">Close ✕</button>
+  </div>
+  <div id="debriefMapModalCanvas" style="flex:1;width:100%;min-height:60dvh;border-radius:10px;overflow:hidden;"></div>
+</div>
 </body>
 </html>

@@ -8001,20 +8001,76 @@ function setActiveEffortPill(key) {
   });
 }
 
+function normalizeDebriefLatLngs(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (let i = 0; i < raw.length; i++) {
+    const pt = raw[i];
+    if (Array.isArray(pt) && pt.length >= 2) {
+      const lat = Number(pt[0]);
+      const lng = Number(pt[1]);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+        out.push([lat, lng]);
+      }
+    } else if (pt && typeof pt === "object") {
+      const lat = Number(pt.lat ?? pt.latitude);
+      const lng = Number(pt.lng ?? pt.lon ?? pt.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+        out.push([lat, lng]);
+      }
+    }
+  }
+  return out;
+}
+
+function ensureDebriefMapPopoutButton() {
+  const wrap = document.getElementById("debriefMapWrap");
+  if (!wrap) return;
+  let btn = document.getElementById("debriefMapPopoutBtn");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.id = "debriefMapPopoutBtn";
+    btn.type = "button";
+    btn.textContent = "Pop out ⤢";
+    btn.style.cssText = "background:#0f172a;color:#38bdf8;border:1px solid #334155;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer;margin-left:auto;";
+    btn.addEventListener("click", () => openDebriefMapModal(true));
+    const header = wrap.querySelector(".debrief-map-header") || wrap.firstElementChild;
+    if (header && header.id !== "debriefMapCanvas") {
+      header.appendChild(btn);
+    } else {
+      const bar = document.createElement("div");
+      bar.className = "debrief-map-header";
+      bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;";
+      bar.appendChild(btn);
+      wrap.insertBefore(bar, wrap.firstChild);
+    }
+  }
+}
+
 function renderDebriefRouteMap(ride) {
+  ensureDebriefMapPopoutButton();
   debriefMapState.currentRide = ride || debriefMapState.currentRide;
   const baseRide = debriefMapState.currentRide || {};
   const cachedStreams = (baseRide.id && window.__icuStreamCache && window.__icuStreamCache[baseRide.id]) || null;
-  const activeRide = (cachedStreams && !(Array.isArray(baseRide.latlngs) && baseRide.latlngs.length))
-    ? {
-        ...baseRide,
-        latlngs: cachedStreams.latlng || cachedStreams.latlngs || [],
-        distance_km_stream: cachedStreams.distance_km || cachedStreams.distance || [],
-        watts_stream: cachedStreams.watts || []
-      }
-    : baseRide;
-  const rawCoords = Array.isArray(activeRide.latlngs) ? activeRide.latlngs : [];
-  const coords = rawCoords.filter(pt => Array.isArray(pt) && pt.length >= 2);
+  const streamLatLngs = cachedStreams ? (cachedStreams.latlng || cachedStreams.latlngs || []) : [];
+  const rawLatLngs = (Array.isArray(baseRide.latlngs) && baseRide.latlngs.length)
+    ? baseRide.latlngs
+    : (Array.isArray(baseRide.latlng) && baseRide.latlng.length)
+      ? baseRide.latlng
+      : streamLatLngs;
+
+  const activeRide = {
+    ...baseRide,
+    latlngs: rawLatLngs,
+    distance_km_stream: (Array.isArray(baseRide.distance_km_stream) && baseRide.distance_km_stream.length)
+      ? baseRide.distance_km_stream
+      : (cachedStreams?.distance_km || cachedStreams?.distance || []),
+    watts_stream: (Array.isArray(baseRide.watts_stream) && baseRide.watts_stream.length)
+      ? baseRide.watts_stream
+      : (cachedStreams?.watts || [])
+  };
+
+  const coords = normalizeDebriefLatLngs(activeRide.latlngs);
   debriefMapState.coords = coords;
 
   const weightKg = getAthleteWeightKg();
@@ -8095,5 +8151,12 @@ function openDebriefMapModal(open) {
   modal.style.display = open ? "flex" : "none";
   if (open) {
     renderDebriefRouteMap(getSelectedDebriefRide());
+    setTimeout(() => {
+      if (debriefMapState.modalMap) debriefMapState.modalMap.invalidateSize();
+    }, 100);
   }
 }
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") openDebriefMapModal(false);
+});
