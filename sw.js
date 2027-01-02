@@ -4,13 +4,14 @@ const ASSETS = [
   "./index.html",
   "./app.js",
   "./mallorca.html",
+  "./mallorca.html?v=486",
   "./protocols.json",
   "./pdc.js",
   "./manifest.json",
   "./icon.jpg",
   "./colab-logo.png",
   "./ana-avatar.gif",
-  "./ana-avatar.gif?v=461"
+  "./ana-avatar.gif?v=486"
 ];
 
 self.addEventListener("install", event => {
