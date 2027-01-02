@@ -1,210 +1,281 @@
-/* COLAB theme stylesheet for Coach Ana (v330) */
 :root {
-  --bg: #070b14;
-  --surface: #0f172a;
-  --surface-2: #111827;
-  --border: #1e293b;
-  --text: #f8fafc;
-  --muted: #94a3b8;
+  --bg: #0b0f17;
+  --surface: #131a26;
+  --surface-elevated: #1b2434;
+  --border: #2a364d;
+  --text: #eef2f8;
+  --muted: #93a1b8;
   --accent: #38bdf8;
-  --accent-amber: #f59e0b;
-  --ok: #22c55e;
+  --accent-hover: #0ea5e9;
+  --good: #22c55e;
   --warn: #f59e0b;
-  --bad: #ef4444;
+  --danger: #ef4444;
+  --radius: 12px;
 }
 
-*, *::before, *::after {
+* {
   box-sizing: border-box;
-}
-
-html, body {
   margin: 0;
   padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
   background-color: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.45;
-  -webkit-tap-highlight-color: transparent;
-  overflow-x: hidden;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-.collab-header {
-  position: relative;
-  z-index: 20;
+.app-header {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 16px;
-  background: rgba(15, 23, 42, 0.96);
-  border-bottom: 1px solid var(--border);
-  pointer-events: auto;
-}
-
-.collab-header-brand {
-  display: flex;
   align-items: center;
-  height: 44px;
-  min-width: 0;
-  pointer-events: none;
-}
-
-.collab-header-brand svg {
-  height: 100%;
-  width: auto;
-  max-width: 220px;
-  display: block;
-  pointer-events: none;
-}
-
-.collab-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
-  object-fit: cover;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-  pointer-events: none;
-}
-
-.collab-page-nav {
+  padding: 14px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  z-index: 25;
-  display: flex;
-  gap: 6px;
-  padding: 8px 16px;
-  background: rgba(7, 11, 20, 0.95);
-  border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(8px);
+  z-index: 500;
 }
 
-.collab-page-tab {
-  flex: 1;
-  padding: 7px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 12px;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.brand h1 {
+  font-size: 1.2rem;
   font-weight: 700;
-  text-align: center;
 }
 
-.collab-page-tab.active {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: var(--accent);
+.version-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--accent);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
 }
 
-/* Horizontal swipe deck with vertical scroll per page */
-.collab-deck {
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px;
   display: flex;
-  flex-direction: row;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  width: 100%;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.collab-deck::-webkit-scrollbar {
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.card-header h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.subtitle {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pill {
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.metric-tile {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metric-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.metric-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.btn {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+
+.btn-secondary {
+  background: var(--surface-elevated);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.btn-secondary:hover {
+  border-color: var(--accent);
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: #061018;
+}
+
+.btn-accent:hover {
+  background: var(--accent-hover);
+}
+
+.map-wrapper {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.leaflet-container-inline {
+  width: 100%;
+  height: 360px;
+  background: #0d131f;
+}
+
+.map-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Effort pin styling */
+.effort-pin-badge {
+  background: var(--accent);
+  color: #061018;
+  font-weight: 700;
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 3px 7px;
+  border: 2px solid #0b0f17;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.effort-pin-cluster {
+  background: #f59e0b;
+  color: #111827;
+  font-weight: 800;
+  font-size: 12px;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #0b0f17;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Modal */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal.hidden {
   display: none;
 }
 
-.collab-page {
-  flex: 0 0 100%;
-  width: 100%;
-  min-width: 100%;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 14px 16px 48px;
-  display: grid;
-  gap: 14px;
-  align-content: start;
-  position: relative;
-  z-index: 2;
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 14, 0.78);
+  backdrop-filter: blur(4px);
 }
 
-.collab-card {
+.modal-content {
   position: relative;
-  z-index: 2;
+  z-index: 1001;
+  width: 100%;
+  max-width: 1100px;
+  height: 82vh;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px;
-}
-
-.collab-metric {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.collab-muted {
-  color: var(--muted);
-}
-
-
-.coach-splash {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-  background: #070b14;
-}
-
-.coach-splash-stage {
-  width: 100%;
-  max-width: 420px;
+  border-radius: var(--radius);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.coach-splash-avatar {
-  width: min(390px, 92vw);
-  max-height: 76vh;
-  height: auto;
-  border-radius: 14px;
-  object-fit: contain;
-  border: none;
-  margin: 0 auto;
-  display: block;
-  box-shadow: none;
-  background: transparent;
-}
-
-.coach-splash-cta {
-  width: min(340px, 86vw);
   padding: 12px 16px;
-  border-radius: 10px;
-  border: none;
-  background: #38bdf8;
-  color: #071324;
-  font-weight: 800;
-  font-size: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
-
-button, input, label, a {
-  touch-action: manipulation;
-  pointer-events: auto;
+.modal-body {
+  flex: 1;
   position: relative;
-  z-index: 30;
 }
 
-button {
-  cursor: pointer;
+.leaflet-container-modal {
+  width: 100%;
+  height: 100%;
+  background: #0d131f;
 }
