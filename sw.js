@@ -1,9 +1,9 @@
-const CACHE_NAME = "coach-ana-v499";
+const CACHE_NAME = "coach-ana-v500";
 const ASSETS = [
   "./",
   "./index.html",
   "./app.js",
-  "./app.js?v=499",
+  "./app.js?v=500",
   "./mallorca.html",
   "./mallorca.html?v=486",
   "./protocols.json",
