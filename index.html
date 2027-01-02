@@ -656,35 +656,32 @@
       flex-shrink: 0;
     }
 
-    @keyframes colabOrangePulse {
+    @keyframes colabLogoPulse {
       0%, 100% {
-        border-color: #431407;
-        box-shadow: 0 0 0 4px rgba(124, 45, 18, 0.25), 0 18px 42px rgba(0, 0, 0, 0.75);
+        transform: scale(1);
+        filter: drop-shadow(0 4px 20px rgba(56, 189, 248, 0.2)) drop-shadow(0 16px 36px rgba(0, 0, 0, 0.55));
       }
       50% {
-        border-color: #fb923c;
-        box-shadow: 0 0 0 10px rgba(249, 115, 22, 0.35), 0 0 38px rgba(249, 115, 22, 0.85);
+        transform: scale(1.03);
+        filter: drop-shadow(0 0 32px rgba(56, 189, 248, 0.45)) drop-shadow(0 20px 48px rgba(56, 189, 248, 0.2));
       }
     }
 
-    .ana-stage {
+    .colab-logo-stage {
       position: relative;
-      width: min(78vw, 315px, 41dvh);
-      height: min(78vw, 315px, 41dvh);
+      width: min(76vw, 310px, 39dvh);
+      height: min(76vw, 310px, 39dvh);
       aspect-ratio: 1 / 1;
-      border-radius: 50%;
-      overflow: hidden;
-      background: #0b1120;
-      border: 5px solid #f97316;
-      animation: colabOrangePulse 2.4s ease-in-out infinite;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: colabLogoPulse 3.2s ease-in-out infinite;
     }
 
-    .splash-avatar {
+    .splash-logo-main {
       width: 100%;
       height: 100%;
-      object-fit: cover;
-      object-position: center 16%;
-      transform: scale(1.16);
+      object-fit: contain;
       display: block;
     }
 
@@ -1062,15 +1059,13 @@
         <img src="./colab-logo.png" alt="COLAB · Connected Athlete Lab" class="splash-logo-img" />
       </div>
       <div class="splash-hero-wrap">
-        <div id="anaStage" class="ana-stage">
+        <div class="colab-logo-stage">
           <img
-            src="./ana-avatar.gif?v=486"
-            alt="Ana Coach"
-            class="splash-avatar"
-            onerror="var s=document.getElementById('anaStage'),f=document.getElementById('splashFallback');if(s)s.style.display='none';if(f)f.style.display='flex';"
+            src="./colab-badge.png"
+            alt="COLAB - Connected Athlete Lab"
+            class="splash-logo-main"
           />
         </div>
-        <div id="splashFallback" class="splash-fallback" style="display:none;">ANA</div>
       </div>
       <div class="splash-title-group">
         <div class="splash-sub-label">COLAB</div>
