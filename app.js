@@ -8160,3 +8160,31 @@ function openDebriefMapModal(open) {
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") openDebriefMapModal(false);
 });
+[debriefMapState.inlineMap, debriefMapState.modalMap].forEach((map, idx) => {
+    if (!map) return;
+    const mapKey = idx === 0 ? "inline" : "modal";
+    map.flyTo(pin.latlng, 15);
+    const marker = debriefMapState.markers[mapKey]?.[`effort-${key}`];
+    if (marker && typeof marker.openPopup === "function") marker.openPopup();
+  });
+}
+
+function closeDebriefMapModal() {
+  const modal = document.getElementById("debriefMapModal");
+  if (modal) modal.style.display = "none";
+  if (debriefMapState.modalMap) {
+    debriefMapState.modalMap.remove();
+    debriefMapState.modalMap = null;
+  }
+}
+
+function openDebriefMapModal(forceRender = false) {
+  const modal = document.getElementById("debriefMapModal");
+  if (!modal) return;
+  modal.style.display = "flex";
+  if (forceRender || !debriefMapState.modalMap) {
+    renderDebriefRouteMap(debriefMapState.currentRide);
+  } else {
+    setTimeout(() => debriefMapState.modalMap?.invalidateSize(), 60);
+  }
+}
