@@ -1195,6 +1195,47 @@ function extractEstimatedFtpFromCurve(curveObj) {
       const ytd = cachedYtdStats;
       const ytdYear = ytd?.year || new Date().getFullYear();
 
+      const top3Energy = (Array.isArray(ytd?.topEnergyRides) && ytd.topEnergyRides.length)
+        ? ytd.topEnergyRides
+        : (Array.isArray(cachedRides) ? cachedRides : [])
+            .map(r => ({ ...r, kj: getRideEnergyKj(r) }))
+            .filter(r => r.kj > 0)
+            .sort((a, b) => b.kj - a.kj)
+            .slice(0, 3);
+
+      const windowLabel = (Array.isArray(ytd?.topEnergyRides) && ytd.topEnergyRides.length) ? String(ytdYear) : "14d";
+
+      const topEnergyHtml = top3Energy.length
+      ? top3Energy.map((r, idx) => {
+          const dateStr = (r.start_date_local || "").slice(5, 10);
+          const distKm = ((r.distance || 0) / 1000).toFixed(1);
+          const rankColor = idx === 0 ? "var(--amber)" : idx === 1 ? "var(--accent)" : "var(--green)";
+          const stravaId = r.strava_id || (r.external_id && /^\d+$/.test(String(r.external_id)) ? r.external_id : null);
+          const stravaLink = stravaId
+            ? ` • <a href="https://www.strava.com/activities/${escapeHtml(String(stravaId))}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--amber); font-weight:700; text-decoration:none;">Strava ↗</a>`
+            : "";
+          return `
+            <div class="ride-row" style="padding:7px 0; cursor:pointer;" onclick="goToPage(3); selectDebriefRide('${escapeHtml(String(r.id))}');">
+              <div style="min-width:0; flex:1; display:flex; align-items:center; gap:8px;">
+                <span style="font-size:13px; font-weight:900; color:${rankColor}; width:18px; flex-shrink:0;">#${idx + 1}</span>
+                <div style="min-width:0;">
+                  <div style="font-size:14.5px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    ${escapeHtml(getDisplayRideLabel(r))}
+                  </div>
+                  <div class="sub" style="font-size:12.5px;">
+                    ${escapeHtml(dateStr)} • ${fmtDur(r.moving_time)} • ${distKm} km${stravaLink}
+                  </div>
+                </div>
+              </div>
+              <div style="text-align:right; flex-shrink:0; margin-left:8px;">
+                <div style="font-size:15.5px; font-weight:800; color:${rankColor};">${r.kj.toLocaleString()} kJ</div>
+                <div class="sub" style="font-size:10.5px;">~${Math.round(r.kj * 0.14)}g carbs</div>
+              </div>
+            </div>
+          `;
+        }).join("")
+      : `<div class="sub" style="color:var(--muted);">Tap Sync to load ${ytdYear} top rides by energy expenditure.</div>`;
+
       host.innerHTML = `
         <div class="card" style="padding:11px 12px; cursor:pointer;" onclick="goToPage(3)">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
@@ -1202,12 +1243,12 @@ function extractEstimatedFtpFromCurve(curveObj) {
             <span class="sub" style="color:var(--accent); font-weight:700;">Live · Intervals.icu ›</span>
           </div>
           ${ytd ? `
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); text-align:center; background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden;">
-              <div style="padding:8px 6px; border-right:1px solid var(--border);">
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; border:1px solid var(--border); border-radius:10px; overflow:hidden; text-align:center;">
+              <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
                 <div class="sub" style="font-size:12.5px;">Distance</div>
                 <div style="font-size:15px; font-weight:800; color:var(--green); margin-top:2px;">${Math.round(ytd.km).toLocaleString()} km</div>
               </div>
-              <div style="padding:8px 6px; border-right:1px solid var(--border);">
+              <div style="padding:8px 6px; border-right:1px solid rgba(51,65,85,0.55);">
                 <div class="sub" style="font-size:12.5px;">Elevation</div>
                 <div style="font-size:15px; font-weight:800; color:var(--accent); margin-top:2px;">${Math.round(ytd.elevM).toLocaleString()} m</div>
               </div>
@@ -1219,6 +1260,14 @@ function extractEstimatedFtpFromCurve(curveObj) {
           ` : `
             <div class="sub" style="color:var(--muted);">Tap Sync to pull ${ytdYear} year-to-date mileage from Intervals.icu.</div>
           `}
+        </div>
+
+        <div class="card" style="padding:11px 12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <div class="kpi-label">Top 3 Energy Expenditure · ${windowLabel}</div>
+            <span class="sub" style="color:var(--amber); font-weight:700;">kJ Work</span>
+          </div>
+          ${topEnergyHtml}
         </div>
       `;
     }
@@ -1318,7 +1367,7 @@ function extractEstimatedFtpFromCurve(curveObj) {
       if (!host) return;
       try {
         const res = await fetch(
-          "https://api.open-meteo.com/v1/forecast?latitude=51.4545&longitude=-2.5879&current=temperature_2m,wind_speed_10m,precipitation&daily=temperature_2m_max,precipitation_probability_max,wind_speed_10m_max&forecast_days=3&timezone=Europe%2FLondon"
+          ""
         );
         if (!res.ok) return;
         const data = await res.json();
@@ -1772,7 +1821,7 @@ ${trkptsXml}
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 7000);
         try {
-          const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lons}`, {
+          const res = await fetch(` {
             signal: controller.signal
           });
           if (res.ok) {
@@ -7175,25 +7224,15 @@ document.addEventListener("DOMContentLoaded", function () {
   ];
 
   const TILE_LAYERS = {
-    dark: {
-      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
-      label: "Dark Map"
-    },
-    topo: {
+    streets: {
       url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
       opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap" },
       label: "Streets"
-    },
-    terrain: {
-      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
-      label: "Voyager"
     }
   };
 
   let activeEffortFilter = { "5s": true, "1m": true, "5m": true, "20m": true };
-  let activeTileStyle = localStorage.getItem("coach_ana_map_tile") || "dark";
+  let activeTileStyle = "streets";
   let lastStreamsData = null;
   let lastRideObj = null;
   let lastBestEfforts = {};
@@ -7447,11 +7486,7 @@ document.addEventListener("DOMContentLoaded", function () {
           </div>
           <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <div id="bpToggleBar" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
-            <select id="bpTileSelect" title="Map Style" style="padding:3px 6px;font-size:11px;border-radius:6px;border:1px solid rgba(71,85,105,0.7);background:#0b1322;color:#e2e8f0;width:auto;">
-              <option value="dark">Dark Map</option>
-              <option value="terrain">Voyager</option>
-              <option value="topo">Streets</option>
-            </select>
+            
             <button type="button" id="bpFitBtn" onclick="window.__fitBpMap && window.__fitBpMap()" style="padding:3px 7px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(148,163,184,0.45);background:#1e293b;color:#e2e8f0;cursor:pointer;">Fit</button>
             <button type="button" id="bpDetailsToggleBtn" onclick="window.__toggleBpMapDetails && window.__toggleBpMapDetails()" style="padding:3px 8px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid rgba(148,163,184,0.5);background:#1e293b;color:#e2e8f0;cursor:pointer;">Details</button>
             <button type="button" id="bpPopOutBtn" onclick="window.__openBpMapPopOut && window.__openBpMapPopOut()" style="padding:3px 8px;font-size:11px;font-weight:800;border-radius:6px;border:1px solid rgba(56,189,248,0.7);background:rgba(56,189,248,0.16);color:#38bdf8;cursor:pointer;">Pop Out ↗</button>
@@ -7498,7 +7533,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function applyTileLayer(mapInstance, mode) {
     if (!mapInstance || typeof L === "undefined") return;
-    const cfg = TILE_LAYERS[activeTileStyle] || TILE_LAYERS.dark;
+    const cfg = TILE_LAYERS.streets;
     const current = mode === "popout" ? popOutTileLayer : inlineTileLayer;
     if (current) {
       try { mapInstance.removeLayer(current); } catch (_) {}
