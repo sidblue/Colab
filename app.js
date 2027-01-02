@@ -7225,8 +7225,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
   const TILE_LAYERS = {
     dark: {
-      url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" , className: "osm-dark-tiles"},
       label: "Dark Map"
     },
     topo: {
@@ -7235,7 +7235,7 @@ document.addEventListener("DOMContentLoaded", function () {
       label: "Streets"
     },
     terrain: {
-      url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      url: "https://tile.opentopomap.org/{z}/{x}/{y}.png",
       opts: { maxZoom: 19, attribution: "&copy; OpenStreetMap &copy; CARTO" },
       label: "Voyager"
     }

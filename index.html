@@ -1053,6 +1053,9 @@
       color: #6ee7b7;
       border-color: #10b981;
     }
+      .osm-dark-tiles {
+      filter: invert(1) hue-rotate(180deg) brightness(0.84) contrast(1.12);
+    }
   </style>
 </head>
 <body>
@@ -1847,7 +1850,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=490" defer></script>
+  <script src="./app.js?v=491" defer></script>
   <script>
     (function () {
       window.dismissSetupBanner = function () {
